@@ -18,53 +18,30 @@ import java.util.concurrent.atomic.AtomicInteger;
 import dominio.excepciones.ExcepcionDominio;
 import infraestructura.configuracion.ConfiguracionEntorno;
 
-/**
- * Clase base abstracta para todos los controladores HTTP de la API REST (D&D Textil).
- * Implementa trazabilidad transversal (`X-Correlation-ID`), logs estructurados en JSON,
- * limitación de tasa por dirección IP, cabeceras CORS y manejo centralizado de errores.
- */
+// Base abstracta para handlers HTTP: CORS, rate limit IP, JWT y logging JSON.
 public abstract class ManejadorBase implements HttpHandler {
 
-    /** Nombre identificador del microservicio en los registros de auditoría (`String`). */
     private static final String NOMBRE_SERVICIO = "ddtextil-backend";
     private static final RepositorioUsuario USUARIOS = new JdbcRepositorioUsuarioImpl();
-    /** Número máximo de peticiones permitidas por IP dentro de una ventana de tiempo (`int`). */
+    // Ventana de rate limit (200 req/min/IP) y limite de payload (5 MB).
     private static final int MAX_PETICIONES_POR_VENTANA = 1200;
-    /** Duración de la ventana de control de tasa en milisegundos (`long`). */
     private static final long VENTANA_TIEMPO_MS = 60_000L;
-    /** Tamaño máximo permitido para el cuerpo de una petición HTTP en bytes (`int`, 5 MB). */
     public static final int TAMANO_MAXIMO_CUERPO_BYTES = 5 * 1024 * 1024;
 
-    /** Registro concurrente en memoria de contadores de peticiones por dirección IP (`ConcurrentHashMap`). */
     private static final ConcurrentHashMap<String, ContadorPeticiones> registroRateLimit = new ConcurrentHashMap<>();
 
-    /**
-     * Estructura interna que contabiliza las peticiones recibidas desde una IP en la ventana activa.
-     */
+    // Contador por IP en ventana de tiempo activa.
     private static class ContadorPeticiones {
-        /** Marca de tiempo de inicio de la ventana en milisegundos (`long`). */
         long inicioVentana;
-        /** Contador atómico de peticiones dentro de la ventana (`AtomicInteger`). */
         AtomicInteger conteo;
 
-        /**
-         * Inicializa el contador para una nueva ventana de tiempo.
-         *
-         * @param inicio Marca de tiempo inicial en milisegundos (`long`).
-         */
         ContadorPeticiones(long inicio) {
             this.inicioVentana = inicio;
             this.conteo = new AtomicInteger(1);
         }
     }
 
-    /**
-     * Intercepta toda petición HTTP entrante aplicando trazabilidad, CORS, límite de carga,
-     * control de tasa y captura estandarizada de excepciones antes de delegar al controlador concreto.
-     *
-     * @param intercambio Contexto de la petición y respuesta HTTP (`HttpExchange`).
-     * @throws IOException Si ocurre un error de entrada/salida en el socket HTTP.
-     */
+    // Intercepta peticion HTTP: CORS, rate limit (200 req/min) y manejo de errores.
     @Override
     public final void handle(HttpExchange intercambio) throws IOException {
         long tiempoInicio = System.currentTimeMillis();
@@ -127,12 +104,7 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    /**
-     * Evalúa si una dirección IP ha superado el umbral máximo de peticiones por minuto.
-     *
-     * @param ip Dirección IP del cliente (`String`).
-     * @return `true` si excedió el límite permitido; `false` en caso contrario.
-     */
+    // Evalua limite de peticiones por IP en ventana movil de 1 min.
     private boolean haSuperadoLimitePeticiones(String ip) {
         long ahora = System.currentTimeMillis();
         ContadorPeticiones contador = registroRateLimit.compute(ip, (k, v) -> {
@@ -150,12 +122,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return contador.conteo.get() > MAX_PETICIONES_POR_VENTANA;
     }
 
-    /**
-     * Extrae la dirección IP del cliente verificando si proviene de un proxy inverso local confiable.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @return Dirección IP del cliente (`String`).
-     */
+    // Obtiene IP real del cliente respetando proxy local confiable.
     protected String obtenerIpCliente(HttpExchange intercambio) {
         String ipRemota = "127.0.0.1";
         boolean esProxyConfiable = false;
@@ -173,15 +140,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return ipRemota;
     }
 
-    /**
-     * Emite una línea de registro estructurado en formato JSON hacia la salida estándar o de error.
-     *
-     * @param nivel         Nivel de severidad (`INFO`, `WARN`, `ERROR`).
-     * @param mensaje       Descripción del evento (`String`).
-     * @param correlationId Identificador de correlación de la traza (`String`).
-     * @param intercambio   Contexto HTTP asociado (`HttpExchange`).
-     * @param codigoEstado  Código de estado HTTP devuelto (`int`).
-     */
+    // Emite log estructurado en JSON con correlationId y latencia.
     protected void registrarLogJson(String nivel, String mensaje, String correlationId, HttpExchange intercambio, int codigoEstado) {
         com.google.gson.JsonObject logObj = new com.google.gson.JsonObject();
         logObj.addProperty("timestamp", Instant.now().toString());
@@ -201,20 +160,10 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    /**
-     * Método plantilla que cada manejador concreto debe implementar para procesar la petición HTTP.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Hook abstracto para despachar peticion en cada handler concreto.
     protected abstract void procesarPeticion(HttpExchange intercambio) throws Exception;
 
-    /**
-     * Verifica la sesión Bearer y relee el rol y estado activo/suspendido de la base de datos en cada llamada.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @return {@link Optional} con la identidad verificada o vacío si no es válida.
-     */
+    // Valida token Bearer y verifica vigencia/rol actual del usuario en BD.
     protected Optional<TokenSesion.Identidad> obtenerIdentidad(HttpExchange intercambio) {
         String autorizacion = intercambio.getRequestHeaders().getFirst("Authorization");
         if (autorizacion == null) return Optional.empty();
@@ -224,15 +173,7 @@ public abstract class ManejadorBase implements HttpHandler {
                 identidadVigente(reclamada, USUARIOS.buscarPorId(reclamada.idUsuario()).orElse(null)));
     }
 
-    /**
-     * Valida que el registro actual del usuario en la base de datos siga activo, no esté suspendido
-     * y coincida con el sujeto del token, reconstruyendo la {@link TokenSesion.Identidad} con el rol
-     * vigente en base de datos sin confiar ciegamente en el rol reclamado cuando se emitió el token.
-     *
-     * @param reclamada Identidad extraída tras verificar la firma HMAC-SHA256 del token.
-     * @param actual    Entidad {@link Usuario} recién consultada en PostgreSQL.
-     * @return {@link Optional} con la identidad vigente, o vacío si la cuenta fue suspendida/inactivada.
-     */
+    // Comprueba que la identidad JWT siga activa y no suspendida en BD.
     public static Optional<TokenSesion.Identidad> identidadVigente(TokenSesion.Identidad reclamada, Usuario actual) {
         if (actual == null || !actual.isActivo() || actual.isSuspendido()
                 || actual.getId() != reclamada.idUsuario()) {
@@ -241,9 +182,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return Optional.of(new TokenSesion.Identidad(actual.getId(), actual.getRol()));
     }
 
-    /**
-     * Obtiene el nombre real del usuario autenticado desde PostgreSQL para registrar trazabilidad en auditorías.
-     */
+    // Consulta nombre real del usuario por ID para auditoria.
     protected String obtenerNombreUsuario(int idUsuario) {
         if (idUsuario <= 0) return "Administrador";
         return USUARIOS.buscarPorId(idUsuario)
@@ -252,14 +191,7 @@ public abstract class ManejadorBase implements HttpHandler {
                 .orElse("Administrador #" + idUsuario);
     }
 
-    /**
-     * Envía una respuesta HTTP con cuerpo en formato JSON codificado en UTF-8.
-     *
-     * @param intercambio   Contexto de la petición HTTP (`HttpExchange`).
-     * @param codigoEstado  Código de estado HTTP (`int`).
-     * @param respuestaJson Cadena JSON a escribir en el cuerpo de respuesta (`String`).
-     * @throws IOException Si falla la escritura en el flujo de salida.
-     */
+    // Envia respuesta HTTP con payload JSON UTF-8.
     protected void enviarRespuestaJson(HttpExchange intercambio, int codigoEstado, String respuestaJson) throws IOException {
         byte[] bytes = respuestaJson != null ? respuestaJson.getBytes(StandardCharsets.UTF_8) : new byte[0];
         intercambio.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
@@ -272,27 +204,14 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    /**
-     * Envía una respuesta de error estandarizada en formato JSON (`{"error": "..."}`).
-     *
-     * @param intercambio  Contexto de la petición HTTP (`HttpExchange`).
-     * @param codigoEstado Código de estado HTTP de error (`int`).
-     * @param mensaje      Mensaje descriptivo del error (`String`).
-     * @throws IOException Si falla la escritura de la respuesta.
-     */
+    // Envia respuesta JSON de error estandarizada.
     protected void enviarRespuestaError(HttpExchange intercambio, int codigoEstado, String mensaje) throws IOException {
         com.google.gson.JsonObject errorObj = new com.google.gson.JsonObject();
         errorObj.addProperty("error", mensaje != null ? mensaje : "Error");
         enviarRespuestaJson(intercambio, codigoEstado, errorObj.toString());
     }
 
-    /**
-     * Obtiene el valor decodificado de un parámetro de consulta (`query string`) de la URI.
-     *
-     * @param intercambio     Contexto de la petición HTTP (`HttpExchange`).
-     * @param nombreParametro Nombre de la clave buscada (`String`).
-     * @return Valor del parámetro o `null` si no está presente.
-     */
+    // Lee query param decodificado de la URI.
     protected String obtenerParametroConsulta(HttpExchange intercambio, String nombreParametro) {
         String consulta = intercambio.getRequestURI().getQuery();
         if (consulta == null || consulta.isBlank()) return null;
@@ -305,14 +224,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return null;
     }
 
-    /**
-     * Obtiene un parámetro de consulta convertido de forma segura a número entero.
-     *
-     * @param intercambio     Contexto de la petición HTTP (`HttpExchange`).
-     * @param nombreParametro Nombre del parámetro (`String`).
-     * @param valorPorDefecto Valor de respaldo si el parámetro no existe o no es numérico (`int`).
-     * @return Valor entero del parámetro (`int`).
-     */
+    // Lee query param entero con valor por defecto.
     protected int obtenerParametroConsultaEntero(HttpExchange intercambio, String nombreParametro, int valorPorDefecto) {
         String valor = obtenerParametroConsulta(intercambio, nombreParametro);
         if (valor == null) return valorPorDefecto;
@@ -323,12 +235,7 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    /**
-     * Extrae el primer segmento numérico positivo presente en una ruta URI.
-     *
-     * @param ruta Ruta de la petición (`String`).
-     * @return Identificador numérico extraído o `-1` si no contiene ninguno.
-     */
+    // Extrae primer ID numerico positivo desde la ruta URI.
     protected int extraerIdRuta(String ruta) {
         if (ruta == null) return -1;
         for (String segmento : ruta.split("/")) {
@@ -343,13 +250,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return -1;
     }
 
-    /**
-     * Lee el cuerpo de la petición HTTP verificando que no supere el límite máximo de 5 MB.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @return Arreglo de bytes con el contenido leído (`byte[]`).
-     * @throws IOException Si ocurre un error leyendo el flujo de entrada.
-     */
+    // Lee body HTTP validando tope maximo de 5 MB.
     protected byte[] leerCuerpoSeguro(HttpExchange intercambio) throws IOException {
         java.io.InputStream in = intercambio.getRequestBody();
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
@@ -366,12 +267,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return out.toByteArray();
     }
 
-    /**
-     * Escapa caracteres especiales HTML en una cadena de texto para prevenir ataques XSS.
-     *
-     * @param entrada Cadena de texto original (`String`).
-     * @return Cadena sanitizada con entidades HTML (`String`).
-     */
+    // Sanitiza caracteres especiales HTML contra XSS.
     public static String sanitizarHtml(String entrada) {
         if (entrada == null) return null;
         return entrada

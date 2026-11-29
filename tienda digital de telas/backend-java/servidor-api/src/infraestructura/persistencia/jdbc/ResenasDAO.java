@@ -11,23 +11,13 @@ import java.util.List;
 import infraestructura.configuracion.Conexion;
 import dominio.modelos.Resena;
 
-/**
- * DAO para la gestión de reseñas y valoraciones de productos.
- * Opera sobre la tabla `resenas` en PostgreSQL.
- */
+// DAO para la gestión de reseñas y valoraciones de productos.
 public class ResenasDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de reseñas.
-     */
+    // Constructor por defecto del DAO de resenas.
     public ResenasDAO() {}
 
-    /**
-     * Recupera todas las reseñas asociadas a un producto junto con el nombre del autor.
-     *
-     * @param idProducto Identificador del producto (`int`).
-     * @return Lista (`List<Resena>`) de reseñas ordenadas por fecha descendente.
-     */
+    // Lista resenas de un producto con autor.
     public List<Resena> obtenerResenasPorProducto(int idProducto) {
         List<Resena> resenas = new ArrayList<>();
         String consulta = "SELECT r.*, u.nombre as nombre_usuario " +
@@ -59,12 +49,7 @@ public class ResenasDAO {
         return resenas;
     }
 
-    /**
-     * Inserta una nueva reseña en la base de datos y asigna el identificador generado.
-     *
-     * @param resena Entidad {@link Resena} a almacenar.
-     * @return `true` si se registró correctamente; `false` en caso de error.
-     */
+    // Inserta resena y asigna ID generado.
     public boolean agregarResena(Resena resena) {
         String consulta = "INSERT INTO resenas (producto_id, usuario_id, calificacion, comentario) VALUES (?, ?, ?, ?)";
         try (Connection con = Conexion.obtenerConexion();
@@ -99,13 +84,7 @@ public class ResenasDAO {
         }
     }
 
-    /**
-     * Verifica si un usuario ya registró una reseña previa para el mismo producto.
-     *
-     * @param idProducto Identificador del producto (`int`).
-     * @param idUsuario Identificador del usuario (`int`).
-     * @return `true` si ya existe una reseña registrada; `false` en caso contrario.
-     */
+    // Verifica si usuario ya reseno el producto.
     public boolean usuarioYaReseno(int idProducto, int idUsuario) {
         String consulta = "SELECT COUNT(*) FROM resenas WHERE producto_id = ? AND usuario_id = ?";
         try (Connection con = Conexion.obtenerConexion();

@@ -9,18 +9,10 @@ import infraestructura.persistencia.jdbc.SeccionesInicioDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión de las secciones promocionales de la página de inicio.
- * Rutas soportadas: `/api/home-sections` y `/api/secciones-inicio`.
- */
+// Controlador HTTP para secciones configurables de portada (/api/secciones-inicio).
 public class ManejadorSeccionesInicio extends ManejadorBase {
 
-    /**
-     * Enruta las solicitudes `GET` y `PUT` para consultar o modificar secciones de la portada.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Despacha GET y PUT de secciones de inicio.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
@@ -37,14 +29,7 @@ public class ManejadorSeccionesInicio extends ManejadorBase {
         }
     }
 
-    /**
-     * Lista las secciones activas o la totalidad de secciones configuradas en PostgreSQL.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `SeccionesInicioDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si falla el envío de la respuesta.
-     */
+    // GET /api/secciones-inicio[/activas]: lista secciones configuradas.
     private void manejarGet(HttpExchange intercambio, SeccionesInicioDAO dao, Gson gson) throws Exception {
         List<SeccionInicio> secciones;
         String ruta = intercambio.getRequestURI().getPath();
@@ -56,14 +41,7 @@ public class ManejadorSeccionesInicio extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, gson.toJson(secciones));
     }
 
-    /**
-     * Actualiza selectivamente los atributos de una sección de inicio identificada por su clave en la ruta.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `SeccionesInicioDAO`.
-     * @throws Exception Si ocurre un error procesando la actualización.
-     */
+    // PUT /api/secciones-inicio/{clave}: actualiza seccion (solo admin).
     private void manejarPut(HttpExchange intercambio, String ruta, SeccionesInicioDAO dao) throws Exception {
         if (!ruta.matches("^/api/(home-sections|secciones-inicio)/[a-zA-Z0-9_-]+$")) {
             enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ruta no encontrada\"}");

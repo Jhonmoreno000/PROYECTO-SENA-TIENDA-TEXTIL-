@@ -12,16 +12,13 @@ import com.google.gson.JsonParser;
 import infraestructura.api.manejadores.ManejadorProductos;
 import infraestructura.seguridad.TokenSesion;
 
-/**
- * Suite de Pruebas Unitarias e Integridad del Ecosistema Marketplace Multi-Vendedor (SENA ADSO).
- * Valida reglas de negocio críticas: modelos de tienda tipo Facebook, cálculo de comisiones para
- * el administrador, protección de precios frente a administración y umbrales VIP de exclusividad.
- */
+// Suite de pruebas del ecosistema Marketplace Multi-Vendedor (split, comisiones, VIP).
 public class PruebasMarketplace {
 
     private static int pruebasExitosas = 0;
     private static int pruebasFallidas = 0;
 
+    // Ejecuta las 8 pruebas unitarias del marketplace multivendedor.
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS: MARKETPLACE MULTI-VENDEDOR & COMISIONES    ");
@@ -48,6 +45,7 @@ public class PruebasMarketplace {
         System.out.println("\n>>> TODAS LAS PRUEBAS DEL MARKETPLACE MULTI-VENDEDOR PASARON (100%) <<<");
     }
 
+    // Test 1: valida modelo PerfilVendedor y reputacion.
     private static void probarModeloPerfilTiendaFacebook() {
         System.out.print("[TEST] 1. Perfil de Tienda Tipo Facebook: campos de portada, avatar, bio y reputación ... ");
         try {
@@ -80,6 +78,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 2: valida calculo de comision admin y neto vendedor.
     private static void probarCalculoComisionMarketplaceAdmin() {
         System.out.print("[TEST] 2. Modelo de Comisión Marketplace: ganancia admin y neto vendedor ... ");
         try {
@@ -109,6 +108,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 3: verifica umbral VIP y bloqueo a visitantes anonimos.
     private static void probarUmbralesExclusividadVIP() {
         System.out.print("[TEST] 3. Algoritmo VIP Telas Exclusivas: rechazo limpio a visitantes sin sesión ... ");
         try {
@@ -117,8 +117,9 @@ public class PruebasMarketplace {
             if (!Boolean.FALSE.equals(evalAnon.get("esClienteFrecuente"))) {
                 throw new AssertionError("Visitante anónimo no puede ser cliente frecuente VIP.");
             }
-            if (ServicioExclusividadVIP.UMBRAL_PEDIDOS_FRECUENTES < 2
-                    || ServicioExclusividadVIP.UMBRAL_METROS_FRECUENTES <= 0) {
+            int minPedidos = ServicioExclusividadVIP.UMBRAL_PEDIDOS_FRECUENTES;
+            double minMetros = ServicioExclusividadVIP.UMBRAL_METROS_FRECUENTES;
+            if (minPedidos < 2 || minMetros <= 0) {
                 throw new AssertionError("Umbrales VIP inválidos.");
             }
             pruebasExitosas++;
@@ -129,6 +130,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 4: valida flags de competitividad y descuento propio.
     private static void probarMetricasCompetitivasProducto() {
         System.out.print("[TEST] 4. Competitividad de Telas: Más Vendido, Descuento propio e identidad de tienda ... ");
         try {
@@ -154,6 +156,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 5: valida AlertaVendedor y ResenaVendedor.
     private static void probarAlertasYResenasVendedor() {
         System.out.print("[TEST] 5. Alertas Inteligentes (VIP/Promos) y Reseñas directas al Vendedor ... ");
         try {
@@ -181,6 +184,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 6: verifica restriccion de compra exclusiva para rol cliente.
     private static void probarRestriccionCompraSoloCliente() {
         System.out.print("[TEST] 6. Seguridad de Compras: únicamente rol cliente habilitado para comprar ... ");
         try {
@@ -199,6 +203,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 7: valida etiquetas de moderacion localizadas.
     private static void probarEtiquetasModeracionEnEspanol() {
         System.out.print("[TEST] 7. Moderación sin códigos crudos: etiquetas localizadas en español ... ");
         try {
@@ -217,6 +222,7 @@ public class PruebasMarketplace {
         }
     }
 
+    // Test 8: valida trazabilidad de vendedor en lote y merma.
     private static void probarTrazabilidadVendedorEnLoteYMerma() {
         System.out.print("[TEST] 8. Antifraude Inventario: trazabilidad real de vendedor en LoteInventario y EventoMerma ... ");
         try {

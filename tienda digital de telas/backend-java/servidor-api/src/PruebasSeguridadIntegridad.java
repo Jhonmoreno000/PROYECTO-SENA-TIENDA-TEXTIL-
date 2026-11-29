@@ -13,23 +13,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Base64;
 
-/**
- * Suite de pruebas automatizadas de seguridad, validación e integridad de negocio para D&D Textil.
- */
+// Suite de pruebas de seguridad (PBKDF2, HMAC, Path Traversal, XSS, Best-Fit).
 public class PruebasSeguridadIntegridad {
 
-    /** Contador de pruebas exitosas (`int`). */
     private static int pruebasExitosas = 0;
-    /** Contador de pruebas fallidas (`int`). */
     private static int pruebasFallidas = 0;
-    /** Serializador JSON (`Gson`). */
     private static final Gson gson = new Gson();
 
-    /**
-     * Punto de entrada principal que ejecuta las 15 pruebas de seguridad e integridad.
-     *
-     * @param argumentos Argumentos de línea de comandos (`String[]`).
-     */
+    // Ejecuta las 15 pruebas de seguridad e integridad.
     public static void main(String[] argumentos) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS DE SEGURIDAD, E INTEGRIDAD DE NEGOCIO (D&D TEXTIL)    ");
@@ -135,7 +126,6 @@ public class PruebasSeguridadIntegridad {
                 servicio.iniciarSesion("   ", "   ");
                 throw new AssertionError("Fallo: Se permitió iniciar sesión con credenciales vacías.");
             } catch (dominio.excepciones.ExcepcionDominio e) {
-                // Correcto
             }
         });
 
@@ -312,7 +302,6 @@ public class PruebasSeguridadIntegridad {
                 servicio.autenticarOAutoRegistrarSSO("   ", "Nombre Demo");
                 throw new AssertionError("Fallo: Se permitió procesar SSO con correo en blanco.");
             } catch (dominio.excepciones.ExcepcionDominio e) {
-                // Correcto
             }
 
             try {
@@ -320,7 +309,6 @@ public class PruebasSeguridadIntegridad {
                 servicio.autenticarOAutoRegistrarSSO(null, "Nombre Demo");
                 throw new AssertionError("Fallo: Se permitió procesar SSO con correo nulo.");
             } catch (dominio.excepciones.ExcepcionDominio e) {
-                // Correcto
             }
 
             String payloadGoogle = "{\"email\":\"usuario.google@gmail.com\",\"nombre\":\"Usuario Google Demo\",\"proveedor\":\"google\"}";
@@ -510,7 +498,6 @@ public class PruebasSeguridadIntegridad {
             rollos.add(new dominio.modelos.RolloTextil(3, 1, "R-4.5M", 4.5, 4.5, "LOTE-A", "disponible"));
 
             // Solicitamos 4 metros continuos:
-            // Best-fit debe elegir el Rollo 2 (5 m) que deja 1.0 m limpio (sin merma) y protege el rollo maestro de 100 m.
             var resultado = motor.validarMetrajeContinuoBestFit(rollos, 4.0, "LOTE-A");
             if (!resultado.esValido()) {
                 throw new AssertionError("El motor reportó corte inválido cuando existían rollos suficientes.");
@@ -570,12 +557,7 @@ public class PruebasSeguridadIntegridad {
         }
     }
 
-    /**
-     * Ejecuta un caso de prueba individual contabilizando su éxito o fallo.
-     *
-     * @param nombrePrueba Nombre descriptivo de la prueba (`String`).
-     * @param accion       Acción ejecutable de la prueba (`AccionPrueba`).
-     */
+    // Ejecuta caso de prueba y contabiliza exito/fallo.
     private static void ejecutarPrueba(String nombrePrueba, AccionPrueba accion) {
         System.out.print("[TEST] " + nombrePrueba + " ... ");
         try {
@@ -590,16 +572,8 @@ public class PruebasSeguridadIntegridad {
         }
     }
 
-    /**
-     * Interfaz funcional que representa un bloque de prueba ejecutable.
-     */
     @FunctionalInterface
     interface AccionPrueba {
-        /**
-         * Ejecuta el caso de prueba.
-         *
-         * @throws Exception Si ocurre un error durante la validación.
-         */
         void ejecutar() throws Exception;
     }
 }

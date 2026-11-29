@@ -9,18 +9,10 @@ import infraestructura.persistencia.jdbc.ResenasDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión de reseñas y calificaciones de productos.
- * Opera sobre las rutas `/api/reviews` y `/api/resenas`.
- */
+// Controlador HTTP para resenas de productos (/api/resenas).
 public class ManejadorResenas extends ManejadorBase {
 
-    /**
-     * Enruta las solicitudes `GET` y `POST` para listar o registrar reseñas de un producto.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Despacha GET y POST sobre /api/resenas.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
@@ -36,14 +28,7 @@ public class ManejadorResenas extends ManejadorBase {
         }
     }
 
-    /**
-     * Lista las reseñas asociadas a un producto específico según el parámetro `productId` o `idProducto`.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `ResenasDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si falla la consulta o envío de respuesta.
-     */
+    // GET /api/resenas?productId=...: lista resenas de un producto.
     private void manejarGet(HttpExchange intercambio, ResenasDAO dao, Gson gson) throws Exception {
         int idProducto = obtenerParametroConsultaEntero(intercambio, "productId", -1);
         if (idProducto <= 0) {
@@ -59,13 +44,7 @@ public class ManejadorResenas extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, gson.toJson(resenas));
     }
 
-    /**
-     * Valida y registra una nueva reseña verificando rango de estrellas y unicidad por usuario/producto.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `ResenasDAO`.
-     * @throws Exception Si falla la lectura o inserción.
-     */
+    // POST /api/resenas: valida calificacion (1-5) y unicidad por usuario.
     private void manejarPost(HttpExchange intercambio, ResenasDAO dao) throws Exception {
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 

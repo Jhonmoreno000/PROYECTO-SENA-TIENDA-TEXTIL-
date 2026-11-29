@@ -17,23 +17,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Implementación JDBC del repositorio de usuarios ({@link RepositorioUsuario}).
- * Gestiona la persistencia de cuentas en `usuarios` y libretas de direcciones en `direcciones_usuario`.
- */
+// Repositorio JDBC de usuarios, autenticacion PBKDF2 y libreta de direcciones.
 public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
 
-    /**
-     * Construye una nueva instancia del repositorio JDBC de usuarios.
-     */
+    // Constructor por defecto del repositorio JDBC de usuarios.
     public JdbcRepositorioUsuarioImpl() {}
 
-    /**
-     * Busca un usuario por su identificador único en la tabla `usuarios`.
-     *
-     * @param idUsuario Identificador único del usuario (`int`).
-     * @return {@link Optional} con el {@link Usuario} si existe.
-     */
+    // Busca usuario por ID.
     @Override
     public Optional<Usuario> buscarPorId(int idUsuario) {
         String consulta = "SELECT id, nombre, correo, telefono, rol, activo, suspendido, motivo_suspension, tasa_comision, " +
@@ -53,12 +43,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return Optional.empty();
     }
 
-    /**
-     * Busca un usuario activo por su dirección de correo electrónico.
-     *
-     * @param correo Correo electrónico del usuario (`String`).
-     * @return {@link Optional} con el {@link Usuario} si existe y está activo.
-     */
+    // Busca usuario activo por correo.
     @Override
     public Optional<Usuario> buscarPorCorreoYActivo(String correo) {
         String consulta = "SELECT id, nombre, correo, telefono, rol, activo, suspendido, motivo_suspension, tasa_comision, " +
@@ -79,13 +64,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return Optional.empty();
     }
 
-    /**
-     * Busca un usuario activo validando su correo electrónico y hash SHA-256 de contraseña.
-     *
-     * @param correo Correo electrónico del usuario (`String`).
-     * @param hashPlano Hash SHA-256 de la contraseña (`String`).
-     * @return {@link Optional} con el {@link Usuario} autenticado o vacío si no coincide.
-     */
+    // Valida credenciales contra hash almacenado y migra a PBKDF2 si aplica.
     @Override
     public Optional<Usuario> buscarPorCorreoYValidarContrasena(String correo, String contrasenaOCredencial) {
         String consulta = "SELECT id, nombre, correo, telefono, rol, activo, suspendido, motivo_suspension, tasa_comision, " +
@@ -99,7 +78,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
                     String hashAlmacenado = rs.getString("contrasena_hash");
                     if (ServicioAutenticacion.verificarContrasena(contrasenaOCredencial, hashAlmacenado)
                             || (hashAlmacenado != null && hashAlmacenado.equalsIgnoreCase(contrasenaOCredencial))) {
-                        // Migración transparente a PBKDF2 con sal si la cuenta aún tenía hash antiguo SHA-256
+                        // Migra hash legado SHA-256 a PBKDF2 al autenticar
                         if (!ServicioAutenticacion.esHashPBKDF2(hashAlmacenado) && !contrasenaOCredencial.equals(hashAlmacenado)) {
                             actualizarHashContrasena(rs.getInt("id"), ServicioAutenticacion.generarHashPBKDF2(contrasenaOCredencial));
                         }
@@ -114,13 +93,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return Optional.empty();
     }
 
-    /**
-     * Actualiza el hash de contraseña de un usuario directamente en la base de datos.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param nuevoHash Hash de la contraseña (`String`).
-     * @return `true` si se actualizó; `false` en caso contrario.
-     */
+    // Actualiza contrasena_hash del usuario.
     public boolean actualizarHashContrasena(int idUsuario, String nuevoHash) {
         String sql = "UPDATE usuarios SET contrasena_hash = ? WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -134,13 +107,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Persiste un nuevo usuario en la tabla `usuarios`.
-     *
-     * @param usuario Entidad {@link Usuario} con los datos del perfil.
-     * @param contrasenaHasheada Hash SHA-256 de la contraseña (`String`).
-     * @return `true` si el registro fue insertado; `false` en caso de error.
-     */
+    // Inserta nuevo usuario con hash de contrasena.
     @Override
     public boolean guardar(Usuario usuario, String contrasenaHasheada) {
         String consulta = "INSERT INTO usuarios (nombre, correo, telefono, rol, activo, tasa_comision, contrasena_hash) VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -175,11 +142,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Actualiza la marca de tiempo de último inicio de sesión del usuario.
-     *
-     * @param idUsuario Identificador único del usuario (`int`).
-     */
+    // Actualiza timestamp ultimo_acceso.
     @Override
     public void actualizarUltimoAcceso(int idUsuario) {
         String consulta = "UPDATE usuarios SET ultimo_acceso = CURRENT_TIMESTAMP WHERE id = ?";
@@ -193,11 +156,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Recupera todos los usuarios registrados ordenados por identificador ascendente.
-     *
-     * @return Lista (`List<Usuario>`) de usuarios.
-     */
+    // Lista todos los usuarios ordenados por ID.
     @Override
     public List<Usuario> obtenerTodosLosUsuarios() {
         List<Usuario> usuarios = new ArrayList<>();
@@ -219,13 +178,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return usuarios;
     }
 
-    /**
-     * Actualiza el estado activo o inactivo de un usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param activo Nuevo estado activo (`boolean`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza flag activo del usuario.
     @Override
     public boolean actualizarEstadoUsuario(int idUsuario, boolean activo) {
         String consulta = "UPDATE usuarios SET activo = ? WHERE id = ?";
@@ -241,13 +194,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Actualiza el rol de un usuario en la plataforma.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param nuevoRol Nombre del nuevo rol (`String`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza rol del usuario.
     @Override
     public boolean actualizarRolUsuario(int idUsuario, String nuevoRol) {
         String consulta = "UPDATE usuarios SET rol = ? WHERE id = ?";
@@ -263,21 +210,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Actualiza de forma selectiva cualquiera de los atributos de perfil, seguridad o estado de un usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param nombre Nuevo nombre (`String`) o `null`.
-     * @param correo Nuevo correo (`String`) o `null`.
-     * @param telefono Nuevo teléfono (`String`) o `null`.
-     * @param rol Nuevo rol (`String`) o `null`.
-     * @param activo Nuevo estado activo (`Boolean`) o `null`.
-     * @param suspendido Nuevo estado de suspensión (`Boolean`) o `null`.
-     * @param motivoSuspension Motivo de suspensión (`String`) o `null`.
-     * @param porcentajeComision Nueva tasa de comisión (`Double`) o `null`.
-     * @param contrasenaHash Nuevo hash SHA-256 de contraseña (`String`) o `null`.
-     * @return `true` si se actualizó el usuario; `false` en caso de error.
-     */
+    // Actualiza selectivamente perfil, rol, estado o comision de usuario.
     public boolean actualizarUsuarioCompleto(
             int idUsuario,
             String nombre,
@@ -321,12 +254,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Desactiva o elimina un usuario por su identificador.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @return `true` si la cuenta fue desactivada o eliminada; `false` en caso contrario.
-     */
+    // Elimina/desactiva usuario por ID.
     public boolean eliminarUsuario(int idUsuario) {
         String consulta = "UPDATE usuarios SET activo = false WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -339,12 +267,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Recupera la libreta de direcciones de envío registradas para un usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @return Lista de mapas (`List<Map<String, Object>>`) con las direcciones guardadas.
-     */
+    // Lista direcciones de envio del usuario.
     public List<Map<String, Object>> obtenerDireccionesUsuario(int idUsuario) {
         List<Map<String, Object>> lista = new ArrayList<>();
         String sql = "SELECT * FROM direcciones_usuario WHERE usuario_id = ? ORDER BY predeterminada DESC, id ASC";
@@ -373,13 +296,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return lista;
     }
 
-    /**
-     * Agrega una nueva dirección de envío para un usuario en la tabla `direcciones_usuario`.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param datos Mapa (`Map<String, Object>`) con los campos de la dirección.
-     * @return Identificador numérico generado (`int`) o `-1` en caso de error.
-     */
+    // Inserta direccion de envio en direcciones_usuario.
     public int agregarDireccionUsuario(int idUsuario, Map<String, Object> datos) {
         String sql = "INSERT INTO direcciones_usuario (usuario_id, etiqueta, nombre_destinatario, telefono, direccion, ciudad, departamento, codigo_postal, predeterminada) " +
                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -412,14 +329,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         return -1;
     }
 
-    /**
-     * Actualiza una dirección de envío existente de un usuario.
-     *
-     * @param idUsuario Identificador del usuario propietario (`int`).
-     * @param idDireccion Identificador de la dirección (`int`).
-     * @param datos Mapa (`Map<String, Object>`) con los datos actualizados.
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza direccion de envio existente.
     public boolean actualizarDireccionUsuario(int idUsuario, int idDireccion, Map<String, Object> datos) {
         String sql = "UPDATE direcciones_usuario SET " +
                      "etiqueta = COALESCE(?, etiqueta), " +
@@ -459,13 +369,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Elimina una dirección de envío de la libreta del usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param idDireccion Identificador de la dirección (`int`).
-     * @return `true` si se eliminó el registro; `false` en caso contrario.
-     */
+    // Elimina direccion de envio por ID y propietario.
     public boolean eliminarDireccionUsuario(int idUsuario, int idDireccion) {
         String sql = "DELETE FROM direcciones_usuario WHERE id = ? AND usuario_id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -479,13 +383,7 @@ public class JdbcRepositorioUsuarioImpl implements RepositorioUsuario {
         }
     }
 
-    /**
-     * Convierte una fila del {@link ResultSet} en un objeto {@link Usuario} respetando valores nulos en `tasa_comision`.
-     *
-     * @param rs Conjunto de resultados posicionado en la fila actual ({@link ResultSet}).
-     * @return Instancia mapeada de {@link Usuario}.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea ResultSet a Usuario preservando null en tasa_comision.
     private Usuario mapearUsuario(ResultSet rs) throws SQLException {
         Double comision = rs.getObject("tasa_comision") != null ? rs.getDouble("tasa_comision") : null;
         String fechaReg = rs.getTimestamp("registrado_en") != null ? rs.getTimestamp("registrado_en").toString() : null;

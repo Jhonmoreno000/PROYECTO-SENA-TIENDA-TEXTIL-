@@ -4,31 +4,15 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/**
- * Servicio de aplicación para la generación de etiquetas térmicas autoadhesivas
- * de rollos textiles y retazos liquidados para operarios de corte en bodega.
- */
+// Generador de etiquetas termicas SVG/HTML (100x50mm) con QR para bodega.
 public class ServicioEtiquetasBodega {
 
-    /** Formateador de fecha y hora (`DateTimeFormatter`) impreso en el encabezado de cada etiqueta. */
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    /**
-     * Construye una nueva instancia del generador de etiquetas de bodega.
-     */
+    // Constructor por defecto del generador de etiquetas.
     public ServicioEtiquetasBodega() {}
 
-    /**
-     * Genera una etiqueta en formato SVG vectorial nativo (100mm x 50mm, escala 400x200 px) con código de barras.
-     *
-     * @param codigoRollo Identificador único del rollo físico (`String`).
-     * @param nombreTela Nombre comercial de la tela (`String`).
-     * @param loteTintoreria Código del lote de tintorería (`String`).
-     * @param metraje Metraje remanente disponible en el rollo (`double`).
-     * @param estado Estado operativo del rollo (`String`, ej. `"disponible"` o `"retazo_liquidado"`).
-     * @param ubicacion Ubicación física en pasillo y estante de bodega (`String`).
-     * @return Cadena XML (`String`) con el gráfico vectorial `<svg>`.
-     */
+    // Genera etiqueta SVG 100x50mm con QR para rollo o retazo.
     public String generarEtiquetaSvg(
             String codigoRollo,
             String nombreTela,
@@ -115,17 +99,7 @@ public class ServicioEtiquetasBodega {
         return svg.toString();
     }
 
-    /**
-     * Genera un documento HTML completo listo para impresión térmica directa en formato 100mm x 50mm.
-     *
-     * @param codigoRollo Identificador único del rollo físico (`String`).
-     * @param nombreTela Nombre comercial de la tela (`String`).
-     * @param loteTintoreria Código del lote de tintorería (`String`).
-     * @param metraje Metraje disponible en el rollo (`double`).
-     * @param estado Estado operativo del rollo (`String`).
-     * @param ubicacion Ubicación física en bodega (`String`).
-     * @return Documento HTML5 (`String`) con hoja de estilo `@page` e impresión automática.
-     */
+    // Genera documento HTML 100x50mm listo para impresion termica.
     public String generarEtiquetaHtml(
             String codigoRollo,
             String nombreTela,
@@ -162,12 +136,7 @@ public class ServicioEtiquetasBodega {
                 "</html>";
     }
 
-    /**
-     * Escapa caracteres reservados XML/HTML para prevenir inyección o ruptura del documento SVG.
-     *
-     * @param texto Cadena original (`String`) a sanitizar.
-     * @return Cadena escapada (`String`) segura para incrustar en XML.
-     */
+    // Escapa caracteres XML/HTML para evitar ruptura del SVG.
     private String escaparXml(String texto) {
         if (texto == null) return "";
         return texto.replace("&", "&amp;")

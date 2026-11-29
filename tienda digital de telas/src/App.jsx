@@ -40,10 +40,13 @@ const PedidosVendedor = lazy(() => import('./paginas/vendedor/PedidosVendedor'))
 const StockAlerts = lazy(() => import('./paginas/vendedor/StockAlerts'));
 const MiTiendaVendedor = lazy(() => import('./paginas/vendedor/MiTiendaVendedor'));
 const AlertasOportunidad = lazy(() => import('./paginas/vendedor/AlertasOportunidad'));
+const BodegaCorteVendedor = lazy(() => import('./paginas/vendedor/BodegaCorteVendedor'));
+const ReclamosVendedor = lazy(() => import('./paginas/vendedor/ReclamosVendedor'));
 const DirectorioTiendas = lazy(() => import('./paginas/DirectorioTiendas'));
 const PerfilTiendaPublico = lazy(() => import('./paginas/PerfilTiendaPublico'));
 
 const ResumenAdmin = lazy(() => import('./paginas/admin/ResumenAdmin'));
+const SeguimientoPedidosAdmin = lazy(() => import('./paginas/admin/SeguimientoPedidosAdmin'));
 const GestionUsuarios = lazy(() => import('./paginas/admin/GestionUsuarios'));
 const MetricasVendedor = lazy(() => import('./paginas/admin/MetricasVendedor'));
 const MetricasCliente = lazy(() => import('./paginas/admin/MetricasCliente'));
@@ -155,6 +158,14 @@ function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/cliente/seguimiento"
+                    element={
+                        <ProtectedRoute roles={['cliente', 'vendedor', 'admin']}>
+                            <SeguimientoPedido />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
                     path="/cliente/coleccion"
                     element={<Wishlist />}
                 />
@@ -225,6 +236,30 @@ function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/vendedor/bodega"
+                    element={
+                        <ProtectedRoute roles={['vendedor', 'admin']}>
+                            <BodegaCorteVendedor />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/vendedor/corte"
+                    element={
+                        <ProtectedRoute roles={['vendedor', 'admin']}>
+                            <BodegaCorteVendedor />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/vendedor/reclamos"
+                    element={
+                        <ProtectedRoute roles={['vendedor', 'admin']}>
+                            <ReclamosVendedor />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
                     path="/vendedor/stock"
                     element={
                         <ProtectedRoute roles={['vendedor', 'admin']}>
@@ -263,6 +298,14 @@ function AppRoutes() {
                     element={
                         <ProtectedRoute roles="admin">
                             <ResumenAdmin />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/admin/pedidos"
+                    element={
+                        <ProtectedRoute roles="admin">
+                            <SeguimientoPedidosAdmin />
                         </ProtectedRoute>
                     }
                 />

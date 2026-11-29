@@ -12,22 +12,13 @@ import java.util.List;
 import infraestructura.configuracion.Conexion;
 import dominio.modelos.Cupon;
 
-/**
- * DAO para cupones promocionales de descuento.
- * Opera sobre la tabla `cupones` en PostgreSQL.
- */
+// DAO para cupones promocionales de descuento.
 public class CuponDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de cupones.
-     */
+    // Constructor por defecto del DAO de cupones.
     public CuponDAO() {}
 
-    /**
-     * Recupera todos los cupones registrados en el sistema ordenados del más reciente al más antiguo.
-     *
-     * @return Lista (`List<Cupon>`) de cupones comerciales.
-     */
+    // Lista todos los cupones ordenados por ID descendente.
     public List<Cupon> obtenerTodosLosCupones() {
         List<Cupon> cupones = new ArrayList<>();
         String consulta = "SELECT id, codigo, tipo_descuento, valor_descuento, expira_en, compra_minima, usos_maximos, solo_primera_vez, conteo_usos, activo FROM cupones ORDER BY id DESC";
@@ -70,12 +61,7 @@ public class CuponDAO {
         return cupones;
     }
 
-    /**
-     * Inserta un nuevo cupón en la base de datos y asigna el identificador generado al objeto {@link Cupon}.
-     *
-     * @param cupon Entidad {@link Cupon} a registrar.
-     * @return `true` si el cupón fue insertado exitosamente; `false` en caso de error.
-     */
+    // Inserta nuevo cupon con categoria opcional.
     public boolean agregarCupon(Cupon cupon) {
         if (cupon == null || cupon.getCodigo() == null || cupon.getCodigo().isBlank()) {
             return false;
@@ -131,12 +117,7 @@ public class CuponDAO {
         }
     }
 
-    /**
-     * Desactiva un cupón existente mediante borrado lógico (`activo = false`).
-     *
-     * @param id Identificador numérico del cupón (`int`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Desactiva cupon (activo = false).
     public boolean desactivarCupon(int id) {
         String consulta = "UPDATE cupones SET activo = false WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -149,13 +130,7 @@ public class CuponDAO {
         }
     }
 
-    /**
-     * Reactiva un cupón existente (`activo = true`).
-     * Solo debe ser invocado con autorización del administrador.
-     *
-     * @param id Identificador numérico del cupón (`int`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Reactiva cupon (activo = true).
     public boolean activarCupon(int id) {
         String consulta = "UPDATE cupones SET activo = true WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();

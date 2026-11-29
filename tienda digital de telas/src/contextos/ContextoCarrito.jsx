@@ -17,6 +17,8 @@
 import React, { createContext, useContext, useCallback, useMemo, useEffect } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage'; // Guarda datos en el navegador automáticamente
 import { useMetricas } from './ContextoMetricas';
+import { useAutenticacion } from './ContextoAutenticacion';
+import { getApiUrl } from '../config';
 
 // Creamos el contexto del carrito para compartirlo con toda la app
 const ContextoCarrito = createContext();
@@ -38,10 +40,37 @@ export function useCarrito() {
  */
 export function CartProvider({ children }) {
     const { systemConfig } = useMetricas();
+    const { user } = useAutenticacion();
     // Lista de productos en el carrito (se guarda automáticamente en el navegador)
     const [cartItems, setCartItems] = useLocalStorage('cart', []);
     // Cupón de descuento aplicado actualmente (si hay alguno)
     const [appliedCoupon, setAppliedCoupon] = useLocalStorage('applied_coupon', null);
+
+    // Sincroniza carrito desde PostgreSQL (/api/carrito) cuando inicia sesión un cliente y el carrito local está vacío
+    useEffect(() => {
+        const esCliente = user?.id && (user.role === 'cliente' || user.rol === 'cliente' || user.role === 'client');
+        if (!esCliente) return;
+        let cancelado = false;
+        fetch(getApiUrl(`/api/carrito?userId=${user.id}`))
+            .then(r => r.ok ? r.json() : null)
+            .then(remotos => {
+                if (cancelado || !Array.isArray(remotos) || remotos.length === 0) return;
+                setCartItems(prev => {
+                    if (Array.isArray(prev) && prev.length > 0) return prev;
+                    return remotos.map(it => ({
+                        id: String(it.productId ?? it.idProducto ?? it.id),
+                        cartItemId: it.id,
+                        name: it.productName ?? it.nombreProducto ?? it.name ?? 'Tela Textil',
+                        price: Number(it.price ?? it.precio ?? 0),
+                        image: it.imageUrl ?? it.urlImagen ?? '',
+                        quantity: Number(it.quantity ?? it.cantidad ?? 1),
+                        stock: 100
+                    }));
+                });
+            })
+            .catch(() => {});
+        return () => { cancelado = true; };
+    }, [user?.id, user?.role, user?.rol, setCartItems]);
 
     /**
      * addToCart — Agrega un producto al carrito
@@ -76,8 +105,15 @@ export function CartProvider({ children }) {
             }
             return [...items, { ...product, quantity: qty }];
         });
+        if (user?.id && (user.role === 'cliente' || user.rol === 'cliente')) {
+            fetch(getApiUrl('/api/carrito'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: Number(user.id), productId: Number(product.id), quantity: qty })
+            }).catch(() => {});
+        }
         return true;
-    }, [getProductQuantity, setCartItems]);
+    }, [getProductQuantity, setCartItems, user]);
 
     /**
      * removeFromCart — Quita un producto del carrito completamente

@@ -18,26 +18,27 @@ const enlacesVendedor = [
         badgeKey: 'sellerAlerts'
     },
     {
-        label: 'Inventario',
+        label: 'Inventario y Bodega',
         icon: Package,
         children: [
             { label: 'Mis Productos', path: '/vendedor/productos' },
+            { label: 'Lotes, Rollos y Corte QR', path: '/vendedor/bodega' },
             { label: 'Alertas de Stock', path: '/vendedor/stock', badgeKey: 'vendorLowStock' },
         ]
     },
     {
-        label: 'Ventas',
+        label: 'Ventas y Logística',
         icon: ShoppingBag,
         children: [
-            { label: 'Gestión de Pedidos', path: '/vendedor/pedidos', badgeKey: 'vendorActiveOrders' },
+            { label: 'Gestión y Seguimiento', path: '/vendedor/pedidos', badgeKey: 'vendorActiveOrders' },
         ]
     },
     {
-        label: 'Ayuda y Soporte',
+        label: 'Soporte y Reclamos',
         icon: LifeBuoy,
         children: [
-            { label: 'Reportar Problema', path: '/cliente/soporte/nuevo' },
-            { label: 'Mis Tickets', path: '/cliente/soporte/tickets' },
+            { label: 'Reclamos de Clientes', path: '/vendedor/reclamos' },
+            { label: 'Reportar Novedad', path: '/cliente/soporte/nuevo' },
         ]
     },
     {

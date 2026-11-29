@@ -28,6 +28,7 @@ function Catalogo() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const [sections, setSections] = useState(DEFAULT_SECTIONS);
+    const [remnantRolls, setRemnantRolls] = useState([]);
     const headerRef = useRef(null);
 
     const seccion = searchParams.get('seccion');
@@ -38,7 +39,7 @@ function Catalogo() {
         ? products.filter(p => p[SECTION_FLAGS[currentSection.key]])
         : products;
 
-    // Carga los apartados editados por el admin desde la base de datos
+    // Carga los apartados editados por el admin y los retazos liquidados (-40%) desde la base de datos
     useEffect(() => {
         fetch(getApiUrl('/api/secciones-inicio'))
             .then(res => res.ok ? res.json() : null)
@@ -53,6 +54,20 @@ function Catalogo() {
             .catch(() => {
                 // Si el backend no responde se mantienen los apartados por defecto
             });
+
+        fetch(getApiUrl('/api/inventario/rollos'))
+            .then(res => res.ok ? res.json() : null)
+            .then(rollos => {
+                if (Array.isArray(rollos)) {
+                    setRemnantRolls(
+                        rollos.filter(r =>
+                            (r.status || r.estado) === 'retazo_liquidado' &&
+                            Number(r.remainingMeters ?? r.metrajeRemanente ?? 0) > 0
+                        )
+                    );
+                }
+            })
+            .catch(() => {});
     }, []);
 
     useGSAP(() => {
@@ -126,6 +141,47 @@ function Catalogo() {
                                     <p className="text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
                                         Las telas exclusivas se desbloquean automáticamente al completar {vipEligibility?.umbralPedidos || 3} compras o acumular {vipEligibility?.umbralMetros || 50} metros adquiridos en la plataforma.
                                     </p>
+                                </div>
+                            )}
+
+                            {remnantRolls.length > 0 && (
+                                <div className="glass-panel rounded-2xl p-4 border-primary-300/40 bg-gradient-to-r from-orange-500/10 via-white/80 to-amber-500/10 dark:from-orange-500/15 dark:via-slate-900/80 dark:to-amber-500/15">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                        <div className="flex items-center gap-2">
+                                            <Tag className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                                            <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                                                Retazos de Fin de Rollo en Liquidación Automática (-40%)
+                                            </h3>
+                                        </div>
+                                        <span className="text-xs font-bold text-primary-600 dark:text-primary-400">
+                                            Reclasificados por ServicioCorteTextil (&lt; 1.0 m)
+                                        </span>
+                                    </div>
+                                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                        {remnantRolls.slice(0, 4).map(r => (
+                                            <button
+                                                key={r.id || r.rollCode}
+                                                type="button"
+                                                onClick={() => navigate(`/producto/${r.productId || r.productoId || 1}`)}
+                                                className="text-left p-3 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-orange-200/70 dark:border-slate-700 hover:border-primary-400 transition-all"
+                                            >
+                                                <div className="flex justify-between items-center">
+                                                    <span className="font-mono text-[11px] font-black text-primary-600 dark:text-primary-400">
+                                                        {r.rollCode || r.codigoRollo}
+                                                    </span>
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                                        -40% OFF
+                                                    </span>
+                                                </div>
+                                                <p className="font-bold text-xs text-slate-900 dark:text-white truncate mt-1">
+                                                    {r.productName || r.nombreProducto || 'Retazo Textil'}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                                                    Remanente exacto: {Number(r.remainingMeters ?? r.metrajeRemanente ?? 0).toFixed(2)} m · Lote {r.dyeLot || r.loteTintoreria}
+                                                </p>
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 

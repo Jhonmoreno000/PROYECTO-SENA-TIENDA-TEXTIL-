@@ -13,30 +13,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Controlador HTTP para la gestión administrativa, perfil, comisiones y libreta de direcciones de usuarios.
- * Rutas base: `/api/users` y `/api/usuarios`.
- */
+// Controlador HTTP de usuarios, roles, comisiones y direcciones (/api/usuarios).
 public class ManejadorUsuarios extends ManejadorBase {
-    /** Repositorio de dominio para operaciones sobre usuarios (`RepositorioUsuario`). */
     private final RepositorioUsuario repositorioUsuario;
-    /** Implementación JDBC para operaciones extendidas de perfil y direcciones (`JdbcRepositorioUsuarioImpl`). */
     private final JdbcRepositorioUsuarioImpl usuarioJdbc;
-    /** Serializador JSON (`Gson`). */
     private final Gson gson;
 
-    /**
-     * Constructor por defecto que inicializa el repositorio JDBC de usuarios.
-     */
+    // Constructor por defecto con JdbcRepositorioUsuarioImpl.
     public ManejadorUsuarios() {
         this(new JdbcRepositorioUsuarioImpl());
     }
 
-    /**
-     * Constructor con inyección de dependencias para el repositorio de usuarios.
-     *
-     * @param repositorioUsuario Repositorio de usuarios desacoplado (`RepositorioUsuario`).
-     */
+    // Constructor con inyeccion de RepositorioUsuario.
     public ManejadorUsuarios(RepositorioUsuario repositorioUsuario) {
         this.repositorioUsuario = repositorioUsuario;
         this.usuarioJdbc = (repositorioUsuario instanceof JdbcRepositorioUsuarioImpl)
@@ -45,22 +33,19 @@ public class ManejadorUsuarios extends ManejadorBase {
         this.gson = new Gson();
     }
 
-    /**
-     * Enruta las solicitudes `GET`, `POST`, `PUT` y `DELETE` sobre usuarios y sus direcciones de envío.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // GET/POST/PUT/DELETE /api/usuarios: perfil, administracion y direcciones.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
+        // Delega rutas de libreta de direcciones
         if (ruta.contains("/direcciones") || ruta.contains("/addresses")) {
             manejarDirecciones(intercambio, metodo, ruta);
             return;
         }
 
+        // GET /api/usuarios[/{id}]: perfil propio o listado admin
         if ("GET".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (ruta.matches("^/api/(users|usuarios)/\\d+/?$")) {
@@ -94,6 +79,7 @@ public class ManejadorUsuarios extends ManejadorBase {
             List<Usuario> usuarios = repositorioUsuario.obtenerTodosLosUsuarios();
             enviarRespuestaJson(intercambio, 200, gson.toJson(usuarios));
 
+        // PUT /api/usuarios/{id}: actualiza perfil, rol, estado o comision
         } else if ("PUT".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {
@@ -195,6 +181,7 @@ public class ManejadorUsuarios extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 500, "{\"error\":\"No se pudo actualizar el usuario\"}");
             }
 
+        // DELETE /api/usuarios/{id}: desactiva usuario (solo admin)
         } else if ("DELETE".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {
@@ -218,14 +205,7 @@ public class ManejadorUsuarios extends ManejadorBase {
         }
     }
 
-    /**
-     * Gestiona las operaciones CRUD sobre la libreta de direcciones de un usuario (`/api/usuarios/{id}/direcciones`).
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param metodo      Método HTTP de la petición (`String`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @throws Exception Si ocurre un error en la persistencia o serialización.
-     */
+    // Subrecurso /api/usuarios/{id}/direcciones: CRUD de libreta de direcciones.
     private void manejarDirecciones(HttpExchange intercambio, String metodo, String ruta) throws Exception {
         int[] ids = extraerIdsRuta(ruta);
         int idUsuario = ids[0];
@@ -247,10 +227,12 @@ public class ManejadorUsuarios extends ManejadorBase {
         }
 
         if ("GET".equalsIgnoreCase(metodo)) {
+            // GET /direcciones: lista libreta de direcciones del usuario
             List<Map<String, Object>> direcciones = usuarioJdbc.obtenerDireccionesUsuario(idUsuario);
             enviarRespuestaJson(intercambio, 200, gson.toJson(direcciones));
 
         } else if ("POST".equalsIgnoreCase(metodo)) {
+            // POST /direcciones: registra nueva direccion de envio
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
             JsonObject json = JsonParser.parseString(cuerpo).getAsJsonObject();
             String direccion = extraerTexto(json, "address", extraerTexto(json, "direccion", ""));
@@ -281,6 +263,7 @@ public class ManejadorUsuarios extends ManejadorBase {
             }
 
         } else if ("PUT".equalsIgnoreCase(metodo)) {
+            // PUT /direcciones/{id}: actualiza direccion existente
             if (idDireccion <= 0) {
                 enviarRespuestaJson(intercambio, 400, "{\"error\":\"Identificador de dirección inválido\"}");
                 return;
@@ -319,6 +302,7 @@ public class ManejadorUsuarios extends ManejadorBase {
             enviarRespuestaJson(intercambio, exito ? 200 : 404, exito ? "{\"success\":true}" : "{\"error\":\"Dirección no encontrada\"}");
 
         } else if ("DELETE".equalsIgnoreCase(metodo)) {
+            // DELETE /direcciones/{id}: elimina direccion del usuario
             if (idDireccion <= 0) {
                 enviarRespuestaJson(intercambio, 400, "{\"error\":\"Identificador de dirección inválido\"}");
                 return;
@@ -330,12 +314,7 @@ public class ManejadorUsuarios extends ManejadorBase {
         }
     }
 
-    /**
-     * Extrae hasta dos identificadores numéricos presentes en los segmentos de una ruta URI.
-     *
-     * @param ruta Ruta URI a analizar (`String`).
-     * @return Arreglo de dos enteros `[primerId, segundoId]`.
-     */
+    // Extrae hasta dos IDs numericos [userId, addressId] desde la URI.
     private int[] extraerIdsRuta(String ruta) {
         int[] resultado = new int[]{-1, -1};
         if (ruta == null) return resultado;
@@ -350,14 +329,7 @@ public class ManejadorUsuarios extends ManejadorBase {
         return resultado;
     }
 
-    /**
-     * Extrae una propiedad de texto de un objeto JSON o devuelve el valor por defecto.
-     *
-     * @param obj          Objeto JSON (`JsonObject`).
-     * @param clave        Clave buscada (`String`).
-     * @param valorDefecto Valor de respaldo (`String`).
-     * @return Cadena extraída o `valorDefecto`.
-     */
+    // Extrae propiedad String opcional de JsonObject.
     private String extraerTexto(JsonObject obj, String clave, String valorDefecto) {
         if (obj != null && obj.has(clave) && !obj.get(clave).isJsonNull()) {
             return obj.get(clave).getAsString();

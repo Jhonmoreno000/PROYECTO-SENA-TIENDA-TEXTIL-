@@ -23,40 +23,27 @@ import infraestructura.persistencia.jdbc.PagoWompiDAO;
 import infraestructura.persistencia.jdbc.PagoWompiDAO.ResultadoIntencionPago;
 import infraestructura.persistencia.jdbc.ProductoDAO;
 
-/**
- * Controlador REST para el flujo de pagos seguros con Wompi (Bancolombia).
- * Soporta creación de intención de pago con firma SHA-256, confirmación de pago,
- * recepción de Webhooks firmados y consulta de estado por referencia.
- */
+// Controlador REST de pagos Wompi (/api/pagos/*).
 public class ManejadorPagosWompi extends ManejadorBase {
 
-    /** Objeto de acceso a datos de pagos y pedidos Wompi (`PagoWompiDAO`). */
     private final PagoWompiDAO pagoWompiDAO;
-    /** Serializador JSON (`Gson`). */
     private final Gson gson;
-    /** Servicio de envío de notificaciones transaccionales por correo (`ServicioNotificacionesEmail`). */
     private final ServicioNotificacionesEmail servicioNotificaciones;
 
-    /**
-     * Inicializa el manejador de pagos Wompi con su DAO y servicio de notificaciones.
-     */
+    // Inicializa PagoWompiDAO y ServicioNotificacionesEmail.
     public ManejadorPagosWompi() {
         this.pagoWompiDAO = new PagoWompiDAO();
         this.gson = new Gson();
         this.servicioNotificaciones = new ServicioNotificacionesEmail();
     }
 
-    /**
-     * Enruta las peticiones `GET` y `POST` sobre `/api/pagos/*` y `/api/payments/*`.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Despacha config, estado, intencion, confirmacion y webhook Wompi.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
+        // GET /api/pagos/configuracion: expone llave publica y ambiente
         if ("GET".equalsIgnoreCase(metodo) && (ruta.endsWith("/config") || ruta.endsWith("/configuracion"))) {
             JsonObject config = new JsonObject();
             config.addProperty("configured", ConfiguracionWompi.estaConfigurada());
@@ -67,6 +54,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
             return;
         }
 
+        // GET /api/pagos/estado: consulta estado del pedido por referencia
         if ("GET".equalsIgnoreCase(metodo) && (ruta.contains("/estado") || ruta.contains("/status"))) {
             String referencia = obtenerParametroConsulta(intercambio, "reference");
             if (referencia == null || referencia.isBlank()) {
@@ -87,16 +75,19 @@ public class ManejadorPagosWompi extends ManejadorBase {
             return;
         }
 
+        // POST /api/pagos/intencion: prepara orden pendiente y firma
         if ("POST".equalsIgnoreCase(metodo) && (ruta.endsWith("/intencion") || ruta.endsWith("/intent"))) {
             manejarIntencionPago(intercambio);
             return;
         }
 
+        // POST /api/pagos/confirmar: confirma transaccion tras pago
         if ("POST".equalsIgnoreCase(metodo) && (ruta.endsWith("/confirmar") || ruta.endsWith("/confirm"))) {
             manejarConfirmarPago(intercambio);
             return;
         }
 
+        // POST /api/pagos/webhook: procesa notificacion asincrona Wompi
         if ("POST".equalsIgnoreCase(metodo) && (ruta.endsWith("/webhook") || ruta.endsWith("/wompi-webhook"))) {
             manejarWebhook(intercambio);
             return;
@@ -105,12 +96,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
         enviarRespuestaError(intercambio, 404, "Endpoint de pagos no encontrado: " + ruta);
     }
 
-    /**
-     * Genera la orden en estado pendiente y la firma criptográfica SHA-256 de integridad antes de abrir Wompi Widget.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error validando precios o persistiendo el pedido.
-     */
+    // POST /api/pagos/intencion: crea pedido pendiente y firma SHA-256.
     private void manejarIntencionPago(HttpExchange intercambio) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -217,12 +203,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
         enviarRespuestaJson(intercambio, 201, gson.toJson(respuesta));
     }
 
-    /**
-     * Procesa la confirmación directa de un pago por su referencia actualizando el estado e inventario en PostgreSQL.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error procesando la confirmación.
-     */
+    // POST /api/pagos/confirmar: valida transaccion Wompi y confirma pedido.
     private void manejarConfirmarPago(HttpExchange intercambio) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -289,12 +270,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, gson.toJson(respuesta));
     }
 
-    /**
-     * Recibe el evento Webhook de Wompi, valida su firma criptográfica y actualiza el pedido de forma idempotente.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error en la lectura o respuesta del Webhook.
-     */
+    // POST /api/pagos/webhook: verifica checksum Wompi y actualiza estado ACID.
     private void manejarWebhook(HttpExchange intercambio) throws Exception {
         String payloadRaw = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
@@ -372,14 +348,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, "{\"received\": true, \"status\": \"PROCESSED\"}");
     }
 
-    /**
-     * Extrae una propiedad de texto de un objeto JSON o devuelve el valor por defecto.
-     *
-     * @param obj          Objeto JSON (`JsonObject`).
-     * @param clave        Clave buscada (`String`).
-     * @param valorDefecto Valor por defecto si la clave no existe (`String`).
-     * @return Cadena extraída o `valorDefecto`.
-     */
+    // Extrae propiedad String opcional de JsonObject.
     private static String extraerTexto(JsonObject obj, String clave, String valorDefecto) {
         if (obj != null && obj.has(clave) && !obj.get(clave).isJsonNull()) {
             return obj.get(clave).getAsString();

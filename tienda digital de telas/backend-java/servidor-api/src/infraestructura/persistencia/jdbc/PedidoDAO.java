@@ -15,18 +15,10 @@ import java.util.Map;
 import dominio.modelos.Pedido;
 import infraestructura.configuracion.Conexion;
 
-/**
- * Objeto de acceso a datos (DAO) para la entidad `Pedido`.
- * Gestiona las consultas, creación transaccional con bloqueo pesimista, facturación
- * y actualizaciones de estado sobre las tablas `pedidos` e `items_pedido` en PostgreSQL.
- */
+// DAO JDBC transaccional (ACID) para pedidos, multi-vendedor y facturacion.
 public class PedidoDAO {
 
-    /**
-     * Recupera todos los pedidos del sistema con sus ítems, cliente y desglose financiero.
-     *
-     * @return Lista de objetos `Pedido` ordenados por identificador ascendente.
-     */
+    // Lista todos los pedidos con items, cliente y desglose de comision.
     public List<Pedido> consultarPedidos(String clausulaWhere, Integer parametro) {
         Map<Integer, Pedido> mapaPedidos = new LinkedHashMap<>();
 
@@ -65,47 +57,34 @@ public class PedidoDAO {
             e.printStackTrace();
         }
 
-        return new ArrayList<>(mapaPedidos.values());
+        List<Pedido> resultado = new ArrayList<>(mapaPedidos.values());
+        for (Pedido p : resultado) {
+            p.setEventosSeguimiento(obtenerEventosSeguimiento(p.getId()));
+        }
+        return resultado;
     }
 
+    // Lista todos los pedidos (uso administrativo).
     public List<Pedido> obtenerTodosLosPedidos() {
         return consultarPedidos(null, null);
     }
 
+    // Lista pedidos filtrados por cliente comprador.
     public List<Pedido> obtenerPedidosPorUsuario(int idUsuario) {
         return consultarPedidos("WHERE o.usuario_id = ?", idUsuario);
     }
 
+    // Lista sub-pedidos asignados a un vendedor.
     public List<Pedido> obtenerPedidosPorVendedor(int idVendedor) {
         return consultarPedidos("WHERE o.vendedor_id = ?", idVendedor);
     }
 
-    /**
-     * Crea un nuevo pedido con sus artículos usando valores por defecto para los metadatos de envío.
-     *
-     * @param idCliente Identificador del cliente comprador (`int`).
-     * @param total     Monto total del pedido (`double`).
-     * @param articulos Lista de mapas con los artículos solicitados (`List<Map<String, Object>>`).
-     * @return Identificador del pedido creado o `-1` en caso de error.
-     */
+    // Sobrecarga: crea pedido con metadatos de envio por defecto.
     public int crearPedido(int idCliente, double total, List<Map<String, Object>> articulos) {
         return crearPedido(idCliente, total, articulos, null, null, null, null, null, null, null);
     }
 
-    /**
-     * Crea un nuevo pedido con datos explícitos del comprador y dirección de entrega.
-     *
-     * @param idCliente         Identificador del cliente (`int`).
-     * @param total             Monto total del pedido (`double`).
-     * @param articulos         Lista de artículos (`List<Map<String, Object>>`).
-     * @param nombreCliente     Nombre completo del comprador (`String`).
-     * @param correoCliente     Correo electrónico del comprador (`String`).
-     * @param telefonoCliente   Teléfono del comprador (`String`).
-     * @param direccionEnvio    Dirección física de entrega (`String`).
-     * @param ciudadEnvio       Ciudad de entrega (`String`).
-     * @param departamentoEnvio Departamento de entrega (`String`).
-     * @return Identificador del pedido creado o `-1` en caso de error.
-     */
+    // Sobrecarga: crea pedido con datos de comprador sin documento.
     public int crearPedido(int idCliente, double total, List<Map<String, Object>> articulos,
                            String nombreCliente, String correoCliente, String telefonoCliente,
                            String direccionEnvio, String ciudadEnvio, String departamentoEnvio) {
@@ -113,21 +92,7 @@ public class PedidoDAO {
                            direccionEnvio, ciudadEnvio, departamentoEnvio, null);
     }
 
-    /**
-     * Crea un nuevo pedido con datos del comprador, dirección de entrega y documento de identidad.
-     *
-     * @param idCliente         Identificador del cliente (`int`).
-     * @param total             Monto total del pedido (`double`).
-     * @param articulos         Lista de artículos (`List<Map<String, Object>>`).
-     * @param nombreCliente     Nombre completo del comprador (`String`).
-     * @param correoCliente     Correo electrónico del comprador (`String`).
-     * @param telefonoCliente   Teléfono del comprador (`String`).
-     * @param direccionEnvio    Dirección física de entrega (`String`).
-     * @param ciudadEnvio       Ciudad de entrega (`String`).
-     * @param departamentoEnvio Departamento de entrega (`String`).
-     * @param documentoCliente  Documento tributario o cédula (`String`).
-     * @return Identificador del pedido creado o `-1` en caso de error.
-     */
+    // Sobrecarga: crea pedido completo incluyendo documento de identidad.
     public int crearPedido(int idCliente, double total, List<Map<String, Object>> articulos,
                            String nombreCliente, String correoCliente, String telefonoCliente,
                            String direccionEnvio, String ciudadEnvio, String departamentoEnvio,
@@ -143,16 +108,7 @@ public class PedidoDAO {
         return crearPedidoConMetadatos(idCliente, total, articulos, metadatos);
     }
 
-    /**
-     * Crea un nuevo pedido de forma transaccional (ACID) con bloqueo pesimista `FOR UPDATE`
-     * sobre el inventario y soporte completo de metadatos financieros y de envío.
-     *
-     * @param idCliente Identificador del cliente comprador (`int`).
-     * @param total     Monto total del pedido (`double`).
-     * @param articulos Lista de artículos solicitados (`List<Map<String, Object>>`).
-     * @param metadatos Mapa opcional con datos de envío, pago, cupón e impuestos (`Map<String, Object>`).
-     * @return Identificador del pedido creado o `-1` si ocurre un error o falta de stock.
-     */
+    // Crea pedido o split multi-vendedor ACID con bloqueo pesimista FOR UPDATE.
     public int crearPedidoConMetadatos(int idCliente, double total, List<Map<String, Object>> articulos, Map<String, Object> metadatos) {
         int idPedido = -1;
         Map<String, Object> meta = metadatos != null ? metadatos : new HashMap<>();
@@ -243,6 +199,7 @@ public class PedidoDAO {
                 double gananciaNetaVendedor = Math.round((baseComision - montoComisionAdmin) * 100.0) / 100.0;
                 String grupoCheckout = comoTexto(meta.getOrDefault("grupoCheckout", meta.get("checkoutGroup")));
 
+                // Inserta cabecera del pedido y bloquea productos FOR UPDATE
                 String sqlPedido = "INSERT INTO pedidos (" +
                         "usuario_id, vendedor_id, monto_total, subtotal, costo_envio, monto_impuesto, monto_descuento, " +
                         "codigo_cupon, metodo_pago, estado_pago, notas, " +
@@ -294,6 +251,7 @@ public class PedidoDAO {
                         }
                     }));
 
+                    // Valida stock con bloqueo pesimista FOR UPDATE y descuenta
                     String sqlBloqueoPesimista = "SELECT id, stock, nombre, precio, vendedor_id FROM productos WHERE id = ? FOR UPDATE";
                     String sqlActualizarStock = "UPDATE productos SET stock = stock - ?, metros_vendidos = COALESCE(metros_vendidos, 0) + ?, actualizado_en = NOW() WHERE id = ?";
                     String sqlActualizarVentasTienda = "UPDATE perfiles_vendedor SET total_ventas_metros = COALESCE(total_ventas_metros, 0) + ? WHERE vendedor_id = ?";
@@ -375,9 +333,7 @@ public class PedidoDAO {
         return idPedido;
     }
 
-    /**
-     * Consulta la tasa de comisión configurada para un vendedor específico (por defecto 10%).
-     */
+    // Obtiene tasa de comision del vendedor (default 10%).
     private double obtenerTasaComisionVendedor(Connection con, int idVendedor) {
         String sql = "SELECT COALESCE(tasa_comision, 10.00) AS tasa FROM usuarios WHERE id = ?";
         try (PreparedStatement pst = con.prepareStatement(sql)) {
@@ -392,12 +348,7 @@ public class PedidoDAO {
         return 10.0;
     }
 
-    /**
-     * Divide un carrito con productos de múltiples vendedores en sub-pedidos independientes por vendedor
-     * compartiendo un `grupoCheckout` unificado, calculando comisiones e ingresos netos por tienda.
-     *
-     * @return Lista de identificadores de pedidos creados (`List<Integer>`).
-     */
+    // Divide carrito multi-vendedor en sub-pedidos por vendedor en una transaccion.
     public List<Integer> crearPedidosMultiVendedor(int idCliente, double total, List<Map<String, Object>> articulos, Map<String, Object> metadatos) {
         List<Integer> idsCreados = new ArrayList<>();
         if (articulos == null || articulos.isEmpty()) {
@@ -476,12 +427,7 @@ public class PedidoDAO {
         return idsCreados;
     }
 
-    /**
-     * Obtiene un pedido específico por su identificador único con el detalle de sus ítems.
-     *
-     * @param idPedido Identificador numérico del pedido (`int`).
-     * @return Instancia de `Pedido` o `null` si no existe.
-     */
+    // Consulta pedido individual por ID con sus items.
     public Pedido obtenerPedidoPorId(int idPedido) {
         String consulta = "SELECT o.*, pv.nombre_tienda, " +
                 "oi.id AS item_id, oi.producto_id, oi.cantidad, oi.precio_por_metro, oi.subtotal AS item_subtotal, " +
@@ -508,32 +454,69 @@ public class PedidoDAO {
         } catch (SQLException e) {
             System.err.println("[ERROR] Error obteniendo pedido: " + e.getMessage());
         }
+        if (pedido != null) {
+            pedido.setEventosSeguimiento(obtenerEventosSeguimiento(idPedido));
+        }
         return pedido;
     }
 
-    /**
-     * Actualiza el estado logístico de un pedido en PostgreSQL.
-     *
-     * @param idPedido Identificador del pedido (`int`).
-     * @param estado   Nuevo estado del pedido (`String`).
-     * @return `true` si el pedido fue actualizado; `false` en caso contrario.
-     */
+    // Consulta bitacora real de eventos de seguimiento de un pedido.
+    public List<Map<String, Object>> obtenerEventosSeguimiento(int idPedido) {
+        List<Map<String, Object>> eventos = new ArrayList<>();
+        String sql = "SELECT id, pedido_id, estado, titulo, descripcion, ubicacion, responsable, " +
+                "codigo_rollo, transportadora, numero_guia, creado_en " +
+                "FROM eventos_seguimiento_pedido WHERE pedido_id = ? ORDER BY creado_en ASC, id ASC";
+        try (Connection con = Conexion.obtenerConexion();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+            pst.setInt(1, idPedido);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> ev = new HashMap<>();
+                    ev.put("id", rs.getInt("id"));
+                    ev.put("orderId", rs.getInt("pedido_id"));
+                    ev.put("status", rs.getString("estado"));
+                    ev.put("estado", rs.getString("estado"));
+                    ev.put("title", rs.getString("titulo"));
+                    ev.put("titulo", rs.getString("titulo"));
+                    ev.put("description", rs.getString("descripcion"));
+                    ev.put("descripcion", rs.getString("descripcion"));
+                    ev.put("location", rs.getString("ubicacion"));
+                    ev.put("ubicacion", rs.getString("ubicacion"));
+                    ev.put("responsible", rs.getString("responsable"));
+                    ev.put("responsable", rs.getString("responsable"));
+                    ev.put("rollCode", rs.getString("codigo_rollo"));
+                    ev.put("codigoRollo", rs.getString("codigo_rollo"));
+                    ev.put("carrier", rs.getString("transportadora"));
+                    ev.put("transportadora", rs.getString("transportadora"));
+                    ev.put("trackingNumber", rs.getString("numero_guia"));
+                    ev.put("numeroGuia", rs.getString("numero_guia"));
+                    ev.put("timestamp", rs.getTimestamp("creado_en") != null ? rs.getTimestamp("creado_en").toString() : "");
+                    ev.put("creadoEn", rs.getTimestamp("creado_en") != null ? rs.getTimestamp("creado_en").toString() : "");
+                    eventos.add(ev);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[ERROR] Error consultando seguimiento de pedido: " + e.getMessage());
+        }
+        return eventos;
+    }
+
+    // Actualiza unicamente el estado logistico del pedido.
     public boolean actualizarEstadoPedido(int idPedido, String estado) {
         return actualizarPedido(idPedido, estado, null, null);
     }
 
-    /**
-     * Actualiza el estado, número de guía transportadora y notas de un pedido.
-     *
-     * @param idPedido   Identificador del pedido (`int`).
-     * @param estado     Nuevo estado del pedido (`String`).
-     * @param numeroGuia Número de guía de despacho opcional (`String`).
-     * @param notas      Notas u observaciones actualizadas (`String`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza estado logistico, numero de guia y notas de despacho.
     public boolean actualizarPedido(int idPedido, String estado, String numeroGuia, String notas) {
+        return actualizarPedido(idPedido, estado, null, numeroGuia, notas, null, null, 0, null);
+    }
+
+    // Actualiza pedido, inserta hito en eventos_seguimiento_pedido y registra auditoria_sistema.
+    public boolean actualizarPedido(int idPedido, String estado, String transportadora, String numeroGuia,
+                                    String notas, String codigoRollo, String responsable, int idActor, String rolActor) {
         String consulta = "UPDATE pedidos SET " +
                 "estado = COALESCE(?, estado), " +
+                "transportadora = COALESCE(?, transportadora), " +
                 "numero_guia = COALESCE(?, numero_guia), " +
                 "notas = COALESCE(?, notas), " +
                 "actualizado_en = NOW() " +
@@ -541,10 +524,15 @@ public class PedidoDAO {
         try (Connection con = Conexion.obtenerConexion();
              PreparedStatement pst = con.prepareStatement(consulta)) {
             pst.setString(1, estado);
-            pst.setString(2, numeroGuia);
-            pst.setString(3, notas);
-            pst.setInt(4, idPedido);
+            pst.setString(2, transportadora);
+            pst.setString(3, numeroGuia);
+            pst.setString(4, notas);
+            pst.setInt(5, idPedido);
             int filasAfectadas = pst.executeUpdate();
+            if (filasAfectadas > 0 && estado != null) {
+                registrarEventoSeguimiento(con, idPedido, estado, transportadora, numeroGuia, notas, codigoRollo, responsable);
+                registrarAuditoriaPedido(con, idActor, rolActor, idPedido, estado, transportadora, numeroGuia);
+            }
             return filasAfectadas > 0;
         } catch (SQLException e) {
             System.err.println("[ERROR] Error actualizando estado de pedido: " + e.getMessage());
@@ -553,11 +541,53 @@ public class PedidoDAO {
         }
     }
 
-    /**
-     * Lista el resumen de facturas disponibles a partir de los pedidos registrados en PostgreSQL.
-     *
-     * @return Lista de mapas con los datos resumidos de cada factura (`List<Map<String, Object>>`).
-     */
+    // Inserta un nuevo hito real en la tabla eventos_seguimiento_pedido.
+    private void registrarEventoSeguimiento(Connection con, int idPedido, String estado, String transportadora,
+                                            String numeroGuia, String notas, String codigoRollo, String responsable) {
+        String titulo = switch (estado.toLowerCase()) {
+            case "paid", "pagado", "confirmed", "confirmado" -> "Pago confirmado y orden verificada";
+            case "cutting", "en corte" -> "En estación de corte textil";
+            case "packed", "empacado" -> "Empaque sellado y etiquetado QR";
+            case "shipped", "enviado" -> "Despachado con transportadora";
+            case "delivered", "entregado" -> "Pedido entregado al cliente";
+            case "cancelled", "cancelado" -> "Pedido cancelado";
+            default -> "Actualización de estado: " + estado;
+        };
+        String desc = (notas != null && !notas.isBlank()) ? notas : titulo;
+        String sql = "INSERT INTO eventos_seguimiento_pedido " +
+                "(pedido_id, estado, titulo, descripcion, ubicacion, responsable, codigo_rollo, transportadora, numero_guia) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement pst = con.prepareStatement(sql)) {
+            pst.setInt(1, idPedido);
+            pst.setString(2, estado);
+            pst.setString(3, titulo);
+            pst.setString(4, desc);
+            pst.setString(5, transportadora != null ? ("Centro Logístico - " + transportadora) : "Planta Textil D&D");
+            pst.setString(6, (responsable != null && !responsable.isBlank()) ? responsable : "Operador Logístico");
+            pst.setString(7, codigoRollo);
+            pst.setString(8, transportadora);
+            pst.setString(9, numeroGuia);
+            pst.executeUpdate();
+        } catch (SQLException ignored) {}
+    }
+
+    // Registra cambio de estado del pedido en la tabla auditoria_sistema.
+    private void registrarAuditoriaPedido(Connection con, int idActor, String rolActor, int idPedido,
+                                          String estado, String transportadora, String numeroGuia) {
+        String sql = "INSERT INTO auditoria_sistema (usuario_id, rol, accion, recurso, ip_origen, detalles) " +
+                "VALUES (?, ?, 'ACTUALIZACION_ESTADO_PEDIDO', ?, '127.0.0.1', ?)";
+        try (PreparedStatement pst = con.prepareStatement(sql)) {
+            if (idActor > 0) pst.setInt(1, idActor); else pst.setNull(1, java.sql.Types.INTEGER);
+            pst.setString(2, rolActor != null ? rolActor : "vendedor");
+            pst.setString(3, "/api/pedidos/" + idPedido + "/estado");
+            pst.setString(4, "Pedido #" + idPedido + " actualizado a '" + estado + "'"
+                    + (transportadora != null ? (" | Transportadora: " + transportadora) : "")
+                    + (numeroGuia != null ? (" | Guía: " + numeroGuia) : ""));
+            pst.executeUpdate();
+        } catch (SQLException ignored) {}
+    }
+
+    // Lista resumen de facturas emitidas desde pedidos.
     public List<Map<String, Object>> obtenerResumenFacturas() {
         List<Map<String, Object>> facturas = new ArrayList<>();
         String consulta = "SELECT p.id, p.usuario_id, p.monto_total, p.estado, p.creado_en, " +
@@ -583,12 +613,7 @@ public class PedidoDAO {
         return facturas;
     }
 
-    /**
-     * Obtiene los datos de cabecera y totales de un pedido para la generación de su factura PDF.
-     *
-     * @param idPedido Identificador del pedido (`int`).
-     * @return Mapa con los datos del comprador y desglose tributario o `null` si no existe.
-     */
+    // Consulta cabecera del pedido para generacion de factura PDF.
     public Map<String, Object> obtenerCabeceraFactura(int idPedido) {
         String consulta = "SELECT nombre_cliente, correo_cliente, telefono_cliente, direccion_envio, metodo_pago, " +
                 "subtotal, monto_descuento, costo_envio, monto_impuesto, documento_cliente " +
@@ -620,12 +645,7 @@ public class PedidoDAO {
         return null;
     }
 
-    /**
-     * Obtiene las líneas de detalle de un pedido para construir la tabla de la factura PDF.
-     *
-     * @param idPedido Identificador del pedido (`int`).
-     * @return Lista de mapas con los artículos facturados (`List<Map<String, Object>>`).
-     */
+    // Consulta items del pedido para tabla de factura PDF.
     public List<Map<String, Object>> obtenerArticulosFactura(int idPedido) {
         List<Map<String, Object>> articulos = new ArrayList<>();
         String consulta = "SELECT ip.producto_id, ip.cantidad, ip.precio_por_metro, ip.subtotal, pr.nombre " +
@@ -651,13 +671,7 @@ public class PedidoDAO {
         return articulos;
     }
 
-    /**
-     * Construye el objeto `Pedido` con todos los campos de cabecera desde una fila del `ResultSet`.
-     *
-     * @param rs Conjunto de resultados posicionado en la fila actual (`ResultSet`).
-     * @return Objeto `Pedido` inicializado.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea cabecera de Pedido desde ResultSet.
     private Pedido mapearCabeceraPedido(ResultSet rs) throws SQLException {
         Pedido pedido = new Pedido();
         pedido.setId(rs.getInt("id"));
@@ -679,6 +693,9 @@ public class PedidoDAO {
         pedido.setCiudadEnvio(rs.getString("ciudad_envio"));
         pedido.setDepartamentoEnvio(rs.getString("departamento_envio"));
         pedido.setNumeroGuia(rs.getString("numero_guia"));
+        try {
+            pedido.setTransportadora(rs.getString("transportadora"));
+        } catch (SQLException ignored) {}
         pedido.setNotas(rs.getString("notas"));
         try {
             pedido.setGrupoCheckout(rs.getString("grupo_checkout"));
@@ -695,13 +712,7 @@ public class PedidoDAO {
         return pedido;
     }
 
-    /**
-     * Agrega una línea de artículo al objeto `Pedido` a partir de la fila actual del `ResultSet`.
-     *
-     * @param rs     Conjunto de resultados posicionado (`ResultSet`).
-     * @param pedido Instancia de `Pedido` a enriquecer (`Pedido`).
-     * @throws SQLException Si ocurre un error leyendo las columnas del ítem.
-     */
+    // Agrega item desde ResultSet al mapa de items del pedido.
     private void agregarLineaDesdeResultSet(ResultSet rs, Pedido pedido) throws SQLException {
         int idProducto = rs.getInt("producto_id");
         if (rs.wasNull()) {
@@ -737,13 +748,7 @@ public class PedidoDAO {
         pedido.getLineItems().add(linea);
     }
 
-    /**
-     * Registra el impacto del nuevo pedido en las tablas `ventas_diarias` y `actividad_reciente`.
-     *
-     * @param con      Conexión JDBC transaccional activa (`Connection`).
-     * @param idPedido Identificador del pedido creado (`int`).
-     * @param total    Monto total del pedido (`double`).
-     */
+    // Actualiza ventas_diarias y actividad_reciente tras crear pedido.
     private void registrarMetricasPedido(Connection con, int idPedido, double total) {
         java.sql.Savepoint sp = null;
         try {
@@ -772,25 +777,14 @@ public class PedidoDAO {
         }
     }
 
-    /**
-     * Convierte un objeto genérico a cadena de texto recortada o `null`.
-     *
-     * @param valor Objeto a evaluar (`Object`).
-     * @return Cadena limpia o `null`.
-     */
+    // Convierte objeto generico a String recortado o null.
     private String comoTexto(Object valor) {
         if (valor == null) return null;
         String texto = String.valueOf(valor).trim();
         return texto.isEmpty() ? null : texto;
     }
 
-    /**
-     * Convierte un objeto genérico a valor numérico `double` con respaldo por defecto.
-     *
-     * @param valor      Objeto a convertir (`Object`).
-     * @param porDefecto Valor de respaldo (`double`).
-     * @return Valor numérico resultante (`double`).
-     */
+    // Convierte Number o String numerico a double seguro.
     private double comoDouble(Object valor, double porDefecto) {
         if (valor == null) return porDefecto;
         if (valor instanceof Number) return ((Number) valor).doubleValue();

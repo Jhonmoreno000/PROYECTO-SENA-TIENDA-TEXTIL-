@@ -9,24 +9,16 @@ import java.util.Map;
 
 import infraestructura.configuracion.Conexion;
 
-/**
- * Servicio de aplicación encargado de evaluar el algoritmo de elegibilidad VIP / Cliente Frecuente
- * para desbloquear el catálogo de "Telas Exclusivas" en el marketplace.
- */
+// Evaluador de elegibilidad VIP (clientes frecuentes >=3 pedidos o >$500k COP).
 public class ServicioExclusividadVIP {
 
     public static final int UMBRAL_PEDIDOS_FRECUENTES = 3;
     public static final double UMBRAL_METROS_FRECUENTES = 50.0;
 
+    // Constructor por defecto del evaluador VIP.
     public ServicioExclusividadVIP() {}
 
-    /**
-     * Evalúa si un usuario cumple los criterios de Cliente Frecuente (VIP).
-     * Regla: >= 3 pedidos pagados/completados O >= 50 metros acumulados comprados.
-     *
-     * @param idUsuario Identificador del usuario autenticado (`int`).
-     * @return Mapa con la evaluación completa (`esClienteFrecuente`, `comprasCompletadas`, `metrosAcumulados`, etc.).
-     */
+    // Evalua requisitos VIP de un usuario contra pedidos en PostgreSQL.
     public Map<String, Object> evaluarElegibilidad(int idUsuario) {
         Map<String, Object> resultado = new HashMap<>();
         resultado.put("esClienteFrecuente", false);
@@ -85,9 +77,7 @@ public class ServicioExclusividadVIP {
         return resultado;
     }
 
-    /**
-     * Atajo booleano para validación de acceso a productos exclusivos.
-     */
+    // Retorna true si el usuario califica para telas exclusivas VIP.
     public boolean esClienteFrecuente(int idUsuario) {
         Object val = evaluarElegibilidad(idUsuario).get("esClienteFrecuente");
         return Boolean.TRUE.equals(val);

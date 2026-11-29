@@ -66,6 +66,7 @@ const enlacesAdmin = [
             { label: 'Crear Cupones', path: '/admin/soporte/cupones', icon: DollarSign },
         ],
     },
+    { label: 'Seguimiento y Auditoría', path: '/admin/pedidos', icon: Package },
     { label: 'Facturación', path: '/admin/facturas', icon: Receipt },
     { label: 'Reportes', path: '/admin/reportes', icon: FileText },
     { label: 'Configuración', path: '/admin/configuracion', icon: Settings },

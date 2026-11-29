@@ -9,22 +9,13 @@ import java.util.Map;
 
 import infraestructura.configuracion.Conexion;
 
-/**
- * DAO para la configuración global del sistema.
- * Gestiona pares clave-valor sobre la tabla `configuracion_sistema` en PostgreSQL.
- */
+// DAO para la configuración global del sistema.
 public class ConfiguracionDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de configuración.
-     */
+    // Constructor por defecto del DAO de configuracion.
     public ConfiguracionDAO() {}
 
-    /**
-     * Recupera todas las variables de configuración almacenadas en un mapa clave-valor.
-     *
-     * @return Mapa (`Map<String, String>`) con las claves y valores registrados.
-     */
+    // Lista pares clave-valor de configuracion_sistema.
     public Map<String, String> obtenerTodaLaConfiguracion() {
         Map<String, String> mapaConfiguracion = new HashMap<>();
         String consulta = "SELECT clave, valor FROM configuracion_sistema";
@@ -42,12 +33,7 @@ public class ConfiguracionDAO {
         return mapaConfiguracion;
     }
 
-    /**
-     * Recupera el valor de un parámetro de configuración por su clave única.
-     *
-     * @param clave Nombre de la clave de configuración (`String`).
-     * @return Valor asociado (`String`) o `null` si no existe.
-     */
+    // Consulta parametro por clave en configuracion_sistema.
     public String obtenerConfiguracion(String clave) {
         String consulta = "SELECT valor FROM configuracion_sistema WHERE clave = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -64,13 +50,7 @@ public class ConfiguracionDAO {
         return null;
     }
 
-    /**
-     * Inserta o actualiza un parámetro de configuración mediante operación `UPSERT`.
-     *
-     * @param clave Clave única del parámetro (`String`).
-     * @param valor Valor serializado a almacenar (`String`).
-     * @return `true` si la operación afectó filas; `false` en caso de error.
-     */
+    // Hace UPSERT de parametro en configuracion_sistema.
     public boolean guardarConfiguracion(String clave, String valor) {
         String consulta = "INSERT INTO configuracion_sistema (clave, valor, actualizado_en) VALUES (?, ?, NOW()) " +
                        "ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, actualizado_en = NOW()";

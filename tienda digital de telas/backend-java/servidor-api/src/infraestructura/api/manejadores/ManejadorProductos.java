@@ -15,24 +15,15 @@ import infraestructura.persistencia.jdbc.TiendaVendedorDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión del catálogo de productos (CRUD, moderación, competencia, VIP y carga de imágenes).
- * Rutas soportadas: `/api/products` y `/api/productos`.
- */
+// Controlador HTTP de catalogo (/api/productos): CRUD, moderacion e imagenes.
 public class ManejadorProductos extends ManejadorBase {
 
-    /** Servicio de envío de alertas por correo electrónico (`ServicioNotificacionesEmail`). */
     private final ServicioNotificacionesEmail servicioNotificaciones = new ServicioNotificacionesEmail();
-    /** Servicio de evaluación de elegibilidad VIP para telas exclusivas. */
     private final ServicioExclusividadVIP servicioVIP = new ServicioExclusividadVIP();
-    /** DAO de alertas y perfiles de tienda para notificar auditorías reales al vendedor. */
     private final TiendaVendedorDAO tiendaDAO = new TiendaVendedorDAO();
-    /** DAO de inventario y actividad reciente para registrar auditorías. */
     private final InventarioDAO inventarioDAO = new InventarioDAO();
 
-    /**
-     * Normaliza un estado de moderación recibido en inglés o español a su código canónico.
-     */
+    // Normaliza estado de moderacion a pending/approved/changes_requested/rejected.
     public static String normalizarEstadoModeracion(String estado) {
         if (estado == null) return "";
         return switch (estado.trim().toLowerCase()) {
@@ -44,9 +35,7 @@ public class ManejadorProductos extends ManejadorBase {
         };
     }
 
-    /**
-     * Devuelve la etiqueta localizada en español para mostrar al usuario sin exponer códigos internos.
-     */
+    // Mapea codigo canonico de moderacion a etiqueta legible.
     public static String obtenerEtiquetaEstadoModeracion(String estado) {
         return switch (normalizarEstadoModeracion(estado)) {
             case "approved" -> "Aprobado";
@@ -57,12 +46,7 @@ public class ManejadorProductos extends ManejadorBase {
         };
     }
 
-    /**
-     * Enruta las solicitudes `GET`, `POST`, `PUT` y `DELETE` sobre el catálogo de productos.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Despacha GET, POST, PUT y DELETE sobre /api/productos.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
@@ -79,20 +63,13 @@ public class ManejadorProductos extends ManejadorBase {
         }
     }
 
-    /**
-     * Procesa las consultas `GET` de producto individual, pendientes de moderación, por vendedor o por sección.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `ProductoDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si falla la consulta o serialización.
-     */
+    // GET /api/productos/*: detalle, competencia, pendientes y catalogo paginado.
     private void manejarGet(HttpExchange intercambio, String ruta, ProductoDAO dao, Gson gson) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         boolean esStaffAdmin = identidad.isPresent() && identidad.get().esAdministrador();
         boolean esClienteVip = identidad.isPresent() && (esStaffAdmin || servicioVIP.esClienteFrecuente(identidad.get().idUsuario()));
 
+        // GET /api/productos/{id}/competencia: compara precios similares
         if (ruta.matches("^/api/(products|productos)/\\d+/(competencia|competition)/?$")) {
             int id = extraerIdRuta(ruta);
             if (id > 0) {
@@ -137,6 +114,7 @@ public class ManejadorProductos extends ManejadorBase {
         int pagina = obtenerParametroConsultaEntero(intercambio, "page", -1);
         int limite = obtenerParametroConsultaEntero(intercambio, "limit", -1);
 
+        // GET /api/productos/pendientes: cola de moderacion (admin)
         if (ruta.endsWith("/pending") || ruta.endsWith("/pendientes")) {
             if (identidad.isEmpty() || (!identidad.get().esAdministrador() && !identidad.get().esVendedor())) {
                 enviarRespuestaJson(intercambio, 403, "{\"error\":\"Acceso denegado: se requieren permisos de vendedor o administrador\"}");
@@ -172,15 +150,7 @@ public class ManejadorProductos extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, gson.toJson(productos));
     }
 
-    /**
-     * Procesa las actualizaciones `PUT` de moderación, imagen en Base64 o atributos del producto.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `ProductoDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si ocurre un error en la actualización.
-     */
+    // PUT /api/productos/*: moderacion admin, imagen Base64 o edicion del vendedor.
     private void manejarPut(HttpExchange intercambio, String ruta, ProductoDAO dao, Gson gson) throws Exception {
         int idProducto = extraerIdRuta(ruta);
         if (idProducto <= 0) {
@@ -194,6 +164,7 @@ public class ManejadorProductos extends ManejadorBase {
             return;
         }
 
+        // PUT /api/productos/{id}/moderar: aprueba, rechaza o pide cambios
         if (ruta.contains("/moderate") || ruta.contains("/moderar")) {
             if (!identidad.get().esAdministrador()) {
                 enviarRespuestaJson(intercambio, 403, "{\"error\":\"Acceso denegado: solo los administradores pueden moderar productos\"}");
@@ -369,14 +340,7 @@ public class ManejadorProductos extends ManejadorBase {
         }
     }
 
-    /**
-     * Crea un nuevo producto en PostgreSQL y retorna su identificador generado.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `ProductoDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si falla la inserción.
-     */
+    // POST /api/productos: crea tela (vendedor/admin) en estado pendiente o aprobado.
     private void manejarPost(HttpExchange intercambio, ProductoDAO dao, Gson gson) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -426,14 +390,7 @@ public class ManejadorProductos extends ManejadorBase {
         }
     }
 
-    /**
-     * Desactiva lógicamente un producto existente por su identificador en la ruta.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `ProductoDAO`.
-     * @throws Exception Si falla el borrado lógico.
-     */
+    // DELETE /api/productos/{id}: desactiva producto (vendedor propietario o admin).
     private void manejarDelete(HttpExchange intercambio, String ruta, ProductoDAO dao) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -461,6 +418,7 @@ public class ManejadorProductos extends ManejadorBase {
         }
     }
 
+    // Extrae booleano opcional desde multiples alias JSON.
     private static Boolean extraerBooleano(JsonObject json, String... claves) {
         if (json == null) return null;
         for (String clave : claves) {
@@ -473,6 +431,7 @@ public class ManejadorProductos extends ManejadorBase {
         return null;
     }
 
+    // Extrae double opcional desde multiples alias JSON.
     private static Double extraerDouble(JsonObject json, String... claves) {
         if (json == null) return null;
         for (String clave : claves) {

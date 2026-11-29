@@ -14,63 +14,41 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Gestor de conexiones JDBC con Pool de Conexiones Bounded y Concurrente para PostgreSQL (D&D Textil).
- * Diseñado para alta concurrencia nativa en Java 21 sin dependencias externas:
- * - Capacidad máxima estricta (TAMANO_MAXIMO_POOL) para proteger PostgreSQL contra límites de conexión.
- * - Bloqueo con timeout configurable cuando el pool está exhausto (evita el thundering herd y sockets desbordados).
- * - Verificación inteligente de liveness con ventana de bypass para alto throughput sin latencia innecesaria.
- * - Proxies dinámicos con rollback automático de transacciones colgadas y reciclaje seguro en try-with-resources.
- * - Resolución jerárquica de variables de entorno (DB_URL, DB_HOST, DB_PORT, DB_NAME, POSTGRES_*).
- * - Monitoreo de métricas y cierre limpio (Graceful Shutdown) registrado en la JVM.
- */
+// Pool de conexiones JDBC concurrente para PostgreSQL con proxy de retorno.
 public final class Conexion {
 
-    /** Instancia singleton para compatibilidad retroactiva con llamadas heredadas. */
     private static final Conexion INSTANCIA = new Conexion();
 
-    /** URL JDBC resuelta dinámicamente con soporte para 12-Factor App. */
     private static final String URL_BD = resolverUrlBd();
 
-    /** Usuario de base de datos PostgreSQL. */
     private static final String USUARIO_BD = resolverUsuarioBd();
 
-    /** Contraseña de base de datos PostgreSQL. */
     private static final String CONTRASENA_BD = resolverContrasenaBd();
 
-    /** Límite estricto de conexiones físicas simultáneas permitidas contra PostgreSQL. */
     private static final int TAMANO_MAXIMO_POOL = Math.max(
         8,
         ConfiguracionEntorno.obtenerEntero("DB_POOL_SIZE", 24)
     );
 
-    /** Número mínimo de conexiones inactivas para mantener calientes (Pre-warming). */
     private static final int MINIMO_INACTIVAS = Math.min(
         5,
         TAMANO_MAXIMO_POOL
     );
 
-    /** Tiempo máximo de espera en milisegundos para obtener una conexión libre antes de timeout. */
     private static final long TIMEOUT_CONEXION_MS = Math.max(
         1000L,
         (long) ConfiguracionEntorno.obtenerEntero("DB_CONNECTION_TIMEOUT_MS", 30000)
     );
 
-    /** Ventana en milisegundos durante la cual una conexión recién devuelta no requiere isValid(2). */
     private static final long VENTANA_VALIDACION_MS = 1000L;
 
-    /** Cola bloqueante concurrente para conexiones físicas inactivas. */
     private static final BlockingQueue<EntradaConexion> POOL_CONEXIONES = new ArrayBlockingQueue<>(TAMANO_MAXIMO_POOL);
 
-    /** Contador atómico del número total de conexiones físicas existentes (en pool + en uso). */
     private static final AtomicInteger CONEXIONES_TOTALES = new AtomicInteger(0);
 
-    /** Bandera de control para apagado ordenado del pool. */
     private static final AtomicBoolean EN_APAGADO = new AtomicBoolean(false);
 
-    /**
-     * Envoltura interna para rastrear marcas temporales de uso y validación física.
-     */
+    // Wrapper interno para rastrear ultimo uso de cada conexion fisica.
     private static final class EntradaConexion {
         final Connection conexionFisica;
         volatile long ultimoUsoTimestamp;
@@ -89,35 +67,20 @@ public final class Conexion {
             e.printStackTrace();
         }
 
-        // Registrar gancho de apagado limpio en la JVM
+        // Registra shutdown hook y pre-warming minimo.
         Runtime.getRuntime().addShutdownHook(new Thread(Conexion::cerrarPool, "DDTextil-PoolShutdownHook"));
 
-        // Pre-calentar conexiones mínimas en segundo plano
         precalentarPool();
     }
 
-    /**
-     * Constructor privado para evitar la instanciación directa.
-     */
+    // Constructor privado del gestor de pool JDBC.
     private Conexion() {}
 
-    /**
-     * Retorna la instancia singleton de {@link Conexion} para compatibilidad con código legado.
-     *
-     * @return Instancia única de {@link Conexion}.
-     */
     public static Conexion getInstancia() {
         return INSTANCIA;
     }
 
-    /**
-     * Obtiene una conexión activa lista para ejecutar consultas SQL.
-     * Si todas las conexiones están en uso, el hilo se bloquea hasta que una conexión quede libre
-     * o expire el timeout configurado (30 segundos por defecto).
-     *
-     * @return Conexión proxy de {@link Connection} gestionada por el pool.
-     * @throws SQLException Si ocurre un error de red o expira el tiempo de espera.
-     */
+    // Toma conexion del pool (o crea hasta MAX_CONEXIONES) con timeout.
     public static Connection obtenerConexion() throws SQLException {
         if (EN_APAGADO.get()) {
             throw new SQLException("El pool de conexiones de base de datos ha sido cerrado.");
@@ -126,7 +89,6 @@ public final class Conexion {
         long tiempoLimite = System.currentTimeMillis() + TIMEOUT_CONEXION_MS;
 
         while (System.currentTimeMillis() < tiempoLimite) {
-            // 1. Intentar tomar una conexión inactiva disponible inmediatamente
             EntradaConexion entrada = POOL_CONEXIONES.poll();
             if (entrada != null) {
                 if (validarYRestablecerConexion(entrada)) {
@@ -137,7 +99,6 @@ public final class Conexion {
                 }
             }
 
-            // 2. Si no hay conexiones inactivas, verificar si podemos crear una nueva físicamente
             int actuales = CONEXIONES_TOTALES.get();
             if (actuales < TAMANO_MAXIMO_POOL) {
                 if (CONEXIONES_TOTALES.compareAndSet(actuales, actuales + 1)) {
@@ -151,11 +112,9 @@ public final class Conexion {
                         throw e;
                     }
                 }
-                // Si el CAS falló por contención entre hilos, reintentar ciclo
                 continue;
             }
 
-            // 3. El pool alcanzó su límite estricto: Bloquear hasta que otro hilo libere una conexión
             long tiempoRestante = tiempoLimite - System.currentTimeMillis();
             if (tiempoRestante <= 0) {
                 break;
@@ -181,9 +140,7 @@ public final class Conexion {
                 + TAMANO_MAXIMO_POOL + ", Conexiones totales activas: " + CONEXIONES_TOTALES.get() + ")");
     }
 
-    /**
-     * Valida la salud física de la conexión aplicando bypass de validación si fue usada recientemente.
-     */
+    // Valida salud fisica usando bypass de 30s antes de ejecutar isValid(2).
     private static boolean validarYRestablecerConexion(EntradaConexion entrada) {
         try {
             Connection con = entrada.conexionFisica;
@@ -191,7 +148,6 @@ public final class Conexion {
                 return false;
             }
             long ahora = System.currentTimeMillis();
-            // Si la conexión estuvo inactiva por más tiempo que la ventana de bypass, validar con ping
             if (ahora - entrada.ultimoUsoTimestamp > VENTANA_VALIDACION_MS) {
                 if (!con.isValid(2)) {
                     return false;
@@ -204,9 +160,7 @@ public final class Conexion {
         }
     }
 
-    /**
-     * Restablece el autoCommit y limpia advertencias sobre una conexión física antes de usarla.
-     */
+    // Limpia estado JDBC antes de entregar conexion.
     private static void restablecerEstadoConexion(Connection con) throws SQLException {
         if (!con.getAutoCommit()) {
             con.setAutoCommit(true);
@@ -214,9 +168,7 @@ public final class Conexion {
         con.clearWarnings();
     }
 
-    /**
-     * Envuelve una conexión física en un proxy dinámico que intercepta `close()` para devolverla al pool.
-     */
+    // Envuelve Connection en Proxy para devolverla al pool al llamar close().
     private static Connection envolverConexionEnProxy(EntradaConexion entrada) {
         AtomicBoolean cerradaLogicamente = new AtomicBoolean(false);
         Connection fisica = entrada.conexionFisica;
@@ -284,9 +236,7 @@ public final class Conexion {
         );
     }
 
-    /**
-     * Retorna una conexión física al pool asegurando rollback de transacciones abiertas.
-     */
+    // Ejecuta rollback preventivo y retorna conexion al pool (o cierra).
     private static void devolverConexionAlPool(EntradaConexion entrada) {
         if (EN_APAGADO.get()) {
             descartarConexionFisica(entrada.conexionFisica);
@@ -320,17 +270,13 @@ public final class Conexion {
         }
     }
 
-    /**
-     * Cierra físicamente una conexión descartada y descuenta el contador de conexiones activas.
-     */
+    // Descarta conexion danada y decrementa contador total.
     private static void descartarConexionFisica(Connection conexion) {
         CONEXIONES_TOTALES.decrementAndGet();
         cerrarSilenciosamente(conexion);
     }
 
-    /**
-     * Cierra físicamente un socket JDBC sin propagar excepciones.
-     */
+    // Cierra socket JDBC silenciosamente.
     private static void cerrarSilenciosamente(Connection conexion) {
         if (conexion != null) {
             try {
@@ -339,9 +285,7 @@ public final class Conexion {
         }
     }
 
-    /**
-     * Pre-calienta el número mínimo de conexiones en el pool.
-     */
+    // Pre-calienta conexiones minimas iniciales.
     private static void precalentarPool() {
         try {
             for (int i = 0; i < MINIMO_INACTIVAS; i++) {
@@ -353,14 +297,11 @@ public final class Conexion {
                 }
             }
         } catch (SQLException e) {
-            // Si PostgreSQL no está disponible durante el arranque local/pruebas, se registra y continúa
             System.err.println("[POOL] Advertencia: No se pudieron precalentar conexiones iniciales: " + e.getMessage());
         }
     }
 
-    /**
-     * Cierra todas las conexiones del pool al apagar el servidor.
-     */
+    // Apaga pool y drena conexiones fisicas.
     public static void cerrarPool() {
         if (EN_APAGADO.compareAndSet(false, true)) {
             System.out.println("[POOL] Cerrando conexiones activas del pool...");
@@ -372,7 +313,7 @@ public final class Conexion {
         }
     }
 
-    // --- Métricas de Observabilidad para ManejadorSalud ---
+    // Metricas del pool para /health
 
     public static int getConexionesActivas() {
         return Math.max(0, CONEXIONES_TOTALES.get() - POOL_CONEXIONES.size());
@@ -390,8 +331,9 @@ public final class Conexion {
         return TAMANO_MAXIMO_POOL;
     }
 
-    // --- Resolución Jerárquica de Variables de Entorno ---
+    // Resolucion de credenciales JDBC desde entorno
 
+    // Resuelve URL JDBC desde DB_URL o variables PGHOST/PGDATABASE.
     private static String resolverUrlBd() {
         String urlDirecta = ConfiguracionEntorno.obtener("DB_URL");
         if (urlDirecta != null && !urlDirecta.isBlank()) {
@@ -416,11 +358,13 @@ public final class Conexion {
         return "jdbc:postgresql://" + host.trim() + ":" + puerto.trim() + "/" + baseDatos.trim();
     }
 
+    // Resuelve usuario PostgreSQL desde variables de entorno.
     private static String resolverUsuarioBd() {
         String usuario = ConfiguracionEntorno.obtenerPrimera("DB_USER", "POSTGRES_USER");
         return (usuario != null && !usuario.isBlank()) ? usuario.trim() : "postgres";
     }
 
+    // Resuelve contrasena PostgreSQL desde variables de entorno.
     private static String resolverContrasenaBd() {
         String contrasena = ConfiguracionEntorno.obtenerPrimera("DB_PASSWORD", "POSTGRES_PASSWORD");
         return (contrasena != null) ? contrasena : "mysecretpassword";

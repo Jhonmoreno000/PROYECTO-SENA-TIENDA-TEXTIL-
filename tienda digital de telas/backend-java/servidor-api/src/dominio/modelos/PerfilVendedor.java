@@ -2,13 +2,10 @@ package dominio.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-/**
- * Modelo de dominio que representa el perfil público de tienda de un vendedor externo
- * en el Marketplace D&D Textil (estilo perfil social/tienda oficial).
- * Mapea a la tabla `perfiles_vendedor` en PostgreSQL.
- */
+// Modelo de dominio de perfil publico de tienda (tabla perfiles_vendedor).
 public class PerfilVendedor {
 
+    // Identificacion y contacto de tienda
     @SerializedName(value = "sellerId", alternate = {"vendedorId", "id"})
     private int idVendedor;
 
@@ -30,6 +27,7 @@ public class PerfilVendedor {
     @SerializedName(value = "bio", alternate = {"descripcionBio", "description"})
     private String descripcionBio;
 
+    // Identidad visual y ubicacion de tienda
     @SerializedName(value = "avatarUrl", alternate = {"urlAvatar", "avatar"})
     private String urlAvatar;
 
@@ -51,6 +49,7 @@ public class PerfilVendedor {
     @SerializedName(value = "shippingPolicy", alternate = {"politicaEnvio"})
     private String politicaEnvio;
 
+    // Reputacion y metricas de venta
     @SerializedName(value = "rating", alternate = {"calificacionPromedio"})
     private double calificacionPromedio;
 
@@ -69,8 +68,10 @@ public class PerfilVendedor {
     @SerializedName(value = "updatedAt", alternate = {"actualizadoEn"})
     private String actualizadoEn;
 
+    // Constructor por defecto.
     public PerfilVendedor() {}
 
+    // Accesores
     public int getIdVendedor() { return idVendedor; }
     public void setIdVendedor(int idVendedor) { this.idVendedor = idVendedor; }
 

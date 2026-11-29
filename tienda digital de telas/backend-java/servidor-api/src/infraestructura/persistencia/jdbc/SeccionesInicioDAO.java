@@ -10,22 +10,13 @@ import java.util.List;
 import infraestructura.configuracion.Conexion;
 import dominio.modelos.SeccionInicio;
 
-/**
- * DAO para la gestión de las secciones configurables de la página de inicio.
- * Opera sobre la tabla `secciones_inicio` en PostgreSQL.
- */
+// DAO para la gestión de las secciones configurables de la página de inicio.
 public class SeccionesInicioDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de secciones de inicio.
-     */
+    // Constructor por defecto del DAO de secciones.
     public SeccionesInicioDAO() {}
 
-    /**
-     * Recupera todas las secciones de inicio ordenadas por posición ascendente.
-     *
-     * @return Lista (`List<SeccionInicio>`) con todas las secciones.
-     */
+    // Lista todas las secciones de inicio.
     public List<SeccionInicio> obtenerTodasLasSecciones() {
         List<SeccionInicio> secciones = new ArrayList<>();
         String consulta = "SELECT * FROM secciones_inicio ORDER BY orden ASC, clave ASC";
@@ -43,11 +34,7 @@ public class SeccionesInicioDAO {
         return secciones;
     }
 
-    /**
-     * Recupera únicamente las secciones de inicio marcadas como activas.
-     *
-     * @return Lista (`List<SeccionInicio>`) de secciones visibles.
-     */
+    // Lista secciones de inicio activas.
     public List<SeccionInicio> obtenerSeccionesActivas() {
         List<SeccionInicio> secciones = new ArrayList<>();
         String consulta = "SELECT * FROM secciones_inicio WHERE activo = true ORDER BY orden ASC, clave ASC";
@@ -65,14 +52,7 @@ public class SeccionesInicioDAO {
         return secciones;
     }
 
-    /**
-     * Actualiza selectivamente los datos de una sección del inicio identificada por su clave.
-     *
-     * @param clave Clave única de la sección (`String`).
-     * @param seccion Datos a actualizar ({@link SeccionInicio}).
-     * @param activa Nuevo estado de activación (`Boolean`) o `null` para mantener el actual.
-     * @return `true` si se actualizó la fila; `false` en caso contrario.
-     */
+    // Actualiza seccion de inicio por clave.
     public boolean actualizarSeccion(String clave, SeccionInicio seccion, Boolean activa) {
         String consulta = "UPDATE secciones_inicio SET " +
                 "titulo = COALESCE(?, titulo), " +
@@ -94,13 +74,7 @@ public class SeccionesInicioDAO {
         }
     }
 
-    /**
-     * Convierte la fila actual de un {@link ResultSet} en un objeto {@link SeccionInicio}.
-     *
-     * @param rs Conjunto de resultados posicionado en la fila actual ({@link ResultSet}).
-     * @return Instancia de {@link SeccionInicio}.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea ResultSet a SeccionInicio.
     private SeccionInicio mapearFila(ResultSet rs) throws SQLException {
         SeccionInicio seccion = new SeccionInicio();
         seccion.setClave(rs.getString("clave"));

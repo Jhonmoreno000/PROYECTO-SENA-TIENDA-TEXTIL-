@@ -8,34 +8,22 @@ import java.util.logging.Logger;
 
 import infraestructura.configuracion.ConfiguracionEntorno;
 
-/**
- * Servicio de aplicación para la generación y despacho de notificaciones
- * transaccionales por correo electrónico para la tienda textil D&D Textil.
- * Cumple con los lineamientos de la Ley 1581 de 2012 (Habeas Data) y PCI-DSS v4.0.
- */
+// Servicio SMTP de correos transaccionales y alertas operativas.
 public class ServicioNotificacionesEmail {
 
-    /** Registro de eventos del sistema (`Logger`) para trazabilidad de correos enviados. */
     private static final Logger LOGGER = Logger.getLogger(ServicioNotificacionesEmail.class.getName());
 
-    /** Formateador de fecha y hora (`DateTimeFormatter`) para marcas de auditoría. */
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    /** Dirección de correo electrónico remitente institucional (`String`). */
     private final String remitente;
 
-    /** Servidor SMTP configurado para el despacho de correos (`String`). */
     private final String hostSmtp;
 
-    /** Puerto TCP del servidor SMTP (`int`, por defecto 587). */
     private final int puertoSmtp;
 
-    /** Indica si el envío SMTP externo está habilitado (`boolean`). */
     private final boolean habilitado;
 
-    /**
-     * Inicializa el servicio de notificaciones leyendo la configuración SMTP desde el entorno o `.env`.
-     */
+    // Inicializa configuracion SMTP desde ConfiguracionEntorno.
     public ServicioNotificacionesEmail() {
         this.remitente = ConfiguracionEntorno.obtener("SMTP_FROM", "notificaciones@ddtextil.com");
         this.hostSmtp = ConfiguracionEntorno.obtener("SMTP_HOST", "");
@@ -43,15 +31,7 @@ public class ServicioNotificacionesEmail {
         this.habilitado = !this.hostSmtp.trim().isEmpty();
     }
 
-    /**
-     * Notifica al cliente la confirmación y acreditación de su pago en Wompi.
-     *
-     * @param correoCliente Dirección de correo electrónico del comprador (`String`).
-     * @param nombreCliente Nombre completo del comprador (`String`).
-     * @param referenciaWompi Referencia única del pago aprobado (`String`).
-     * @param montoCop Monto total pagado en pesos colombianos (`double`).
-     * @return `true` si la notificación fue procesada exitosamente; `false` si el destinatario es inválido.
-     */
+    // Envia correo de confirmacion de pago Wompi al cliente.
     public boolean enviarNotificacionPagoAprobado(
             String correoCliente,
             String nombreCliente,
@@ -74,16 +54,7 @@ public class ServicioNotificacionesEmail {
         return despacharCorreo(correoCliente, asunto, cuerpo);
     }
 
-    /**
-     * Notifica al cliente cuando sus telas entran al proceso de corte continuo en mesa de bodega.
-     *
-     * @param correoCliente Correo electrónico del cliente (`String`).
-     * @param nombreCliente Nombre completo del cliente (`String`).
-     * @param idPedido Identificador numérico del pedido (`int`).
-     * @param nombreTela Descripción o nombre de las telas en proceso (`String`).
-     * @param metros Metraje total solicitado para corte continuo (`double`).
-     * @return `true` si la notificación fue registrada/enviada; `false` en caso contrario.
-     */
+    // Envia correo al iniciar corte continuo en bodega.
     public boolean enviarNotificacionEnCorte(
             String correoCliente,
             String nombreCliente,
@@ -107,16 +78,7 @@ public class ServicioNotificacionesEmail {
         return despacharCorreo(correoCliente, asunto, cuerpo);
     }
 
-    /**
-     * Notifica al cliente el despacho del pedido indicando transportadora y número de guía.
-     *
-     * @param correoCliente Correo electrónico del destinatario (`String`).
-     * @param nombreCliente Nombre del destinatario (`String`).
-     * @param idPedido Identificador numérico del pedido (`int`).
-     * @param transportadora Nombre de la empresa transportadora (`String`).
-     * @param numeroGuia Código de rastreo o guía de envío (`String`).
-     * @return `true` si el correo fue despachado; `false` si el destinatario es inválido.
-     */
+    // Envia correo de despacho con transportadora y guia.
     public boolean enviarNotificacionDespacho(
             String correoCliente,
             String nombreCliente,
@@ -139,15 +101,7 @@ public class ServicioNotificacionesEmail {
         return despacharCorreo(correoCliente, asunto, cuerpo);
     }
 
-    /**
-     * Envía una alerta preventiva cuando el stock disponible de una tela cae por debajo del umbral mínimo.
-     *
-     * @param correoVendedor Correo electrónico del vendedor o responsable de almacén (`String`).
-     * @param nombreVendedor Nombre del vendedor o responsable (`String`).
-     * @param nombreTela Nombre del producto textil con bajo stock (`String`).
-     * @param stockRestanteMetros Metraje remanente actual en inventario (`double`).
-     * @return `true` si la alerta fue despachada; `false` en caso contrario.
-     */
+    // Envia alerta SMTP por stock critico bajo umbral.
     public boolean enviarAlertaStockCritico(
             String correoVendedor,
             String nombreVendedor,
@@ -163,7 +117,6 @@ public class ServicioNotificacionesEmail {
                     nombreTela != null ? nombreTela : "Tela", stockRestanteMetros));
             pst.executeUpdate();
         } catch (Exception ignored) {
-            // Si la base de datos no está activa en pruebas unitarias aisladas, continuar con el despacho de correo
         }
 
         String asunto = "Alerta de Stock Critico: " + nombreTela + " | D&D Textil";
@@ -177,14 +130,7 @@ public class ServicioNotificacionesEmail {
         return despacharCorreo(correoVendedor, asunto, cuerpo);
     }
 
-    /**
-     * Despacha el mensaje de correo electrónico vía SMTP o registra el evento en auditoría local.
-     *
-     * @param destinatario Dirección de correo electrónico destino (`String`).
-     * @param asunto Línea de asunto del correo (`String`).
-     * @param cuerpoHtml Contenido del mensaje en formato HTML (`String`).
-     * @return `true` si el envío o registro fue exitoso; `false` si el correo destino no es válido.
-     */
+    // Despacha correo SMTP (o registra simulacion si no hay credenciales).
     private boolean despacharCorreo(String destinatario, String asunto, String cuerpoHtml) {
         if (destinatario == null || destinatario.trim().isEmpty() || !destinatario.contains("@")) {
             LOGGER.warning("[EMAIL] Destinatario invalido o vacio: " + destinatario);
@@ -212,14 +158,7 @@ public class ServicioNotificacionesEmail {
         }
     }
 
-    /**
-     * Construye la plantilla HTML institucional con estilos en línea para clientes de correo.
-     *
-     * @param titulo Encabezado principal del mensaje (`String`).
-     * @param subtitulo Subtítulo descriptivo bajo el logo (`String`).
-     * @param contenido Cuerpo HTML específico de la notificación (`String`).
-     * @return Documento HTML completo (`String`).
-     */
+    // Renderiza plantilla HTML de correo con estilos inline.
     private String construirHtmlBase(String titulo, String subtitulo, String contenido) {
         return "<!DOCTYPE html>\n" +
                 "<html lang=\"es\">\n" +
@@ -255,12 +194,7 @@ public class ServicioNotificacionesEmail {
                 "</html>";
     }
 
-    /**
-     * Escapa caracteres especiales HTML en textos dinámicos para prevenir inyección de marcado.
-     *
-     * @param texto Texto sin formato (`String`).
-     * @return Cadena sanitizada (`String`).
-     */
+    // Escapa HTML en textos dinamicos del correo.
     private String escapar(String texto) {
         if (texto == null) return "";
         return texto.replace("&", "&amp;")

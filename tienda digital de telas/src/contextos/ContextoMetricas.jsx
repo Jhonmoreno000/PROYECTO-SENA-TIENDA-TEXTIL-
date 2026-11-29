@@ -17,6 +17,7 @@ import { useNotificacion } from './ContextoNotificacion';
 import { formatCurrency } from '../utilidades/formateadores';
 
 import { getApiUrl, RUTAS_API } from '../config';
+import servicioWebSocket from '../servicios/servicioWebSocket';
 
 const ContextoMetricas = createContext();
 
@@ -111,7 +112,12 @@ const normalizarPedido = (o) => ({
     shippingAddress: o.shippingAddress ?? o.direccionEnvio ?? '',
     shippingCity: o.shippingCity ?? o.ciudadEnvio ?? '',
     shippingDepartment: o.shippingDepartment ?? o.departamentoEnvio ?? '',
+    clientPhone: o.clientPhone ?? o.telefonoCliente ?? '',
+    carrier: o.carrier ?? o.transportadora ?? '',
+    transportadora: o.transportadora ?? o.carrier ?? '',
     trackingNumber: o.trackingNumber ?? o.numeroGuia ?? '',
+    notes: o.notes ?? o.notas ?? '',
+    trackingEvents: Array.isArray(o.trackingEvents) ? o.trackingEvents : (Array.isArray(o.eventosSeguimiento) ? o.eventosSeguimiento : []),
     checkoutGroup: o.checkoutGroup ?? o.grupoCheckout ?? '',
     commissionRate: Number(o.commissionRate ?? o.porcentajeComision ?? 10),
     adminCommission: Number(o.adminCommission ?? o.montoComisionAdmin ?? 0),
@@ -494,6 +500,22 @@ export function MetricsProvider({ children }) {
         await fetchAllData();
     }, [refreshProducts, fetchAllData]);
 
+    // ── Suscripción WebSocket en tiempo real para pedidos y stock ──
+    useEffect(() => {
+        const desuscribir = servicioWebSocket.suscribir('*', (evento) => {
+            if (!evento?.tipo) return;
+            if (evento.tipo === 'PEDIDO_ACTUALIZADO' || evento.tipo === 'NUEVO_PEDIDO') {
+                fetchAllData();
+            } else if (evento.tipo === 'STOCK_ACTUALIZADO') {
+                refreshProducts();
+                fetchAllData();
+            }
+        });
+        return () => {
+            if (typeof desuscribir === 'function') desuscribir();
+        };
+    }, [fetchAllData, refreshProducts]);
+
 
     // =========================================================================
     // FUNCIONES DE GESTIÓN DE USUARIOS
@@ -562,16 +584,34 @@ export function MetricsProvider({ children }) {
      * @param {number} orderId
      * @param {string} newStatus
      */
-    const updateOrderStatus = async (orderId, newStatus) => {
+    const updateOrderStatus = async (orderId, newStatus, extra = {}) => {
         const prevOrders = orders;
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus, estado: newStatus } : o));
+        const payload = {
+            status: newStatus,
+            estado: newStatus,
+            ...(extra.carrier ? { carrier: extra.carrier, transportadora: extra.carrier } : {}),
+            ...(extra.trackingNumber ? { trackingNumber: extra.trackingNumber, numeroGuia: extra.trackingNumber } : {}),
+            ...(extra.rollCode ? { rollCode: extra.rollCode, codigoRollo: extra.rollCode } : {}),
+            ...(extra.notes ? { notes: extra.notes, notas: extra.notes } : {}),
+        };
+        setOrders(prev => prev.map(o => o.id === orderId ? {
+            ...o,
+            status: newStatus,
+            estado: newStatus,
+            carrier: extra.carrier || o.carrier,
+            transportadora: extra.carrier || o.transportadora,
+            trackingNumber: extra.trackingNumber || o.trackingNumber,
+            notes: extra.notes || o.notes,
+        } : o));
         try {
             const res = await fetch(getApiUrl(`/api/pedidos/${orderId}/estado`), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: newStatus, estado: newStatus })
+                body: JSON.stringify(payload)
             });
             if (!res.ok) throw new Error('HTTP ' + res.status);
+            await fetchAllData();
+            showNotification('success', 'Estado y trazabilidad del pedido actualizados.');
             return true;
         } catch (e) {
             console.error('Error al actualizar estado de pedido:', e);

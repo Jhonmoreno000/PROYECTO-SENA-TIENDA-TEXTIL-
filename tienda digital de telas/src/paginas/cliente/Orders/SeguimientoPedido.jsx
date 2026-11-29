@@ -12,7 +12,9 @@ import {
     Search,
     AlertCircle,
     RefreshCw,
-    Clock
+    Clock,
+    Layers,
+    UserCheck
 } from 'lucide-react';
 
 import LayoutPanel from '../../../componentes/layouts/LayoutPanel';
@@ -23,40 +25,25 @@ import enlacesAdmin from '../../../datos/enlacesAdmin';
 import BackButton from '../../../componentes/dashboard/BackButton';
 import { useMetricas } from '../../../contextos/ContextoMetricas';
 import { useAutenticacion } from '../../../contextos/ContextoAutenticacion';
+import { useWebSocket } from '../../../contextos/ContextoWebSocket';
+import { apiFetch } from '../../../servicios/apiClient';
 import { formatCurrency } from '../../../utilidades/formateadores';
 
 function SeguimientoPedido() {
     const { orders, refreshData } = useMetricas();
     const { user } = useAutenticacion();
+    const { ultimoEvento, conectado } = useWebSocket();
     const [searchParams] = useSearchParams();
     const orderId = searchParams.get('id');
     const [trackingInput, setTrackingInput] = useState(orderId || '');
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [lastSyncTime, setLastSyncTime] = useState(new Date());
+    const [liveTracking, setLiveTracking] = useState(null);
 
     const isVendor = user?.role === 'vendedor' || user?.rol === 'vendedor';
     const isAdmin = user?.role === 'admin' || user?.rol === 'administrador';
     const panelLinks = isVendor ? enlacesVendedor : (isAdmin ? enlacesAdmin : enlacesCliente);
-    const backTarget = isVendor ? '/vendedor/pedidos' : '/cliente/pedidos';
-
-    // Sincronización en tiempo real vía polling cada 4 segundos
-    useEffect(() => {
-        const interval = setInterval(() => {
-            refreshData();
-            setLastSyncTime(new Date());
-        }, 4000);
-        return () => clearInterval(interval);
-    }, [refreshData]);
-
-    const handleManualRefresh = async () => {
-        setIsRefreshing(true);
-        try {
-            await refreshData();
-            setLastSyncTime(new Date());
-        } finally {
-            setTimeout(() => setIsRefreshing(false), 500);
-        }
-    };
+    const backTarget = isVendor ? '/vendedor/pedidos' : (isAdmin ? '/admin/pedidos' : '/cliente/pedidos');
 
     // Pedidos accesibles según el rol
     const userOrders = orders.filter(o => 
@@ -75,6 +62,38 @@ function SeguimientoPedido() {
     const initialOrder = orderId ? orders.find(o => String(o.id) === String(orderId)) : userOrders[0];
     const order = searchedOrder || (cleanInput ? null : initialOrder);
 
+    // Consulta la bitácora real en PostgreSQL al cambiar de pedido o recibir evento WebSocket
+    useEffect(() => {
+        if (!order?.id) {
+            setLiveTracking(null);
+            return;
+        }
+        let active = true;
+        apiFetch(`/api/pedidos/${order.id}/seguimiento`)
+            .then((data) => {
+                if (active && data) {
+                    setLiveTracking(data);
+                    setLastSyncTime(new Date());
+                }
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [order?.id, order?.status, ultimoEvento]);
+
+    const handleManualRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            await refreshData();
+            if (order?.id) {
+                const data = await apiFetch(`/api/pedidos/${order.id}/seguimiento`).catch(() => null);
+                if (data) setLiveTracking(data);
+            }
+            setLastSyncTime(new Date());
+        } finally {
+            setTimeout(() => setIsRefreshing(false), 400);
+        }
+    };
+
     const normalizeStatus = (s) => {
         const map = {
             'pendiente': 'pending',
@@ -84,6 +103,7 @@ function SeguimientoPedido() {
             'corte': 'cutting',
             'cortando': 'cutting',
             'en corte': 'cutting',
+            'en_corte': 'cutting',
             'empacado': 'packed',
             'empaque': 'packed',
             'preparando': 'packed',
@@ -98,7 +118,7 @@ function SeguimientoPedido() {
         return map[st] || st;
     };
 
-    const currentStatus = normalizeStatus(order?.status || order?.estado);
+    const currentStatus = normalizeStatus(liveTracking?.status || order?.status || order?.estado);
 
     const trackingSteps = [
         { key: 'paid', label: 'PAGO', icon: CreditCard, description: 'Pago verificado y aprobado por la pasarela' },
@@ -137,56 +157,31 @@ function SeguimientoPedido() {
     const orderTax = Number(order?.tax ?? (orderTotal * 0.19));
     const orderShipping = Number(order?.shippingCost ?? 0);
     const orderDate = order?.date || order?.fecha || order?.createdAt || new Date();
-    const trackingNum = order?.trackingNumber || order?.numeroGuia || `DDT-COL-${order?.id || '00'}`;
-    const courier = order?.courierName || order?.empresaEnvio || 'Coordinadora Textil Express';
+    const trackingNum = liveTracking?.trackingNumber || order?.trackingNumber || order?.numeroGuia || 'Pendiente de despacho';
+    const courier = liveTracking?.carrier || order?.carrier || order?.transportadora || 'Asignación en despacho';
 
-    // Generador de bitácora temporal en tiempo real con hitos reales del pedido
-    const baseTime = new Date(orderDate).getTime();
-    const statusOrderKeys = ['paid', 'cutting', 'packed', 'shipped', 'delivered'];
-    const currentStepIdx = statusOrderKeys.indexOf(currentStatus);
+    // Bitácora real persistida en PostgreSQL (tabla eventos_seguimiento_pedido)
+    const rawTrackingEvents = Array.isArray(liveTracking?.trackingEvents) && liveTracking.trackingEvents.length > 0
+        ? liveTracking.trackingEvents
+        : (Array.isArray(order?.trackingEvents) ? order.trackingEvents : []);
 
-    const logisticsEvents = [
-        {
-            stage: 'paid',
-            title: 'Pago aprobado y registrado',
-            desc: `Transacción confirmada por valor de ${formatCurrency(orderTotal)}. Factura generada automáticamente.`,
-            time: new Date(baseTime).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(baseTime).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }),
-            done: currentStepIdx >= 0
-        },
-        {
-            stage: 'cutting',
-            title: 'Orden recibida en taller textil',
-            desc: `Telas asignadas a la mesa de corte. Verificación de fibras y calibración de metraje exacto (${orderItems.reduce((acc, i) => acc + i.meters, 0)} metros).`,
-            time: new Date(baseTime + 3600000 * 2).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(baseTime + 3600000 * 2).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }),
-            done: currentStepIdx >= 1
-        },
-        {
-            stage: 'packed',
-            title: 'Control de calidad y embalaje',
-            desc: 'Piezas revisadas, enrolladas en tubo rígido y selladas con plástico termo-protector de humedad.',
-            time: new Date(baseTime + 3600000 * 6).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(baseTime + 3600000 * 6).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }),
-            done: currentStepIdx >= 2
-        },
-        {
-            stage: 'shipped',
-            title: `Despachado con ${courier}`,
-            desc: `Paquete en ruta. Número de guía asignado: ${trackingNum}. Seguimiento activo en red nacional.`,
-            time: new Date(baseTime + 3600000 * 18).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(baseTime + 3600000 * 18).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }),
-            done: currentStepIdx >= 3
-        },
-        {
-            stage: 'delivered',
-            title: 'Entrega completada',
-            desc: `Entregado al destinatario en ${order?.shippingAddress || 'dirección registrada'}.`,
-            time: new Date(baseTime + 3600000 * 36).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(baseTime + 3600000 * 36).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }),
-            done: currentStepIdx >= 4
-        }
-    ];
+    const realEvents = rawTrackingEvents.map((evt, idx) => {
+        const dt = evt.createdAt ? new Date(evt.createdAt) : new Date(orderDate);
+        return {
+            id: evt.id || idx,
+            stage: normalizeStatus(evt.status || evt.estado),
+            rawStatus: evt.status || evt.estado || 'pagado',
+            title: evt.title || evt.titulo || 'Actualización de estado',
+            responsible: evt.responsible || evt.responsable || 'Bodega D&D Textil',
+            rollCode: evt.rollCode || evt.codigoRollo || '',
+            carrier: evt.carrier || evt.transportadora || '',
+            trackingNumber: evt.trackingNumber || evt.numeroGuia || '',
+            notes: evt.notes || evt.notas || '',
+            time: dt.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+            date: dt.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }),
+            done: true
+        };
+    });
 
     return (
         <LayoutPanel title="Rastreo de Pedido" links={panelLinks}>
@@ -210,7 +205,7 @@ function SeguimientoPedido() {
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                             </span>
-                            <span>En Vivo</span>
+                            <span>{conectado ? 'WebSocket En Vivo' : 'PostgreSQL Sincronizado'}</span>
                             <span className="text-[10px] text-gray-400 font-mono hidden md:inline">
                                 {lastSyncTime.toLocaleTimeString('es-CO')}
                             </span>
@@ -394,37 +389,68 @@ function SeguimientoPedido() {
                                     </div>
                                 </div>
 
-                                {/* Bitácora Logística en Tiempo Real */}
+                                {/* Bitácora Logística en Tiempo Real desde PostgreSQL */}
                                 <div>
                                     <h4 className="font-bold text-sm text-gray-900 dark:text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-                                        <Clock className="w-4 h-4 text-primary-500" /> Historial de Estados del Pedido
+                                        <Clock className="w-4 h-4 text-primary-500" /> Bitácora Oficial de Eventos (PostgreSQL)
                                     </h4>
-                                    <div className="space-y-3 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200 dark:before:bg-slate-700">
-                                        {logisticsEvents.map((evt, idx) => (
-                                            <div key={idx} className="flex items-start gap-4 relative pl-1 group">
-                                                <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 z-10 ${
-                                                    evt.done 
-                                                        ? 'bg-emerald-500 text-white shadow-sm' 
-                                                        : 'bg-gray-200 dark:bg-slate-700 text-gray-400'
-                                                }`}>
-                                                    {evt.done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <div className="w-2 h-2 rounded-full bg-white dark:bg-slate-800" />}
-                                                </div>
-                                                <div className="flex-1 bg-gray-50/70 dark:bg-slate-800/40 p-3 rounded-xl border border-gray-100 dark:border-slate-800">
-                                                    <div className="flex justify-between items-center mb-1">
-                                                        <span className={`text-xs font-bold ${evt.done ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>
-                                                            {evt.title}
-                                                        </span>
-                                                        <span className="text-[10px] font-mono text-gray-500">
-                                                            {evt.done ? `${evt.date} · ${evt.time}` : 'Pendiente'}
-                                                        </span>
+                                    {realEvents.length === 0 ? (
+                                        <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/40 border border-gray-100 dark:border-slate-800 text-xs text-gray-500 font-medium">
+                                            Aún no se han registrado eventos de trazabilidad para este pedido.
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200 dark:before:bg-slate-700">
+                                            {realEvents.map((evt, idx) => (
+                                                <div key={evt.id || idx} className="flex items-start gap-4 relative pl-1 group">
+                                                    <div className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 z-10 bg-emerald-500 text-white shadow-sm">
+                                                        <CheckCircle2 className="w-3.5 h-3.5" />
                                                     </div>
-                                                    <p className="text-xs text-gray-500 leading-relaxed font-medium">
-                                                        {evt.desc}
-                                                    </p>
+                                                    <div className="flex-1 bg-gray-50/70 dark:bg-slate-800/40 p-3.5 rounded-xl border border-gray-100 dark:border-slate-800">
+                                                        <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-bold text-gray-900 dark:text-white">
+                                                                    {evt.title}
+                                                                </span>
+                                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300">
+                                                                    {evt.rawStatus}
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-[10px] font-mono text-gray-500">
+                                                                {evt.date} · {evt.time}
+                                                            </span>
+                                                        </div>
+                                                        {evt.notes && (
+                                                            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed font-medium mb-2">
+                                                                {evt.notes}
+                                                            </p>
+                                                        )}
+                                                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                                                            {evt.responsible && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                                                                    <UserCheck className="w-3 h-3 text-emerald-500" /> {evt.responsible}
+                                                                </span>
+                                                            )}
+                                                            {evt.rollCode && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300">
+                                                                    <Layers className="w-3 h-3" /> Rollo: {evt.rollCode}
+                                                                </span>
+                                                            )}
+                                                            {evt.carrier && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                                                                    <Truck className="w-3 h-3" /> {evt.carrier}
+                                                                </span>
+                                                            )}
+                                                            {evt.trackingNumber && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300">
+                                                                    Guía: {evt.trackingNumber}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ))}
-                                    </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 

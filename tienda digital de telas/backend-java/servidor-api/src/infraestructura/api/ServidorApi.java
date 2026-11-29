@@ -1,53 +1,55 @@
 package infraestructura.api;
 
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
 import java.io.File;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.Executors;
 
+import com.sun.net.httpserver.HttpServer;
+
 import aplicacion.servicios.ServicioAutenticacion;
 import dominio.repositorios.RepositorioUsuario;
-import infraestructura.seguridad.VerificadorIdentidadSSOHttp;
+import infraestructura.api.manejadores.ManejadorArchivosEstaticos;
+import infraestructura.api.manejadores.ManejadorAutenticacion;
+import infraestructura.api.manejadores.ManejadorCarrito;
+import infraestructura.api.manejadores.ManejadorCarrusel;
+import infraestructura.api.manejadores.ManejadorConfiguracion;
+import infraestructura.api.manejadores.ManejadorCupones;
+import infraestructura.api.manejadores.ManejadorFactura;
+import infraestructura.api.manejadores.ManejadorInventario;
+import infraestructura.api.manejadores.ManejadorPagosWompi;
+import infraestructura.api.manejadores.ManejadorPedidos;
+import infraestructura.api.manejadores.ManejadorProductos;
+import infraestructura.api.manejadores.ManejadorResenas;
+import infraestructura.api.manejadores.ManejadorSalud;
+import infraestructura.api.manejadores.ManejadorSeccionesInicio;
+import infraestructura.api.manejadores.ManejadorSoporte;
+import infraestructura.api.manejadores.ManejadorTiendas;
+import infraestructura.api.manejadores.ManejadorUsuarios;
 import infraestructura.persistencia.jdbc.JdbcRepositorioUsuarioImpl;
-import infraestructura.api.manejadores.*;
+import infraestructura.seguridad.VerificadorIdentidadSSOHttp;
 
-/**
- * Servidor HTTP principal de la API REST para la tienda textil D&D Textil.
- * Configura y arranca el servidor embebido de Java (com.sun.net.httpserver),
- * registra todas las rutas (endpoints tanto en español como en inglés para compatibilidad)
- * y asigna un Pool de Hilos Concurrente (mínimo 32 hilos) para soportar alto tráfico
- * de usuarios sin congelamientos ni degradación de rendimiento.
- */
+// Servidor HTTP principal (/api/*) y arranque del canal WebSocket.
 public class ServidorApi {
 
-    /**
-     * Constructor privado para evitar la instanciación directa del servidor utilitario.
-     */
+    // Constructor privado (servidor estatico).
     private ServidorApi() {}
 
-    /**
-     * Inicia el servidor en el puerto especificado.
-     * Crea el directorio de subidas si no existe, configura dependencias y registra los manejadores.
-     *
-     * @param puerto Número de puerto TCP donde escuchará el servidor.
-     * @throws IOException Si ocurre un error de red o de I/O al crear el servidor.
-     */
+    // Inicializa pool HTTP, rutas API y WebSocket.
     public static void iniciarServidor(int puerto) throws IOException {
         HttpServer servidor = HttpServer.create(new InetSocketAddress(puerto), 0);
 
-        // Asegura que el directorio para archivos subidos exista
         File directorioSubidas = new File("uploads");
         if (!directorioSubidas.exists()) {
             directorioSubidas.mkdir();
         }
 
-        // --- Configuración de Inyección de Dependencias (Manual DI) ---
+        // Inyeccion manual de dependencias
         RepositorioUsuario repositorioUsuario = new JdbcRepositorioUsuarioImpl();
         ServicioAutenticacion servicioAutenticacion = new ServicioAutenticacion(repositorioUsuario, new VerificadorIdentidadSSOHttp());
         ManejadorAutenticacion manejadorAutenticacion = new ManejadorAutenticacion(servicioAutenticacion);
 
-        // --- Instancias de Manejadores ---
+        // Instancias de manejadores HTTP
         ManejadorProductos manejadorProductos = new ManejadorProductos();
         ManejadorResenas manejadorResenas = new ManejadorResenas();
         ManejadorCarrusel manejadorCarrusel = new ManejadorCarrusel();
@@ -65,12 +67,7 @@ public class ServidorApi {
         ManejadorPagosWompi manejadorPagosWompi = new ManejadorPagosWompi();
         ManejadorTiendas manejadorTiendas = new ManejadorTiendas();
 
-        // Ejecutar migración de columnas y tablas de Wompi y Marketplace de manera segura
-        infraestructura.persistencia.jdbc.MigradorEsquemaPagos.ejecutar();
-        infraestructura.persistencia.jdbc.MigradorEsquemaMarketplace.ejecutar();
-
-        // --- Registro de Rutas (Bilingüe para compatibilidad gradual con frontend) ---
-        // Observabilidad y Health Checks (SENA / Kubernetes / Docker)
+        // Registro de rutas REST (alias ES/EN)
         servidor.createContext("/health/live", manejadorSalud);
         servidor.createContext("/health/ready", manejadorSalud);
         servidor.createContext("/api/health", manejadorSalud);
@@ -107,7 +104,7 @@ public class ServidorApi {
         servidor.createContext("/api/orders", manejadorPedidos);
         servidor.createContext("/api/pedidos", manejadorPedidos);
 
-        // Pasarela de Pagos Wompi (Intención, Webhook, Estado, Config)
+        // Pasarela de pagos Wompi
         servidor.createContext("/api/payments", manejadorPagosWompi);
         servidor.createContext("/api/pagos", manejadorPagosWompi);
 
@@ -131,19 +128,21 @@ public class ServidorApi {
         servidor.createContext("/api/cart", manejadorCarrito);
         servidor.createContext("/api/carrito", manejadorCarrito);
 
-        // Inventario y Métricas ERP
+        // Inventario, corte, etiquetas y metricas
         servidor.createContext("/api/inventory", manejadorInventario);
         servidor.createContext("/api/inventario", manejadorInventario);
         servidor.createContext("/api/metrics", manejadorInventario);
         servidor.createContext("/api/metricas", manejadorInventario);
         servidor.createContext("/api/activity", manejadorInventario);
         servidor.createContext("/api/actividad", manejadorInventario);
+        servidor.createContext("/api/auditoria", manejadorInventario);
+        servidor.createContext("/api/audit", manejadorInventario);
         servidor.createContext("/api/banner", manejadorInventario);
 
         // Archivos estáticos
         servidor.createContext("/uploads", manejadorArchivosEstaticos);
 
-        // Ecosistema Marketplace Multi-Vendedor (Tiendas, Reseñas Vendedor, Alertas y VIP)
+        // Marketplace multivendedor (tiendas, alertas y VIP)
         servidor.createContext("/api/tiendas", manejadorTiendas);
         servidor.createContext("/api/stores", manejadorTiendas);
         servidor.createContext("/api/vendedor/alertas", manejadorTiendas);
@@ -151,15 +150,14 @@ public class ServidorApi {
         servidor.createContext("/api/clientes/elegibilidad-vip", manejadorTiendas);
         servidor.createContext("/api/clients/vip-eligibility", manejadorTiendas);
 
-        // Pool de Hilos para alta concurrencia
+        // Pool de hilos virtual/cacheado HTTP
         int numeroHilos = Math.max(32, Runtime.getRuntime().availableProcessors() * 8);
         servidor.setExecutor(Executors.newFixedThreadPool(numeroHilos));
 
-        // Inicia la escucha de conexiones
         servidor.start();
         System.out.println("Servidor API (Alto Rendimiento Concurrente: " + numeroHilos + " hilos) corriendo en puerto: " + puerto);
 
-        // Inicia el servidor WebSocket en tiempo real para eventos de stock, pedidos y notificaciones
+        // Arranca servidor WebSocket RFC 6455 en puerto dedicado (PORT+1 / 8082).
         int puertoWs = infraestructura.configuracion.ConfiguracionEntorno.obtenerEntero("WS_PORT", 8082);
         infraestructura.api.websocket.ServidorWebSocket.iniciar(puertoWs);
     }

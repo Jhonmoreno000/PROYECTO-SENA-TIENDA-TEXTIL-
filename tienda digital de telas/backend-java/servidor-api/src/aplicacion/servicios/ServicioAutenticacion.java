@@ -13,47 +13,25 @@ import java.util.UUID;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-/**
- * Servicio de autenticación y seguridad de cuentas de la capa de aplicación.
- * Gestiona el inicio de sesión tradicional, el registro con consentimiento de Habeas Data,
- * la federación de identidad SSO (Google/Microsoft) y la validación preventiva PCI-DSS.
- */
+// Servicio de autenticación y seguridad de cuentas de la capa de aplicación.
 public class ServicioAutenticacion {
 
-    /** Puerto de persistencia (`RepositorioUsuario`) para consulta y registro de usuarios. */
     private final RepositorioUsuario repositorioUsuario;
 
-    /** Verificador criptográfico/HTTP (`VerificadorIdentidadSSO`) de tokens OAuth2 externos. */
     private final VerificadorIdentidadSSO verificadorSSO;
 
-    /**
-     * Construye el servicio de autenticación sin proveedor SSO externo.
-     *
-     * @param repositorioUsuario Repositorio de dominio ({@link RepositorioUsuario}) para acceso a usuarios.
-     */
+    // Constructor por defecto sin verificador SSO externo.
     public ServicioAutenticacion(RepositorioUsuario repositorioUsuario) {
         this(repositorioUsuario, null);
     }
 
-    /**
-     * Construye el servicio de autenticación inyectando el repositorio de usuarios y el verificador SSO.
-     *
-     * @param repositorioUsuario Repositorio de dominio ({@link RepositorioUsuario}) para acceso a usuarios.
-     * @param verificadorSSO Implementación de {@link VerificadorIdentidadSSO} para validar tokens OAuth2.
-     */
+    // Constructor con inyeccion de repositorio y verificador SSO.
     public ServicioAutenticacion(RepositorioUsuario repositorioUsuario, VerificadorIdentidadSSO verificadorSSO) {
         this.repositorioUsuario = repositorioUsuario;
         this.verificadorSSO = verificadorSSO;
     }
 
-    /**
-     * Autentica un usuario mediante su correo electrónico y contraseña en texto plano.
-     *
-     * @param correo Correo electrónico del usuario (`String`).
-     * @param contrasena Contraseña en texto plano (`String`).
-     * @return Instancia de {@link Usuario} autenticada y activa.
-     * @throws ExcepcionDominio Si faltan credenciales, son inválidas o la cuenta está suspendida.
-     */
+    // Autentica usuario por correo y contrasena plana.
     public Usuario iniciarSesion(String correo, String contrasena) {
         if (correo == null || correo.isBlank() || contrasena == null || contrasena.isBlank()) {
             throw new ExcepcionDominio("El correo y la contraseña son obligatorios.");
@@ -75,15 +53,7 @@ public class ServicioAutenticacion {
         return usuario;
     }
 
-    /**
-     * Registra un nuevo usuario con rol `cliente` verificando el consentimiento de Habeas Data (Ley 1581 de 2012).
-     *
-     * @param nombre Nombre completo del cliente (`String`).
-     * @param correo Correo electrónico único (`String`).
-     * @param contrasena Contraseña en texto plano (`String`, mínimo 8 caracteres).
-     * @param aceptaHabeasData Indicador booleano (`boolean`) de aceptación de política de tratamiento de datos.
-     * @throws ExcepcionDominio Si no acepta Habeas Data, los datos son inválidos o el correo ya existe.
-     */
+    // Registra cliente verificando consentimiento Habeas Data (Ley 1581).
     public void registrarCliente(String nombre, String correo, String contrasena, boolean aceptaHabeasData) {
         if (!aceptaHabeasData) {
             throw new ExcepcionDominio("Es obligatorio aceptar expresamente la Política de Tratamiento de Datos Personales (Ley 1581 de 2012 - Habeas Data).");
@@ -110,14 +80,7 @@ public class ServicioAutenticacion {
         }
     }
 
-    /**
-     * Inicia sesión con Google o Microsoft validando previamente el token con el proveedor oficial.
-     *
-     * @param proveedor Identificador del proveedor (`String`: `"google"` o `"microsoft"`).
-     * @param tokenAcceso Token de acceso OAuth2 (`String`) emitido por el proveedor.
-     * @return Objeto {@link Usuario} autenticado o registrado automáticamente.
-     * @throws ExcepcionDominio Si el verificador SSO no está disponible o el token es inválido.
-     */
+    // Inicia sesion SSO validando token OAuth2 ante Google o Microsoft.
     public Usuario autenticarConSSO(String proveedor, String tokenAcceso) {
         if (verificadorSSO == null) {
             throw new ExcepcionDominio("El inicio de sesión con Google o Microsoft no está disponible en este servidor.");
@@ -126,14 +89,7 @@ public class ServicioAutenticacion {
         return autenticarOAutoRegistrarSSO(identidad.correo(), identidad.nombre());
     }
 
-    /**
-     * Autentica o auto-registra un usuario cuyo correo electrónico ya fue verificado por un proveedor SSO.
-     *
-     * @param correo Correo electrónico verificado (`String`).
-     * @param nombre Nombre visible devuelto por el proveedor (`String`).
-     * @return Instancia de {@link Usuario} autenticada.
-     * @throws ExcepcionDominio Si el correo es nulo, la cuenta está suspendida o falla el registro.
-     */
+    // Autentica o auto-registra usuario con correo verificado por SSO.
     public Usuario autenticarOAutoRegistrarSSO(String correo, String nombre) {
         if (correo == null || correo.isBlank()) {
             throw new ExcepcionDominio("El correo electrónico del proveedor SSO es obligatorio.");
@@ -163,12 +119,7 @@ public class ServicioAutenticacion {
             .orElseThrow(() -> new ExcepcionDominio("Error al recuperar el usuario de SSO recién registrado."));
     }
 
-    /**
-     * Regla de seguridad PCI-DSS que detecta si una cadena contiene números de tarjeta (PAN) o códigos CVV/CVC.
-     *
-     * @param texto Cadena de texto o carga útil JSON (`String`) a inspeccionar.
-     * @return `true` si se detectan patrones de PAN o CVV; `false` si el contenido es seguro.
-     */
+    // Detecta posibles numeros de tarjeta (PAN) o CVV (PCI-DSS).
     public static boolean contieneDatosTarjetaSensibles(String texto) {
         if (texto == null || texto.isBlank()) return false;
         boolean contienePAN = texto.matches(".*\\b(?:\\d[ -]*?){13,19}\\b.*");
@@ -176,12 +127,7 @@ public class ServicioAutenticacion {
         return contienePAN || contieneCVV;
     }
 
-    /**
-     * Genera un resumen criptográfico SHA-256 en formato hexadecimal a partir de una contraseña UTF-8.
-     *
-     * @param contrasena Contraseña en texto plano (`String`).
-     * @return Hash SHA-256 (`String`) en minúsculas.
-     */
+    // Genera hash SHA-256 hexadecimal (legado).
     public static String generarHashContrasena(String contrasena) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -200,21 +146,14 @@ public class ServicioAutenticacion {
     private static final int PBKDF2_ITERACIONES = 10000;
     private static final int PBKDF2_LONGITUD_LLAVE = 256;
 
-    /**
-     * Genera un hash robusto PBKDF2 con sal criptográfica aleatoria de 16 bytes y HMAC-SHA256.
-     *
-     * @param contrasena Contraseña en texto plano (`String`).
-     * @return Cadena formateada: `pbkdf2$<iteraciones>$<salHex>$<hashHex>`.
-     */
+    // Genera hash PBKDF2-HMAC-SHA256 con sal aleatoria de 16 bytes.
     public static String generarHashPBKDF2(String contrasena) {
         byte[] salt = new byte[16];
         new java.security.SecureRandom().nextBytes(salt);
         return generarHashPBKDF2(contrasena, salt, PBKDF2_ITERACIONES);
     }
 
-    /**
-     * Genera un hash PBKDF2 con una sal e iteraciones explícitas.
-     */
+    // Genera hash PBKDF2 con sal e iteraciones especificas.
     public static String generarHashPBKDF2(String contrasena, byte[] salt, int iteraciones) {
         try {
             PBEKeySpec spec = new PBEKeySpec(
@@ -228,17 +167,12 @@ public class ServicioAutenticacion {
         }
     }
 
-    /**
-     * Evalúa si un hash almacenado utiliza el esquema moderno PBKDF2.
-     */
+    // Evalúa si un hash almacenado utiliza el esquema moderno PBKDF2.
     public static boolean esHashPBKDF2(String hash) {
         return hash != null && hash.startsWith("pbkdf2$");
     }
 
-    /**
-     * Valida de manera segura (tiempo constante) una contraseña contra el hash almacenado,
-     * admitiendo tanto PBKDF2 con sal como SHA-256 heredado.
-     */
+    // Verifica contrasena en tiempo constante (PBKDF2 o fallback SHA-256).
     public static boolean verificarContrasena(String contrasenaPlana, String hashAlmacenado) {
         if (contrasenaPlana == null || hashAlmacenado == null) return false;
         if (hashAlmacenado.startsWith("pbkdf2$")) {
@@ -268,6 +202,7 @@ public class ServicioAutenticacion {
         );
     }
 
+    // Convierte arreglo de bytes a hexadecimal en minusculas.
     private static String bytesAHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) {
@@ -276,6 +211,7 @@ public class ServicioAutenticacion {
         return sb.toString();
     }
 
+    // Convierte cadena hexadecimal a arreglo de bytes.
     private static byte[] hexABytes(String s) {
         int len = s.length();
         byte[] data = new byte[len / 2];
