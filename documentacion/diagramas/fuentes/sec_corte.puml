@@ -3,7 +3,7 @@
 autonumber "<b>0."
 title D&D Textil — Secuencia: corte de un rollo textil
 
-actor "Cliente HTTP\n(sin pantalla aún)" as C
+actor "Vendedor dueño\n(cliente HTTP, sin pantalla aún)" as C
 box "Backend (Java)" #FBF7FA
   participant "ManejadorInventario" as MI
   participant "InventarioDAO" as DAO
@@ -12,14 +12,17 @@ box "Backend (Java)" #FBF7FA
 end box
 database "PostgreSQL" as DB
 
-C -> MI : POST /api/inventario/corte\n{rollCode, meters, basePrice}
+C -> MI : POST /api/inventario/corte + token\n{rollCode, meters, basePrice}
 MI -> DAO : obtenerRolloPorCodigoOId(rollCode)
 DAO -> DB : SELECT … FROM rollos_textil
 DB --> DAO : rollo
 DAO --> MI : RolloTextil
 alt rollo no existe
   MI --> C : 404 {error}
-else
+else sin token, administrador u otro vendedor
+  MI -> MI : verificarPropietarioVendedorAntifraude()
+  MI --> C : 401 / 403
+else vendedor dueño del producto
   opt basePrice ≤ 0
     MI -> DB : SELECT precio FROM productos WHERE id = ?
     DB --> MI : precio (si no hay, 25 000)

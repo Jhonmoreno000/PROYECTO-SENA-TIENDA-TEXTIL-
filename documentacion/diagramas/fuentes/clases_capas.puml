@@ -106,6 +106,13 @@ package "infraestructura.api" #E8EEF9 {
     /api/pagos
   }
   ManejadorBase <|-- ManejadorPagosWompi
+  class ManejadorTiendas {
+    .. rutas ..
+    /api/tiendas
+    /api/vendedor/alertas
+    /api/clientes/elegibilidad-vip
+  }
+  ManejadorBase <|-- ManejadorTiendas
   ServidorApi ..> ManejadorBase : registra rutas
 }
 package "aplicacion.servicios" #F6EAF3 {
@@ -120,6 +127,10 @@ package "aplicacion.servicios" #F6EAF3 {
     + validarMetrajeContinuo(List<RolloTextil>, double, String) : ServicioCorteTextil.ResultadoValidacionCorte
     + procesarCorteYRemanente(RolloTextil, double, double) : ServicioCorteTextil.ResultadoProcesamientoCorte
     + calcularPrecioEscalonado(double, double) : ServicioCorteTextil.TarifaCalculada
+  }
+  class ServicioExclusividadVIP {
+    + evaluarElegibilidad(int) : Map<String, Object>
+    + esClienteFrecuente(int) : boolean
   }
   class ServicioFactura {
     + generarFactura(int, String, String, String, String, String, List<Map<String, Object>>, double, double, double, double, double, String) : byte[]
@@ -187,6 +198,16 @@ package "infraestructura.persistencia.jdbc" #FBF1E3 {
     + confirmarPagoPorReferencia(String, String, String, String) : boolean
   }
   class MigradorEsquemaPagos {
+  }
+  class TiendaVendedorDAO {
+    + listarTiendas() : List<PerfilVendedor>
+    + obtenerPerfilTienda(int) : PerfilVendedor
+    + actualizarPerfilTienda(int, PerfilVendedor) : boolean
+    + guardarResenaVendedor(ResenaVendedor) : boolean
+    + obtenerYGenerarAlertasVendedor(int) : List<AlertaVendedor>
+    + crearAlertaAdministrativa(int, Integer, String, String, String, String) : int
+  }
+  class MigradorEsquemaMarketplace {
   }
   class PedidoDAO {
     + obtenerTodosLosPedidos() : List<Pedido>
@@ -279,6 +300,13 @@ ManejadorProductos --> ProductoDAO
 ManejadorResenas --> ResenasDAO
 ManejadorSeccionesInicio --> SeccionesInicioDAO
 ManejadorSoporte --> SoporteDAO
+ManejadorTiendas --> TiendaVendedorDAO
+ManejadorTiendas --> ProductoDAO
+ManejadorTiendas --> ServicioExclusividadVIP
+ManejadorProductos --> TiendaVendedorDAO
+ManejadorInventario --> TiendaVendedorDAO : alertas al vendedor
+ManejadorPagosWompi --> ServicioExclusividadVIP
+ManejadorPedidos --> ServicioExclusividadVIP
 ManejadorUsuarios --> JdbcRepositorioUsuarioImpl
 CarritoDAO ..> Conexion
 CarruselDAO ..> Conexion
@@ -291,9 +319,11 @@ ProductoDAO ..> Conexion
 ResenasDAO ..> Conexion
 SeccionesInicioDAO ..> Conexion
 SoporteDAO ..> Conexion
+TiendaVendedorDAO ..> Conexion
 legend right
   Cada DAO repite sus métodos con nombre en inglés (getAllCoupons, addCoupon…); se omiten.
   Todas las rutas existen también en inglés (/api/products, /api/orders…).
   ServicioCorteTextil se usa desde ManejadorInventario (/api/inventario/corte); la compra aún no lo usa.
+  MigradorEsquemaPagos y MigradorEsquemaMarketplace crean columnas y tablas al arrancar.
 endlegend
 @enduml

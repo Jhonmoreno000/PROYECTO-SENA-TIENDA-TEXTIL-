@@ -16,13 +16,14 @@ end box
 database "PostgreSQL" as DB
 
 U -> CAR : "Continuar a Envío y Pago"
-CAR -> CHK : navega a /checkout\n(no exige sesión)
+CAR -> CHK : navega a /checkout\n(ProtectedRoute estricto: solo rol cliente)
 U -> CHK : datos de quien recibe y dirección
 CHK -> CHK : valida campos obligatorios
 CHK -> PAY : continúa a /pago
-U -> PAY : elige tarjeta, PSE,\nNequi / Bre-B o contraentrega
-PAY -> MP : POST /api/pagos/intencion\n{items[idProducto, metros], cupón, envío}
+U -> PAY : elige Wompi, Mercado Pago, Nequi / Bre-B,\nePayco, tarjeta, PSE o contraentrega
+PAY -> MP : POST /api/pagos/intencion + token\n{items[idProducto, metros], cupón, envío}
 activate MP
+MP -> MP : verifica token y rol cliente\n(401 sin sesión, 403 con otro rol)
 MP -> DAO : crearIntencionPago(...)
 activate DAO
 DAO -> DB : BEGIN
@@ -36,7 +37,7 @@ loop por cada artículo
   end
 end
 DAO -> DAO : valida el cupón y calcula\ndescuento, envío, IVA 19 % y total
-DAO -> DB : INSERT pedidos (estado 'pending', referencia_pago)\nINSERT items_pedido (precio congelado)
+DAO -> DB : INSERT un pedido (estado 'pending', referencia_pago,\nvendedor_id del último artículo, sin comisión)\nINSERT items_pedido (precio congelado)
 DAO -> DB : COMMIT
 DAO --> MP : referencia y total
 deactivate DAO
@@ -61,9 +62,10 @@ PAY --> U : /confirmacion?referencia=…\n"¡Pago Aprobado y Pedido Confirmado!"
 note over PAY, DAO
   El pago es simulado: ningún medio se conecta a una pasarela real
   y la confirmación acepta el estado que envía el navegador.
-  Hoy la confirmación falla siempre (defecto del filtro PCI, revisado el 17/11/2026),
+  Hoy la confirmación falla siempre (defecto del filtro PCI, revisado el 29/11/2026),
   por eso el stock no se descuenta en las compras.
   El total sí lo recalcula el backend con los precios de la base de datos.
-  Sin sesión, Payment.jsx envía userId = 4: el pedido queda a nombre de ese usuario.
+  Un carrito con telas de varias tiendas genera un solo pedido:
+  la división por vendedor de PedidoDAO no se usa en este flujo.
 end note
 @enduml

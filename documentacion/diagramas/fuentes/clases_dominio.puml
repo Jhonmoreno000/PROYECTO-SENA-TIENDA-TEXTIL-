@@ -52,6 +52,15 @@ package "Catálogo y ventas" #F6EAF3 {
     - esNuevaColeccion : boolean
     - esExclusivo : boolean
     - esOferta : boolean
+    - porcentajeDescuento : double
+    - metrosVendidos : double
+    - calificacionPromedio : double
+    - totalResenas : int
+    - nombreTienda : String
+    - avatarTienda : String
+    - calificacionVendedor : double
+    - totalResenasVendedor : int
+    - esMasVendido : boolean
     - fechaCreacion : String
     - imagenes : List<String>
   }
@@ -103,6 +112,11 @@ package "Catálogo y ventas" #F6EAF3 {
     - ciudadEnvio : String
     - departamentoEnvio : String
     - numeroGuia : String
+    - grupoCheckout : String
+    - porcentajeComision : double
+    - montoComisionAdmin : double
+    - gananciaNetaVendedor : double
+    - nombreTienda : String
     - notas : String
     - fecha : String
     - cantidadArticulos : int
@@ -141,6 +155,11 @@ package "Inventario" #FBF1E3 {
     - notas : String
     - fechaCreacion : String
     - ultimaActualizacion : String
+    - idVendedor : Integer
+    - nombreVendedor : String
+    - nombreTienda : String
+    - correoVendedor : String
+    - nombreProducto : String
   }
   class EventoMerma {
     - id : int
@@ -154,6 +173,11 @@ package "Inventario" #FBF1E3 {
     - fechaEvento : String
     - fechaCreacion : String
     - idUsuario : int
+    - idVendedor : Integer
+    - nombreVendedor : String
+    - nombreTienda : String
+    - correoVendedor : String
+    - nombreProducto : String
   }
   class UmbralStock {
     - id : int
@@ -256,7 +280,63 @@ package "Analítica" #F3EFE6 {
     - capital : String
   }
 }
+package "Marketplace" #FBECE8 {
+  class PerfilVendedor {
+    - idVendedor : int
+    - nombreVendedor : String
+    - correo : String
+    - telefono : String
+    - nombreTienda : String
+    - slugTienda : String
+    - descripcionBio : String
+    - urlAvatar : String
+    - urlPortada : String
+    - ciudad : String
+    - pais : String
+    - especialidad : String
+    - verificado : boolean
+    - politicaEnvio : String
+    - calificacionPromedio : double
+    - totalResenas : int
+    - totalVentasMetros : double
+    - productosActivos : int
+    - tasaComision : double
+    - actualizadoEn : String
+  }
+  class ResenaVendedor {
+    - id : int
+    - idVendedor : int
+    - idUsuario : int
+    - nombreUsuario : String
+    - idPedido : Integer
+    - calificacion : int
+    - comentario : String
+    - fechaCreacion : String
+  }
+  class AlertaVendedor {
+    - id : int
+    - idVendedor : int
+    - idProducto : Integer
+    - nombreProducto : String
+    - tipoAlerta : String
+    - titulo : String
+    - mensaje : String
+    - sugerenciaAccion : String
+    - descuentoSugerido : double
+    - leida : boolean
+    - aplicada : boolean
+    - fechaCreacion : String
+  }
+}
 Cupon *-- "1" Reglas : reglas
+PerfilVendedor "0..1" --> "1" Usuario : vendedor
+ResenaVendedor "0..*" --> "1" Usuario : tienda calificada
+ResenaVendedor "0..*" --> "1" Usuario : autor
+ResenaVendedor "0..*" --> "0..1" Pedido : pedido
+AlertaVendedor "0..*" --> "1" Usuario : vendedor
+AlertaVendedor "0..*" --> "0..1" Producto : producto
+LoteInventario "0..*" --> "0..1" Usuario : vendedor
+EventoMerma "0..*" --> "0..1" Usuario : vendedor
 Producto "0..*" --> "0..1" Usuario : vendedor
 Resena "0..*" --> "1" Producto : califica
 Resena "0..*" --> "1" Usuario : autor

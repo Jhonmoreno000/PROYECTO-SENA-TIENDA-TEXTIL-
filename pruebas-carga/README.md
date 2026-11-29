@@ -6,7 +6,7 @@ Este directorio contiene las herramientas y especificaciones de pruebas de rendi
 
 ## 1. Inventario Consolidado de Suites de Pruebas
 
-El sistema cuenta con 5 suites de pruebas unitarias y de integracion implementadas en Java puro (sin dependencias externas pesadas) y 3 herramientas de pruebas de carga:
+El sistema cuenta con 6 suites de pruebas unitarias y de integracion implementadas en Java puro (sin dependencias externas pesadas) y 3 herramientas de pruebas de carga:
 
 ### Suites de Backend (Java)
 1. **Reglas de Negocio Textil (`PruebasReglasNegocioTextil.java`):**
@@ -29,9 +29,11 @@ El sistema cuenta con 5 suites de pruebas unitarias y de integracion implementad
    - Sanitizacion activa contra Cross-Site Scripting (Anti-XSS).
    - Limite de tamano de carga util (5 MB) contra ataques de denegacion de servicio.
 4. **Contratos de API REST OpenAPI v3 (`PruebasContratoApi.java`):**
-   - Validacion de esquemas JSON contra `documentacion/openapi_tienda_textil.yaml`.
+   - Validacion de los modelos JSON que usan el frontend y el backend (la suite no lee el archivo `documentacion/openapi_tienda_textil.yaml`).
    - Presencia de cabeceras de observabilidad (`X-Correlation-ID`) y `Content-Type: application/json; charset=UTF-8`.
    - Estandar de formato de error uniforme (RFC 7807).
+5. **Marketplace (`PruebasMarketplace.java`):** perfil de tienda, aritmetica de la comision, regla VIP, competencia entre tiendas, alertas y reseñas al vendedor, compra solo para clientes, moderacion traducida y trazabilidad del vendedor en lotes y mermas (8 pruebas en memoria).
+6. **Tiempo real (`PruebasWebSocket.java`):** handshake RFC 6455, mensajes y ciclo de vida del servidor WebSocket (4 pruebas).
 
 ---
 
@@ -60,7 +62,10 @@ java -cp "bin;lib/*" PruebasConcurrenciaYPagos
 # Suite 4: Contratos de API OpenAPI v3
 java -cp "bin;lib/*" PruebasContratoApi
 
-# Suite 5: Tiempo real (WebSocket)
+# Suite 5: Marketplace
+java -cp "bin;lib/*" PruebasMarketplace
+
+# Suite 6: Tiempo real (WebSocket)
 java -cp "bin;lib/*" PruebasWebSocket
 
 # En Linux / macOS usar ":" en lugar de ";" en el classpath

@@ -32,18 +32,23 @@ flowchart LR
         r_contacto["Contacto<br/>/contacto"]
         r_login["Iniciar sesión<br/>/login"]
         r_registro["Registro<br/>/registro"]
-        r_reportar_fallo["Reportar fallo<br/>/reportar-fallo · URL directa"]
+        r_favoritos["Favoritos<br/>/favoritos"]
+        r_reportar_fallo["Reportar fallo<br/>/reportar-fallo · sin enlace"]
+        r_wishlist["Favoritos (alias)<br/>/wishlist · sin enlace"]
+        r_404["Página no encontrada<br/>* · cualquier ruta inexistente"]
     end
     subgraph BUY["Proceso de compra (solo rol cliente · strict)"]
         r_checkout["Datos de envío<br/>/checkout"]
-        r_pago["Pago (tarjeta, Wompi o PSE)<br/>/pago"]
-        r_confirmacion["Confirmación de sub-pedidos<br/>/confirmacion"]
+        r_pago["Pago (seis medios simulados)<br/>/pago"]
+        r_confirmacion["Confirmación del pedido<br/>/confirmacion"]
     end
     r_cliente["Mi Resumen<br/>/cliente"]
     r_vendedor["Panel Principal<br/>/vendedor"]
     r_admin["Resumen<br/>/admin"]
     r_inicio -->|menú| r_catalogo
     r_inicio -->|menú| r_tiendas
+    r_inicio -->|ícono favoritos| r_favoritos
+    r_404 -.->|volver al inicio| r_inicio
     r_inicio -->|menú| r_nosotros
     r_inicio -->|menú| r_contacto
     r_inicio -->|ícono carrito| r_carrito
@@ -55,13 +60,13 @@ flowchart LR
     r_login -->|crear cuenta| r_registro
     r_registro -.->|cuenta creada| r_inicio
     r_carrito -->|"Solo rol cliente (strict)"| r_checkout
-    r_checkout -->|Confirmar pedido| r_pago
+    r_checkout -->|Continuar a Pasarela de Pago| r_pago
     r_pago -->|pago aprobado| r_confirmacion
     r_login -->|rol cliente| r_cliente
     r_login -->|rol vendedor| r_vendedor
     r_login -->|rol admin| r_admin
     classDef orphan stroke-dasharray: 5 5,fill:#fff,color:#555
-    class r_reportar_fallo orphan
+    class r_reportar_fallo,r_wishlist,r_404 orphan
 ```
 
 ### 2.2. Panel del cliente
@@ -109,6 +114,11 @@ flowchart LR
     end
     r_vendedor --> r_vendedor_tienda
     r_vendedor --> r_vendedor_alertas
+    subgraph VENDEDOR_3["Ayuda y Soporte"]
+        r_vend_soporte_nuevo["Reportar Problema<br/>/cliente/soporte/nuevo"]
+        r_vend_soporte_tickets["Mis Tickets<br/>/cliente/soporte/tickets"]
+    end
+    r_vendedor --> VENDEDOR_3
     r_vendedor --> VENDEDOR_1
     subgraph VENDEDOR_2["Ventas"]
         r_vendedor_pedidos["Gestión de Pedidos<br/>/vendedor/pedidos"]
@@ -183,19 +193,19 @@ flowchart LR
 | 4 | `/tienda/:id` | Perfil Público de Tienda | `PerfilTiendaPublico` | Pública | Tarjeta de vendedor en `/tiendas` o `/producto/:id` |
 | 5 | `/producto/:id` | Detalle de tela y comparador | `DetalleProducto` | Pública | Tarjeta de producto en Catálogo, Tienda o Inicio |
 | 6 | `/carrito` | Carrito multi-vendedor | `Carrito` | Pública | Ícono del carrito en el encabezado |
-| 7 | `/favoritos` | Lista de Deseos (alias) | `Wishlist` | Pública | Enlace Lista de Deseos |
-| 8 | `/wishlist` | Lista de Deseos (alias) | `Wishlist` | Pública | Enlace Lista de Deseos |
-| 9 | `/cliente/favoritos` | Lista de Deseos (alias) | `Wishlist` | Pública | Acceso directo a favoritos |
+| 7 | `/favoritos` | Favoritos | `Wishlist` | Pública | Ícono de favoritos (corazón) del encabezado |
+| 8 | `/wishlist` | Favoritos (alias) | `Wishlist` | Pública | Ningún enlace (solo escribiendo la URL) |
+| 9 | `/cliente/favoritos` | Favoritos (alias) | `Wishlist` | Pública | Ningún enlace (solo escribiendo la URL) |
 | 10 | `/nosotros` | Nosotros | `About` | Pública | Menú superior y pie de página |
 | 11 | `/contacto` | Contacto | `Contact` | Pública | Menú superior y pie de página |
 | 12 | `/login` | Iniciar sesión | `IniciarSesion` | Pública | Botón Ingresar del encabezado; redirección de rutas protegidas |
 | 13 | `/registro` | Registro | `Registro` | Pública | Enlace desde Iniciar sesión |
-| 14 | `/reportar-fallo` | Reportar fallo | `BugReport` | Pública | URL directa para reporte técnico |
-| 15 | `/checkout` | Datos de envío | `Pago` | **Solo `cliente` (`strict`)** | Botón «Proceder al pago» del carrito |
-| 16 | `/pago` | Pago (tarjeta, Wompi o PSE) | `Payment` | **Solo `cliente` (`strict`)** | Botón «Confirmar pedido» en Datos de envío |
-| 17 | `/confirmacion` | Confirmación de sub-pedidos | `ConfirmacionPedido` | **Solo `cliente` (`strict`)** | Automático tras un pago aprobado |
+| 14 | `/reportar-fallo` | Reportar fallo | `BugReport` | Pública | Ningún enlace (solo escribiendo la URL) |
+| 15 | `/checkout` | Datos de envío | `Pago` | **Solo `cliente` (`strict`)** | Botón «Continuar a Envío y Pago» del carrito |
+| 16 | `/pago` | Pago (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, tarjeta, PSE o contraentrega; todos simulados) | `Payment` | **Solo `cliente` (`strict`)** | Botón «Continuar a Pasarela de Pago» en Datos de envío |
+| 17 | `/confirmacion` | Confirmación del pedido | `ConfirmacionPedido` | **Solo `cliente` (`strict`)** | Automático tras un pago aprobado |
 | 18 | `/cliente` | Mi Resumen | `PanelCliente` | `cliente` | Inicio de sesión como cliente; menú de usuario |
-| 19 | `/cliente/perfil` | Perfil (alias) | `Perfil` | `cliente` | Acceso directo al perfil |
+| 19 | `/cliente/perfil` | Perfil (duplicado) | `Perfil` | `cliente` | Ningún enlace (solo escribiendo la URL) |
 | 20 | `/cliente/pedidos` | Historial de Pedidos | `ClientOrderHistory` | `cliente` | Menú lateral › Compras › Historial de Pedidos |
 | 21 | `/cliente/pedidos/rastreo` | Rastrear Envío | `SeguimientoPedido` | `cliente`, `vendedor`, `admin` | Menú lateral › Compras › Rastrear Envío |
 | 22 | `/cliente/coleccion` | Lista de Deseos | `Wishlist` | Pública / Cliente | Menú lateral › Mi Colección › Lista de Deseos |
@@ -220,7 +230,7 @@ flowchart LR
 | 41 | `/admin/home` | Página Inicio | `GestionarInicio` | `admin` | Menú lateral › Catálogo › Página Inicio |
 | 42 | `/admin/facturas` | Facturación | `FacturasAdmin` | `admin` | Menú lateral › Facturación |
 | 43 | `/admin/reportes` | Reportes | `ReportesAdmin` | `admin` | Menú lateral › Reportes |
-| 44 | `/admin/actividad` | Actividad reciente | `ActividadAdmin` | `admin` | URL directa de auditoría |
+| 44 | `/admin/actividad` | Actividad reciente | `ActividadAdmin` | `admin` | Ningún enlace (solo escribiendo la URL) |
 | 45 | `/admin/inventario/lotes` | Auditoría de Lotes | `ControlLotes` | `admin` | Menú lateral › Inventario › Auditoría de Lotes |
 | 46 | `/admin/inventario/merma` | Auditoría de Mermas | `CalculadoraMerma` | `admin` | Menú lateral › Inventario › Auditoría de Mermas |
 | 47 | `/admin/inventario/alertas` | Notificar Stock Bajo | `ConfiguracionStock` | `admin` | Menú lateral › Inventario › Notificar Stock Bajo |
@@ -241,13 +251,17 @@ flowchart LR
 1. **Bloqueo estricto de compras para rol `cliente`:** `/checkout`, `/pago` y `/confirmacion` usan `<ProtectedRoute roles="cliente" strict={true}>`, impidiendo que visitantes anónimos, vendedores o administradores ejecuten pagos en plataforma.
 2. **Separación antifraude en Inventario del Administrador:** las rutas `/admin/inventario/lotes`, `/admin/inventario/merma` y `/admin/inventario/alertas` operan como tableros de auditoría en modo solo lectura con botones reales para notificar stock bajo y enviar reportes de mermas a cada vendedor (`/vendedor/alertas`).
 3. **Ecosistema Marketplace Público y Vendedor:** `/tiendas` (`DirectorioTiendas`), `/tienda/:id` (`PerfilTiendaPublico`), `/vendedor/mi-tienda` (`MiTiendaVendedor`) y `/vendedor/alertas` (`AlertasOportunidad`) integran el flujo social y de oportunidades VIP de extremo a extremo.
+4. **Rutas sin enlace.** `/reportar-fallo`, `/cliente/perfil`, `/admin/actividad`, `/wishlist` y `/cliente/favoritos` existen en `App.jsx` pero ningún menú, botón ni enlace lleva a ellas. Hay que enlazarlas o eliminarlas.
+5. **Pantallas duplicadas.** `/cliente/perfil` y `/cliente/configuracion` cargan el mismo componente `Perfil`; `/vendedor` y `/vendedor/productos` cargan el mismo `PanelVendedor`; `/favoritos`, `/wishlist`, `/cliente/favoritos` y `/cliente/coleccion` cargan el mismo `Wishlist`.
+6. **Nombres cruzados en el pago.** `/checkout` usa el archivo `Pago.jsx` (datos de envío) y `/pago` usa `payment/Payment.jsx` (medios de pago). Conviene renombrar los archivos para que coincidan con la ruta.
+7. **Un solo pedido por compra.** Aunque el carrito puede tener telas de varias tiendas, `/confirmacion` muestra un solo pedido: el checkout (`POST /api/pagos/intencion`) no divide la compra por vendedor (ver documento 14, defectos abiertos).
 
 
 ---
 
 ## Anexo de Navegación Segura: Verificación de Vigencia de Token y Activos Estáticos
 
-1. **Guardia de Navegación con Vigencia Temporal (`RutaProtegida.jsx`):**
+1. **Guardia de Navegación con Vigencia Temporal (`ProtectedRoute.jsx`):**
    - Antes de renderizar cualquier ruta privada (`/cliente/*`, `/vendedor/*`, `/admin/*` o `/checkout`), el guardia verifica no solo la presencia del objeto `usuario`, sino también que `sesionVigente(usuario)` sea verdadera. Si el token caducó, redirige limpiamente a `/login`.
 2. **Resolución Limpia de Imágenes en `/uploads/*`:**
    - Tanto el manejador de archivos estáticos del backend (`ManejadorArchivosEstaticos`) como el middleware del servidor de desarrollo Vite (`vite.config.js`) devuelven estrictamente `HTTP 404` cuando un recurso bajo `/uploads/` no existe en disco, permitiendo que los componentes visuales (`Imagen Seguras` / `onError`) activen de inmediato la fotografía textil de respaldo sin pantallas rotas.

@@ -37,12 +37,12 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 
 ## Visión general
 
-**D&D Textil** conecta en un solo marketplace a **múltiples proveedores textiles verificados** con clientes minoristas (B2C) y talleres de confección (B2B). Cada vendedor administra su propia vitrina tipo red social, catálogo, precios, promociones y lotes; la plataforma procesa compras multi-vendedor en un solo pago unificado (**Wompi**) dividiendo automáticamente los sub-pedidos y liquidando la **comisión de plataforma** para el administrador.
+**D&D Textil** conecta en un solo marketplace a **múltiples proveedores textiles verificados** con clientes minoristas (B2C) y talleres de confección (B2B). Cada vendedor administra su propia vitrina tipo red social, catálogo, precios, promociones y lotes; la plataforma cobra una **comisión** (10 % por defecto) sobre cada venta. El pago es simulado y la división del carrito por vendedor está implementada en `PedidoDAO`, pero el checkout de la tienda todavía no la usa (ver [defectos abiertos](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md#9-defectos-abiertos-prueba-manual-de-la-aplicación-29112026)).
 
 **Lo esencial en pocas líneas**
 
 - **Marketplace Multi-Vendedor (`/tiendas`, `/tienda/:id`)**: 4 casas proveedoras reales con perfiles tipo Facebook editables (`/vendedor/mi-tienda`), calificación real y reseñas directas al vendedor, comparador competitivo entre tiendas, insignia *Más Vendido* y *Oferta*, y diseño Glassmorphism bajo psicología del color **60-30-10** accesible (WCAG).
-- **Motor VIP y Alertas Reales**: Algoritmo `ServicioExclusividadVIP` que desbloquea colecciones exclusivas para clientes frecuentes ($\ge 3$ pedidos o $\ge 50\text{ m}$) y envía oportunidades inteligentes + notificaciones administrativas reales al vendedor (`/vendedor/alertas`).
+- **Motor VIP y Alertas Reales**: Algoritmo `ServicioExclusividadVIP` que desbloquea colecciones exclusivas para clientes frecuentes ($\ge 3$ pedidos pagados o $\ge 50\text{ m}$ comprados; ninguna cuenta de prueba cumple el umbral) y envía oportunidades inteligentes + notificaciones administrativas reales al vendedor (`/vendedor/alertas`).
 - **Seguridad de Compras y Control Antifraude**: Solo usuarios autenticados con rol **`cliente`** pueden comprar y calificar (`401`/`403` en backend + `ProtectedRoute` estricto). El **`administrador`** no puede alterar precios, descuentos, lotes ni mermas de los vendedores (`HTTP 403`), operando como auditor de solo lectura que notifica cambios, stock bajo y reportes reales de mermas.
 - **Despliegue completo con Docker Compose**: Tres contenedores listos en un solo comando (`postgres:17`, `backend-java` Java 21, `frontend` React + Nginx).
 
@@ -51,7 +51,7 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 ```
 ┌──────────────────────────┐     ┌──────────────────────────┐
 │  Frontend  React + Vite  │     │  Frontend  App Android   │
-│  http://localhost:3001   │     │  WebView + Kotlin        │
+│  http://localhost:3001   │     │  Capacitor (WebView)     │
 └────────────┬─────────────┘     └────────────┬─────────────┘
              │  REST / JSON                    │  REST / JSON
              ▼                                ▼
@@ -69,20 +69,20 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 | Capa | En cifras verificadas |
 | :--- | :--- |
 | Frontend | **58 rutas** en `App.jsx` entre tienda pública, directorio/perfiles de tiendas, checkout estricto para cliente y paneles Cliente, Vendedor y Administrador, **sin datos hardcodeados** |
-| Backend | **Java 21**: **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) sobre `ManejadorBase` (CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), **8 servicios** de aplicación, **15 DAOs/migradores** JDBC y **22 modelos** en `dominio` |
-| Base de datos | **32 tablas** y **31 llaves foráneas** en `BASE DE DATOS/01_esquema_espanol.sql` (incluye `perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`, `auditoria_sistema`, `rollos_textil`, `eventos_pago_wompi`, `direcciones_usuario`) |
+| Backend | **Java 21**: **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) sobre `ManejadorBase` (CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), **8 servicios** de aplicación, **12 DAO** JDBC (+ `JdbcRepositorioUsuarioImpl` y 2 migradores de esquema) y **22 modelos** en `dominio` |
+| Base de datos | **32 tablas** y **31 llaves foráneas**: 29 en `BASE DE DATOS/01_esquema_espanol.sql` y 3 del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) que crea `MigradorEsquemaMarketplace` al arrancar el backend |
 
 ## Características
 
 | Área | Detalle |
 | :--- | :--- |
 | **Marketplace y Tiendas** | Catálogo paginado por BD sin lag de scroll, comparador competitivo entre vendedores, directorio `/tiendas`, perfil público tipo Facebook `/tienda/:id` con portada, avatar, biografía, políticas de envío y reseñas al vendedor. |
-| **Pagos y Comisiones** | Checkout exclusivo para `cliente` registrado con división automática multi-vendedor (`grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`) y pasarela unificada Wompi (SHA-256), Nequi / Bre-B, Mercado Pago, ePayco, Tarjeta y PSE. |
+| **Pagos y Comisiones** | Checkout exclusivo para `cliente` registrado con seis medios de pago simulados (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, Tarjeta y PSE / contraentrega). Las columnas de comisión (`grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`) existen y `PedidoDAO` las llena, pero el checkout actual crea un solo pedido sin dividir; los paneles calculan la comisión del 10 % sobre el total. |
 | **Acceso y Seguridad** | Registro con Habeas Data (Ley 1581/2012), inicio de sesión por correo o SSO (**Google** / **Microsoft**), sesiones `HmacSHA256` verificadas contra PostgreSQL en cada petición y controles antifraude (`HTTP 403`). |
 | **Cliente** | Historial y rastreo de pedidos, factura PDF con CUFE, tickets de soporte, lista de deseos, reseñas 1–5 estrellas y calculadora de metraje por proyecto. |
 | **Vendedor** | Editor en vivo de su perfil de tienda (`/vendedor/mi-tienda`), gestión de sus telas/precios/descuentos/exclusividad VIP, control propio de stock/lotes y centro de alertas reales (`/vendedor/alertas`: `auditoria_admin`, `stock_bajo`, `reporte_mermas`, `demanda_vip`, `competencia_precio`). |
 | **Administrador (Auditoría Antifraude)** | Moderación de productos con observación obligatoria y alerta automática al vendedor, auditoría de lotes en solo lectura (`/admin/inventario/lotes`), notificación real de stock bajo (`/admin/inventario/alertas`), envío de métricas reales de mermas por vendedor (`/admin/inventario/merma`), comisiones por proveedor, cupones, tickets y analítica. |
-| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx saludables. |
+| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx. **Atención:** con un volumen nuevo la base no se inicializa (ver «Inicio rápido»). |
 
 ## Inicio rápido
 
@@ -105,11 +105,14 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+> **Atención (instalación desde cero):** `01_esquema_espanol.sql` crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, pero esas tres tablas solo las crea el backend al arrancar (`MigradorEsquemaMarketplace`). PostgreSQL ejecuta los scripts con `ON_ERROR_STOP=1`, así que con un volumen nuevo la inicialización falla. Mientras no se agreguen esos `CREATE TABLE` al script SQL, ver el procedimiento alterno en el [manual técnico](documentacion/06-manual-tecnico-instalacion-y-despliegue.md).
+
 ### Puertos
 
 | Servicio | Acceso |
 | :--- | :--- |
-| Frontend de la aplicación | http://localhost:3001 (Docker) / http://localhost:5173 (Dev) |
+| Frontend de la aplicación | http://localhost:3001 (Docker y `npm run dev`) |
+| WebSocket (tiempo real) | ws://localhost:8082 |
 | Backend API (REST) | http://localhost:8081 |
 | Base de Datos PostgreSQL 17 | localhost:5432 |
 
@@ -148,7 +151,7 @@ Usuarios reales poblados automáticamente en PostgreSQL para validar los tres ro
 | **Vendedor** | **Casa Textil González** (Bogotá) | `maria.gonzalez@ddtextil.com` | `vendedor123` | Gestión de linos, lanas, tienda propia y alertas (`/vendedor`) |
 | **Vendedor** | **Hilos del Valle Textil** (Cali) | `andres.restrepo@hilosdelvalle.com` | `vendedor123` | Gestión de denim, driles técnicos y pedidos (`/vendedor`) |
 | **Vendedor** | **Telas & Seda del Caribe** (Barranquilla) | `valentina.castro@telasdelcaribe.com` | `vendedor123` | Gestión de sedas, terciopelos y linos tropicales (`/vendedor`) |
-| **Cliente** | Cliente Principal / VIP | `cliente@ddtextil.com` | `cliente123` | Checkout, calculadora textil, rastreo, reseñas y VIP (`/cliente`) |
+| **Cliente** | Cliente Demo (botón «Acceso rápido») | `cliente@ddtextil.com` | `cliente123` | Checkout, calculadora textil, rastreo y reseñas (`/cliente`) |
 | **Cliente** | Cliente Secundario | `cliente@gmail.com` | `cliente123` | Cuenta de compras y calificación a proveedores (`/cliente`) |
 | **Cliente** | Camila Ruiz | `camila.ruiz@correo.com` | `cliente123` | Cuenta de cliente adicional (`/cliente`) |
 
@@ -203,8 +206,9 @@ curl -i http://localhost:8081/api/usuarios
 # Rechazo de compra a visitante anónimo (esperado: 401):
 curl -i -X POST http://localhost:8081/api/pedidos -H "Content-Type: application/json" -d '{}'
 
-# Rechazo PCI-DSS ante datos crudos de tarjeta (esperado: 400):
-curl -i -X POST http://localhost:8081/api/pedidos -H "Content-Type: application/json" -d '{"pan":"4532012345678910","cvv":"123"}'
+# Rechazo PCI-DSS ante datos crudos de tarjeta (esperado: 400; requiere token de cliente,
+# sin token responde 401 antes de revisar el cuerpo):
+curl -i -X POST http://localhost:8081/api/pedidos -H "Authorization: Bearer <token_cliente>" -H "Content-Type: application/json" -d '{"pan":"4532012345678910","cvv":"123"}'
 ```
 
 ### Pruebas de Carga y Rendimiento Concurrente
@@ -242,7 +246,7 @@ El cuerpo documental oficial está estructurado en `documentacion/` y sincroniza
 * 15. **[Glosario Técnico y Catálogo Maestro Textil](documentacion/15-glosario-tecnico-y-catalogo-maestro-textil.md)**
 * 16. **[Guion de Demostración para Sustentación SENA ADSO](documentacion/16-guion-demostracion-sustentacion-sena.md)**
 * 17. **[Contrato de Interfaz OpenAPI v3.0](documentacion/openapi_tienda_textil.yaml)**
-* 18. **[Matriz de Requerimientos (RF, RNF y Trazabilidad)](documentacion/Matriz_de_requerimientos_v2.xlsx)**
+* 18. **[Matriz de Requerimientos v3 (RF, RNF y Trazabilidad)](documentacion/Matriz_de_requerimientos_v3.xlsx)**
 * 19. **[Framework de Pruebas de Carga y Rendimiento](pruebas-carga/README.md)**
 
 ---

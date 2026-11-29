@@ -11,7 +11,9 @@
 
 Este directorio contiene los artefactos de inicialización, definición DDL, datos semilla y respaldos de la base de datos relacional para el entorno productivo y de desarrollo:
 
-* **`01_esquema_espanol.sql`**: Script DDL principal que define las 31 tablas relacionales en español (complementado de forma idempotente por `MigradorEsquemaMarketplace` y `MigradorEsquemaPagos`), sus restricciones de integridad (`PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK`), valores por defecto y tipos de datos numéricos de alta precisión para textiles y moneda.
+* **`01_esquema_espanol.sql`**: Script DDL principal con 29 tablas en español. El backend completa el esquema al arrancar con `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace`, que crea las 3 tablas del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`): en total **32 tablas** y **31 llaves foráneas**.
+
+> **Defecto abierto:** este script crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, antes de que existan esas tablas. En una base vacía el script se detiene (`relation "resenas_vendedor" does not exist`) y Docker, que usa `ON_ERROR_STOP=1`, no termina de inicializar la base. Arreglo: copiar los tres `CREATE TABLE` de `MigradorEsquemaMarketplace.java` a este script, antes de los índices., sus restricciones de integridad (`PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK`), valores por defecto y tipos de datos numéricos de alta precisión para textiles y moneda.
 * **`02_datos_iniciales.sql`**: Script DML con datos iniciales para categorías textiles, telas base de alta rotación, usuarios con roles tipificados (Administrador, Vendedor, Cliente), métricas y configuración global del sistema.
 * **`legado/TIENDA DIGITAL TEXTIL.sql`**: Volcado antiguo con las tablas en inglés. Está en una subcarpeta para que Docker no lo ejecute al iniciar la base de datos; el backend no lo usa.
 * **`README.md`**: Este documento de especificación formal del **Modelo Relacional** y el patrón **Modelo-Vista-Controlador (MVC)**.
@@ -24,7 +26,7 @@ El modelo de datos relacional de **D&D Textil** se encuentra normalizado hasta l
 
 ### 2.1. Diagrama Gráfico Vectorial del Modelo Relacional
 
-A continuación se presenta el **esquema gráfico completo** de las 31 tablas relacionales (con 31 llaves foráneas) organizadas por clústeres de negocio (Marketplace y Tiendas, Catálogo Textil, Usuarios y Seguridad, Ventas con Comisión y Split Multi-Vendedor, Cupones y Métricas ERP), detallando claves primarias (PK en amarillo), claves foráneas (FK en celeste), restricciones únicas (UK en violeta) y líneas de integridad referencial:
+A continuación se presenta el **esquema gráfico completo** de las 32 tablas relacionales (con 31 llaves foráneas) organizadas por clústeres de negocio (Marketplace y Tiendas, Catálogo Textil, Usuarios y Seguridad, Ventas con Comisión y Split Multi-Vendedor, Cupones y Métricas ERP), detallando claves primarias (PK en amarillo), claves foráneas (FK en celeste), restricciones únicas (UK en violeta) y líneas de integridad referencial:
 
 ![Modelo Relacional de Base de Datos - D&D Textil](diagramas/modelo_relacional_actualizado.svg)
 
@@ -40,94 +42,97 @@ En la notación relacional, cada tabla se define con su nombre, atributos, clave
    `CATEGORIAS(`<u>`id`</u>, `nombre` [UK], `descripcion`, `creado_en`)
 
 2. **`USUARIOS`**  
-   `USUARIOS(`<u>`id`</u>, `nombre`, `correo` [UK], `contrasena_hash`, `rol`, `activo`, `suspendido`, `motivo_suspension`, `tasa_comision`, `registrado_en`, `ultimo_acceso`)
+   `USUARIOS(`<u>`id`</u>, `nombre`, `correo` [UK], `telefono`, `contrasena_hash`, `rol`, `activo`, `suspendido`, `motivo_suspension`, `tasa_comision`, `registrado_en`, `ultimo_acceso`)
 
 3. **`PRODUCTOS`**  
-   `PRODUCTOS(`<u>`id`</u>, `nombre`, `categoria_id` [FK &rarr; `CATEGORIAS.id`], `precio`, `vendedor_id` [FK &rarr; `USUARIOS.id`], `descripcion`, `material`, `ancho`, `peso`, `cuidados`, `stock`, `destacado`, `activo`, `estado_moderacion`, `motivo_rechazo`, `es_nueva_coleccion`, `es_exclusivo`, `es_oferta`, `creado_en`, `actualizado_en`)
+   `PRODUCTOS(`<u>`id`</u>, `nombre`, `categoria_id` [FK &rarr; `CATEGORIAS.id`], `precio`, `vendedor_id` [FK &rarr; `USUARIOS.id`], `descripcion`, `material`, `ancho`, `peso`, `cuidados`, `stock`, `destacado`, `activo`, `estado_moderacion`, `motivo_rechazo`, `es_nueva_coleccion`, `es_exclusivo`, `es_oferta`, `porcentaje_descuento`, `metros_vendidos`, `calificacion_promedio`, `total_resenas`, `creado_en`, `actualizado_en`)
 
 4. **`IMAGENES_PRODUCTO`**  
    `IMAGENES_PRODUCTO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `url_imagen`, `orden_visualizacion`)
 
 5. **`LOTES_INVENTARIO`**  
-   `LOTES_INVENTARIO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `numero_lote`, `metros_recibidos`, `costo_por_metro`, `proveedor`, `fecha_recepcion`, `notas`, `creado_en`)
+   `LOTES_INVENTARIO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `numero_lote`, `metros_recibidos`, `metros_actuales`, `costo_por_metro`, `proveedor`, `estado`, `fecha_recepcion`, `notas`, `creado_en`)
 
 6. **`EVENTOS_MERMA`**  
-   `EVENTOS_MERMA(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `metros_perdidos`, `motivo`, `impacto_costo`, `creado_en`)
+   `EVENTOS_MERMA(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `id_lote`, `metros_perdidos`, `motivo`, `descripcion`, `impacto_costo`, `responsable`, `usuario_id` [FK &rarr; `USUARIOS.id`], `creado_en`)
 
 7. **`UMBRALES_STOCK`**  
    `UMBRALES_STOCK(`<u>`id`</u>, `tipo_tela` [UK], `metros_minimos`, `alerta_activa`)
 
 8. **`CUPONES`**  
-   `CUPONES(`<u>`id`</u>, `codigo` [UK], `code`, `tipo_descuento`, `valor_descuento`, `expira_en`, `compra_minima`, `usos_maximos`, `solo_primera_vez`, `conteo_usos`, `activo`, `active`, `creado_en`)
+   `CUPONES(`<u>`id`</u>, `codigo` [UK], `tipo_descuento`, `valor_descuento`, `expira_en`, `compra_minima`, `usos_maximos`, `solo_primera_vez`, `conteo_usos`, `activo`, `creado_en`)
 
 9. **`CATEGORIAS_CUPON`**  
    `CATEGORIAS_CUPON(`<u>`id`</u>, `cupon_id` [FK &rarr; `CUPONES.id`], `categoria_id` [FK &rarr; `CATEGORIAS.id`])
 
 10. **`PEDIDOS`**  
-    `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `numero_guia`, `notas`, `creado_en`, `actualizado_en`)
+   `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `documento_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `referencia_pago` [UK], `monto_centavos`, `moneda`, `wompi_transaccion_id`, `pagado_en`, `numero_guia`, `grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`, `notas`, `creado_en`, `actualizado_en`)
 
 11. **`ITEMS_PEDIDO`**  
-    `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `precio_por_metro`, `subtotal`)
+   `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `precio_por_metro`, `subtotal`)
 
 12. **`ITEMS_CARRITO`**  
-    `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `agregado_en`, `actualizado_en`)
+   `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `agregado_en`, `actualizado_en`)
 
 13. **`RESENAS`**  
-    `RESENAS(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `calificacion`, `comentario`, `creado_en`)
+   `RESENAS(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `calificacion`, `comentario`, `creado_en`)
 
 14. **`TICKETS_SOPORTE`**  
-    `TICKETS_SOPORTE(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `correo_usuario`, `asunto`, `descripcion`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `creado_en`, `actualizado_en`, `resuelto_en`)
+   `TICKETS_SOPORTE(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `nombre_usuario`, `correo_usuario`, `categoria`, `asunto`, `descripcion`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `creado_en`, `actualizado_en`, `resuelto_en`)
 
 15. **`REPORTES_ERRORES`**  
-    `REPORTES_ERRORES(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_vendedor`, `area`, `descripcion`, `pasos`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `reportado_en`, `resuelto_en`)
+   `REPORTES_ERRORES(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_vendedor`, `correo_reportante`, `titulo`, `area`, `severidad`, `producto_id` [FK &rarr; `PRODUCTOS.id`], `nombre_producto`, `descripcion`, `pasos`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `reportado_en`, `resuelto_en`)
 
 16. **`CONFIGURACION_SISTEMA`**  
-    `CONFIGURACION_SISTEMA(`<u>`id`</u>, `clave` [UK], `valor`, `actualizado_en`)
+   `CONFIGURACION_SISTEMA(`<u>`id`</u>, `clave` [UK], `valor`, `actualizado_en`)
 
 17. **`SECCIONES_INICIO`**  
-    `SECCIONES_INICIO(`<u>`id`</u>, `clave` [UK], `titulo`, `subtitulo`, `activo`, `orden`, `creado_en`, `active`)
+   `SECCIONES_INICIO(`<u>`id`</u>, `clave` [UK], `titulo`, `subtitulo`, `activo`, `orden`, `creado_en`)
 
 18. **`DIAPOSITIVAS_CARRUSEL`**  
-    `DIAPOSITIVAS_CARRUSEL(`<u>`id`</u>, `titulo`, `subtitulo`, `imagen`, `cta`, `clave_seccion`, `activo`, `orden`, `creado_en`, `image`, `active`)
+   `DIAPOSITIVAS_CARRUSEL(`<u>`id`</u>, `titulo`, `subtitulo`, `imagen`, `cta`, `clave_seccion`, `activo`, `orden`, `creado_en`)
 
 19. **`BANNER_GLOBAL`**  
-    `BANNER_GLOBAL(`<u>`id`</u>, `activo`, `mensaje`, `tipo_banner`, `actualizado_en`)
+   `BANNER_GLOBAL(`<u>`id`</u>, `activo`, `mensaje`, `tipo_banner`, `actualizado_en`)
 
 20. **`METRICAS_VENTAS_ERP`**  
-    `METRICAS_VENTAS_ERP(`<u>`id`</u>, `fecha_registro` [UK], `ventas_reales`, `ventas_objetivo`, `margen_ganancia`, `creado_en`)
+   `METRICAS_VENTAS_ERP(`<u>`id`</u>, `fecha_registro` [UK], `ventas_reales`, `ventas_objetivo`, `margen_ganancia`, `creado_en`)
 
 21. **`VENTAS_DIARIAS`**  
-    `VENTAS_DIARIAS(`<u>`id`</u>, `fecha_venta` [UK], `ventas_totales`, `pedidos_totales`, `creado_en`)
+   `VENTAS_DIARIAS(`<u>`id`</u>, `fecha_venta` [UK], `ventas_totales`, `pedidos_totales`, `creado_en`)
 
 22. **`VENTAS_REGION`**  
-    `VENTAS_REGION(`<u>`id`</u>, `region`, `ventas_totales`, `porcentaje`, `creado_en`)
+   `VENTAS_REGION(`<u>`id`</u>, `region` [UK], `capital`, `ventas_totales`, `pedidos_totales`, `porcentaje`, `creado_en`)
 
 23. **`ACTIVIDAD_RECIENTE`**  
-    `ACTIVIDAD_RECIENTE(`<u>`id`</u>, `tipo`, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `accion`, `creado_en`)
+   `ACTIVIDAD_RECIENTE(`<u>`id`</u>, `tipo`, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `accion`, `creado_en`)
 
 24. **`NOTIFICACIONES_SISTEMA_ERP`**  
-    `NOTIFICACIONES_SISTEMA_ERP(`<u>`id`</u>, `tipo`, `titulo`, `mensaje`, `leido`, `creado_en`, `type`)
+   `NOTIFICACIONES_SISTEMA_ERP(`<u>`id`</u>, `tipo`, `titulo`, `mensaje`, `leido`, `creado_en`)
 
 25. **`INVENTARIO_TELAS_ERP`**  
-    `INVENTARIO_TELAS_ERP(`<u>`id`</u>, `sku` [UK], `nombre_tela`, `categoria`, `proveedor`, `metros_actuales`, `metros_minimos`, `costo_por_metro`, `fecha_ultima_reposicion`)
+   `INVENTARIO_TELAS_ERP(`<u>`id`</u>, `sku` [UK], `nombre_tela`, `categoria`, `proveedor`, `metros_actuales`, `metros_minimos`, `costo_por_metro`, `fecha_ultima_reposicion`)
 
 26. **`ROLLOS_TEXTIL`**  
-    `ROLLOS_TEXTIL(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `lote_id` [FK &rarr; `LOTES_INVENTARIO.id`], `codigo_rollo` [UK], `metraje_inicial`, `metraje_remanente`, `lote_tintoreria`, `estado`, `ubicacion_bodega`)
+   `ROLLOS_TEXTIL(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `codigo_rollo` [UK], `metraje_inicial`, `metraje_remanente`, `lote_tintoreria`, `estado`, `ubicacion_bodega`, `creado_en`, `actualizado_en`)
 
 27. **`EVENTOS_PAGO_WOMPI`**  
-    `EVENTOS_PAGO_WOMPI(`<u>`id`</u>, `referencia_pago`, `transaccion_id`, `estado`, `origen`, `resultado`, `carga_util`, `recibido_en`)
+   `EVENTOS_PAGO_WOMPI(`<u>`id`</u>, `referencia_pago`, `transaccion_id`, `estado`, `origen`, `resultado`, `carga_util`, `recibido_en`)
 
 28. **`DIRECCIONES_USUARIO`**  
-    `DIRECCIONES_USUARIO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `etiqueta`, `nombre_destinatario`, `telefono`, `direccion`, `ciudad`, `departamento`, `codigo_postal`, `predeterminada`, `creado_en`)
+   `DIRECCIONES_USUARIO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `etiqueta`, `nombre_destinatario`, `telefono`, `direccion`, `ciudad`, `departamento`, `codigo_postal`, `predeterminada`, `creado_en`)
 
-29. **`PERFILES_VENDEDOR`** *(Marketplace)*  
-    `PERFILES_VENDEDOR(`<u>`vendedor_id`</u> [PK/FK &rarr; `USUARIOS.id`], `nombre_tienda`, `slug_tienda` [UK], `descripcion_bio`, `url_avatar`, `url_portada`, `ciudad`, `pais`, `especialidad`, `verificado`, `politica_envio`, `calificacion_promedio`, `total_resenas`, `total_ventas_metros`, `actualizado_en`)
+29. **`PERFILES_VENDEDOR`**  
+   `PERFILES_VENDEDOR(`<u>`vendedor_id`</u>, `nombre_tienda`, `slug_tienda` [UK], `descripcion_bio`, `url_avatar`, `url_portada`, `ciudad`, `pais`, `especialidad`, `verificado`, `politica_envio`, `calificacion_promedio`, `total_resenas`, `total_ventas_metros`, `actualizado_en`)
 
-30. **`RESENAS_VENDEDOR`** *(Marketplace)*  
-    `RESENAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `calificacion`, `comentario`, `creado_en`)
+30. **`RESENAS_VENDEDOR`**  
+   `RESENAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `calificacion`, `comentario`, `creado_en`)
 
-31. **`ALERTAS_VENDEDOR`** *(VIP, Auditoría, Stock y Mermas)*  
-    `ALERTAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `tipo_alerta`, `titulo`, `mensaje`, `sugerencia_accion`, `descuento_sugerido`, `leida`, `aplicada`, `creado_en`)
+31. **`ALERTAS_VENDEDOR`**  
+   `ALERTAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `tipo_alerta`, `titulo`, `mensaje`, `sugerencia_accion`, `descuento_sugerido`, `leida`, `aplicada`, `creado_en`)
+
+32. **`AUDITORIA_SISTEMA`**  
+   `AUDITORIA_SISTEMA(`<u>`id`</u>, `usuario_id`, `rol`, `accion`, `recurso`, `ip_origen`, `detalles`, `fecha_creacion`)
 
 ---
 
@@ -257,70 +262,9 @@ erDiagram
 
 ---
 
-### 2.3. Vistas de Base de Datos (SQL Views)
+### 2.3. Vistas de Base de Datos
 
-En PostgreSQL, las **Vistas** encapsulan consultas complejas de agregación, uniones frecuentes y reportes de auditoría, mejorando el desacoplamiento con el backend:
-
-#### Vista 1: Catálogo Consolidado de Telas con Imágenes
-```sql
-CREATE OR REPLACE VIEW vista_catalogo_telas AS
-SELECT 
-    p.id AS producto_id,
-    p.nombre AS nombre_tela,
-    c.nombre AS categoria,
-    p.precio,
-    p.stock AS metros_disponibles,
-    p.material,
-    p.ancho,
-    u.nombre AS vendedor,
-    (SELECT ip.url_imagen 
-     FROM imagenes_producto ip 
-     WHERE ip.producto_id = p.id 
-     ORDER BY ip.orden_visualizacion ASC LIMIT 1) AS imagen_principal,
-    COALESCE(AVG(r.calificacion), 5.0) AS calificacion_promedio,
-    COUNT(r.id) AS total_resenas
-FROM productos p
-JOIN categorias c ON p.categoria_id = c.id
-LEFT JOIN usuarios u ON p.vendedor_id = u.id
-LEFT JOIN resenas r ON p.id = r.producto_id
-WHERE p.activo = true AND p.estado_moderacion = 'approved'
-GROUP BY p.id, c.nombre, u.nombre;
-```
-
-#### Vista 2: Alertas de Stock Crítico de Inventario
-```sql
-CREATE OR REPLACE VIEW vista_alertas_stock_critico AS
-SELECT 
-    p.id AS producto_id,
-    p.nombre AS nombre_tela,
-    p.stock AS metros_actuales,
-    COALESCE(u.metros_minimos, 20.0) AS umbral_minimo,
-    CASE 
-        WHEN p.stock <= 0 THEN 'AGOTADO'
-        WHEN p.stock <= COALESCE(u.metros_minimos, 20.0) THEN 'CRITICO'
-        ELSE 'OPTIMO'
-    END AS estado_alerta
-FROM productos p
-LEFT JOIN umbrales_stock u ON p.nombre = u.tipo_tela OR p.material = u.tipo_tela
-WHERE p.activo = true;
-```
-
-#### Vista 3: Resumen de Ventas por Vendedor
-```sql
-CREATE OR REPLACE VIEW vista_ventas_vendedores AS
-SELECT 
-    u.id AS vendedor_id,
-    u.nombre AS vendedor_nombre,
-    u.correo AS vendedor_correo,
-    COUNT(DISTINCT p.id) AS total_pedidos,
-    COALESCE(SUM(ip.subtotal), 0.00) AS total_ventas,
-    COALESCE(SUM(ip.subtotal * (u.tasa_comision / 100.0)), 0.00) AS comisiones_acumuladas
-FROM usuarios u
-LEFT JOIN pedidos p ON p.vendedor_id = u.id AND p.estado NOT IN ('cancelled', 'refunded')
-LEFT JOIN items_pedido ip ON ip.pedido_id = p.id
-WHERE u.rol = 'vendedor'
-GROUP BY u.id, u.nombre, u.correo;
-```
+El esquema **no define vistas SQL** (`information_schema.views` está vacío). Los reportes se arman con consultas en los DAO (`ProductoDAO`, `InventarioDAO`, `TiendaVendedorDAO`) y en el frontend.
 
 ---
 
@@ -370,14 +314,14 @@ flowchart TD
     subgraph MODELO ["3. CAPA MODELO (Model - Java Domain + JDBC DAOs)"]
         direction TB
         Domain["22 Entidades de Negocio y 8 Servicios<br/>(Producto, PerfilVendedor, Pedido, ServicioExclusividadVIP, ServicioCorteTextil)"]:::modelStyle
-        DAOs["15 DAOs y Migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
-        Hikari["Pool de Conexiones<br/>(HikariCP 20 Conexiones)"]:::modelStyle
+        DAOs["12 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
+        Hikari["Pool de conexiones propio<br/>(Conexion.java, 24 por defecto)"]:::modelStyle
         Domain --> DAOs
         DAOs --> Hikari
     end
 
     subgraph PERSISTENCIA ["4. CAPA DE BASE DE DATOS"]
-        Postgres[("PostgreSQL 17<br/>31 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
+        Postgres[("PostgreSQL 17<br/>32 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
     end
 
     %% Flujo ordenado de capas
@@ -443,7 +387,9 @@ El **Controlador** actúa como puente intermediario e inteligente entre la Vista
 
 ### 3.4. Ciclo de Vida de una Petición (Ejemplo: Compra de Tela)
 
-A continuación se ilustra la interacción coordinada entre la Vista, el Controlador, el Modelo y la Base de Datos:
+A continuación se ilustra la interacción coordinada entre la Vista, el Controlador, el Modelo y la Base de Datos con el endpoint `POST /api/pedidos` (`PedidoDAO`).
+
+> **Nota:** el checkout de la tienda no usa este endpoint sino `POST /api/pagos/intencion` (`PagoWompiDAO`), que valida el stock sin descontarlo y no divide el pedido por vendedor (ver `documentacion/12-diagramas-de-secuencia.md` y los defectos abiertos del documento 14).
 
 ```mermaid
 sequenceDiagram
@@ -471,8 +417,8 @@ sequenceDiagram
         Vista-->>Cliente: Notificación exitosa y factura generada
     else Stock insuficiente
         Modelo->>BD: ROLLBACK TRANSACTION
-        Modelo-->>Controlador: Excepción de Stock Insuficiente
-        Controlador-->>Vista: HTTP 400 Bad Request {"error": "Stock insuficiente"}
+        Modelo-->>Controlador: -1 (la excepción de stock se registra en el log)
+        Controlador-->>Vista: HTTP 500 {"error": "Error al crear el pedido"}
         Vista-->>Cliente: Alerta visual de metros no disponibles
     end
 ```
