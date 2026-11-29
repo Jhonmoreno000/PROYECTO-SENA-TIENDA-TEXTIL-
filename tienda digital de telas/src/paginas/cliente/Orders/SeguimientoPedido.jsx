@@ -534,7 +534,7 @@ function SeguimientoPedido() {
                                     <div>
                                         <p className="font-bold text-gray-900 dark:text-white text-xs uppercase tracking-wider mb-1">Dirección Registrada</p>
                                         <p className="text-sm text-gray-600 dark:text-gray-300 font-medium leading-relaxed">
-                                            {order.shippingAddress || 'Calle 46 # 54-15, Medellín'}
+                                            {order.shippingAddress || 'Dirección no registrada en el pedido'}
                                             {(order.shippingCity || order.shippingDepartment) && (
                                                 <span className="block text-xs text-gray-500 mt-0.5">
                                                     {[order.shippingCity, order.shippingDepartment].filter(Boolean).join(', ')}
