@@ -19,6 +19,12 @@ rectangle "D&D Textil" {
     usecase "Iniciar con Google\no Microsoft" as SSO
     usecase "Aceptar Habeas Data" as HD
   }
+  package "Marketplace" {
+    usecase "CU-31 Explorar tiendas\nproveedoras" as CU31
+    usecase "CU-35 Comparar telas\ncompetidoras" as CU35
+    usecase "CU-32 Calificar una tienda" as CU32
+    usecase "CU-36 Acceder a telas\nVIP exclusivas" as CU36
+  }
   package "Institucional" {
     usecase "CU-13 Contactar a la tienda" as CU13
     usecase "CU-14 Reportar un fallo\nde la plataforma" as CU14
@@ -53,6 +59,8 @@ V --> CU05
 V --> CU13
 V --> CU14
 V --> CU10
+V --> CU31
+V --> CU35
 
 C --> CU06
 C --> CU07
@@ -60,6 +68,8 @@ C --> CU08
 C --> CU09
 C --> CU11
 C --> CU12
+C --> CU32
+C --> CU36
 
 CU02 ..> LR : <<include>>
 CU03 ..> HD : <<include>>
@@ -75,9 +85,9 @@ legend right
   Cliente hereda todo lo que hace el Visitante.
   <<include>>: siempre ocurre como parte del caso.
   <<extend>>: ocurre solo si el usuario lo elige.
-  CU-07 a CU-09, CU-11 y CU-12 exigen sesión iniciada (CU-04).
+  CU-06 a CU-09, CU-11, CU-12, CU-32 y CU-36 exigen sesión
+  iniciada (CU-04); CU-06 y CU-32 solo con rol cliente.
   La lista de deseos (CU-10) funciona sin sesión desde /favoritos.
-  Los medios de pago son simulados. En el código actual CU-06
-  no exige sesión (ver observación 4 del mapa de navegación).
+  Los medios de pago son simulados.
 endlegend
 @enduml
