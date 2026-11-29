@@ -158,7 +158,7 @@ Para eliminar cualquier riesgo de suplantación de identidad o escalamiento hori
 
 ---
 
-## Anexo de Seguridad v3.0: Estado Real de los Controles (revision del 16/11/2026)
+## Anexo de Seguridad v3.0: Estado Real de los Controles (revision del 29/11/2026)
 
 Esta tabla resume que controles estan implementados y cuales siguen pendientes, segun la revision del codigo de la rama `main`.
 
@@ -168,7 +168,8 @@ Esta tabla resume que controles estan implementados y cuales siguen pendientes, 
 | Token de sesion firmado (12 horas) | Implementado | `TokenSesion` + revalidacion de rol en `ManejadorBase` |
 | Bloqueo tras 5 intentos fallidos | Implementado | `ProtectorFuerzaBruta`, respuesta `429` |
 | Consultas preparadas contra inyeccion SQL | Implementado | Todos los DAO usan `PreparedStatement` |
-| Validacion de rol en la API | Parcial | Solo usuarios, productos, pedidos y cupones validan el token. Configuracion, inventario, carrusel, secciones, soporte, facturas y resenas aun no |
-| Verificacion del pago | Pendiente | El pago es simulado: `/api/pagos/confirmar` acepta el estado que envia el navegador. Ademas, hoy la confirmacion responde `400` porque el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta, y el pedido queda `pending` |
-| Acceso a facturas | Pendiente | `GET /api/facturas/{id}` entrega el PDF de cualquier pedido sin sesion (verificado el 17/11/2026 con `curl`): basta con cambiar el numero para ver datos de otro cliente |
+| Validacion de rol en la API | Parcial | Validan el token: usuarios, productos, tiendas, pedidos, pagos (`/api/pagos/*`, solo rol `cliente`), cupones e inventario (solo escrituras: lotes, rollos, mermas y corte exigen al vendedor propietario; umbrales, banner, `notificar-stock` y `enviar-reporte-mermas` exigen administrador). Aun **no** validan: carrito, facturas, soporte, resenas, carrusel, secciones del inicio y configuracion |
+| Compra solo para clientes | Implementado | `/checkout`, `/pago` y `/confirmacion` usan `ProtectedRoute` estricto y el backend responde `401` sin token y `403` con otro rol |
+| Verificacion del pago | Pendiente | El pago es simulado: `/api/pagos/confirmar` acepta el estado que envia el navegador. Ademas, hoy la confirmacion responde `400` porque el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta, y el pedido queda `pending` (verificado el 29/11/2026). La consulta `GET /api/pagos/estado?referencia=...` responde `404` (error SQL en `consultarPedidoPorReferencia`) y el stock no se descuenta |
+| Acceso a facturas | Pendiente | `GET /api/facturas/{id}` entrega el PDF de cualquier pedido sin sesion (verificado de nuevo el 29/11/2026 con `curl`: responde `200` sin token): basta con cambiar el numero para ver datos de otro cliente |
 | Fecha de autorizacion de datos (Ley 1581) | Pendiente | El registro exige la autorizacion, pero no guarda la fecha |
