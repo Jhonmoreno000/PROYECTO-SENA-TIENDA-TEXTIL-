@@ -147,7 +147,7 @@ export default function Portada() {
                           { val: 24, suf: "/7", label: "Soporte" }].map((stat, idx) => (
                             <div key={idx} className="text-left">
                                 <div className="text-2xl lg:text-3xl font-light text-gray-900 dark:text-white mb-1">
-                                    <Counter value={stat.val} suffix={stat.suf} delay={1.5 + (idx * 0.2)} />
+                                    <Counter value={stat.val} suffix={stat.suf} delay={0.15 + (idx * 0.1)} />
                                 </div>
                                 <div className="text-xs uppercase tracking-widest text-gray-500 dark:text-gray-400">{stat.label}</div>
                             </div>
