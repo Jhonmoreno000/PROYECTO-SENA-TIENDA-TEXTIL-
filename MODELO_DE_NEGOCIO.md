@@ -31,7 +31,7 @@ Cada proveedor externo gestiona autónomamente su catálogo, ficha técnica, sto
 | :--- | :--- | :--- |
 | **Catálogo único limitado** | **Marketplace Multi-Vendedor con Perfiles Públicos Tipo Facebook (`/tiendas`, `/tienda/:id`)**: Múltiples proveedores externos reales compiten en vitrina con portada, avatar, biografía, reseñas verificadas (`resenas_vendedor`) e insignias de *Más Vendido* y *Oferta*. | Amplitud inmediata de referencias textiles sin asumir inventario propio inmovilizado (*Asset-Light*). |
 | **Falta de comparación objetiva** | **Comparador Competitivo de Vendedores (`GET /api/productos/{id}/competencia`)**: Muestra otros proveedores que ofrecen telas equivalentes en la misma categoría comparando precio neto, descuento activo y reputación. | Transparencia de mercado que eleva conversión y fomenta competitividad real entre tiendas. |
-| **Pedidos divididos y conciliación manual** | **Split Automático Multi-Vendedor + Comisión en Checkout (`PedidoDAO`)**: Un cliente paga un solo carrito con **Wompi** y el backend crea automáticamente sub-pedidos independientes por vendedor (`grupo_checkout`), liquidando `monto_comision_admin` y `ganancia_neta_vendedor`. | Cobro unificado para el comprador e ingreso transparente por comisión para el administrador. |
+| **Pedidos divididos y conciliación manual** | **Split Automático Multi-Vendedor + Comisión en Checkout (`PedidoDAO`)**: Un cliente paga un solo carrito con **Wompi** y el backend crea automáticamente sub-pedidos independientes por vendedor (`grupo_checkout`), liquidando `monto_comision_admin` y `ganancia_neta_vendedor`. **Estado actual:** la división está en `PedidoDAO` (`POST /api/pedidos`), pero el checkout de la tienda usa `PagoWompiDAO` y crea un solo pedido. | Cobro unificado para el comprador e ingreso transparente por comisión para el administrador. |
 | **Fraude o manipulación de precios/lotes** | **Gobernanza Antifraude RBAC**: El backend (`HTTP 403`) y los paneles impiden que el administrador modifique precios, descuentos, lotes (`lotes_inventario`), rollos o mermas de un vendedor. El admin audita, notifica stock bajo y envía reportes reales. | Integridad total para los proveedores externos y trazabilidad inmutable en `actividad_reciente`. |
 | **Baja retención de compradores frecuentes** | **Algoritmo de Exclusividad VIP (`ServicioExclusividadVIP`)**: Desbloquea telas exclusivas para clientes frecuentes ($\ge 3$ pedidos completados/pagados o $\ge 50\text{ m}$ acumulados) y alerta al vendedor (`alertas_vendedor`) para activar exclusividad y descuentos. | Aumento de recurrencia, ticket promedio B2B y lealtad hacia la plataforma. |
 | **Pérdidas por cortes fragmentados y mermas** | **Motor *Best-Fit* (`ServicioCorteTextil`) + Auditoría de Mermas**: Garantiza continuidad en un mismo rollo y lote cromático, reclasifica retazos $< 1.0\text{ m}$ y consolida el impacto real de mermas por vendedor. | Cero entregas empatadas y visibilidad financiera exacta de mermas por tienda. |
@@ -58,7 +58,7 @@ A diferencia de una tienda tradicional que depende exclusivamente de inventario 
 ```mermaid
 flowchart LR
     C["Cliente Registrado<br/>Carrito Multi-Vendedor"] --> W["Pago Unificado Wompi<br/>(Orden Consolidada CHK-*)"]
-    W --> S["División Automática por Vendedor<br/>(Sub-pedidos en PostgreSQL)"]
+    W --> S["División por Vendedor<br/>(diseñada en PedidoDAO;<br/>el checkout actual aún no la usa)"]
     S --> A["Ingreso Plataforma (Admin)<br/>Comisión por Venta (Take Rate 10% base)"]
     S --> V["Liquidación Neta Vendedor<br/>(Subtotal - Comisión Admin)"]
 ```
@@ -66,8 +66,8 @@ flowchart LR
 ### 4.1. Mecanismo Financiero en Plataforma
 
 1. **Comisión por Venta del Marketplace (*Take Rate*) — Motor Principal de Rentabilidad del Administrador:**
-   - Cada proveedor tiene configurada su `tasa_comision` individual en PostgreSQL (`10.00 %` por defecto, configurable por el administrador según acuerdos comerciales en `/admin/vendedores`).
-   - Al concretarse el checkout, `PedidoDAO` divide el carrito por `vendedor_id` bajo un mismo `grupo_checkout` y calcula en cada sub-pedido:
+   - Cada proveedor tiene configurada su `tasa_comision` individual en PostgreSQL (`10.00 %` por defecto, configurable por el administrador según acuerdos comerciales en **Rendimiento** (`/admin/moderacion/vendedores`)).
+   - `PedidoDAO` divide el carrito por `vendedor_id` bajo un mismo `grupo_checkout` y calcula en cada sub-pedido (hoy solo por `POST /api/pedidos`; el checkout de la tienda todavía no pasa por ahí, y los paneles calculan la comisión sobre el total):
      - $\text{Comisión Administrador} = \text{Subtotal} \times \frac{\text{tasa\_comision}}{100}$ (`monto_comision_admin`)
      - $\text{Ganancia Neta Vendedor} = \text{Subtotal} - \text{Comisión Administrador}$ (`ganancia_neta_vendedor`)
    - El **Panel del Administrador** (`/admin`) consolida en tiempo real los ingresos brutos del marketplace y las comisiones netas ganadas, mientras el **Panel del Vendedor** (`/vendedor`) muestra sus ventas brutas frente a sus ingresos netos tras comisión.
@@ -101,7 +101,7 @@ Para proteger tanto la rentabilidad de los vendedores externos como la confiabil
 
 ## 6. Estructura de Costos (CAPEX / OPEX)
 
-La plataforma evita licencias propietarias y frameworks pesados gracias a su stack abierto (**React 18 + Vite 5 + Java 21 nativo `HttpServer` + HikariCP + PostgreSQL 17 + Docker**):
+La plataforma evita licencias propietarias y frameworks pesados gracias a su stack abierto (**React 18 + Vite 5 + Java 21 nativo `HttpServer` + pool JDBC propio + PostgreSQL 17 + Docker**):
 
 | Categoría | Componente / Servicio | Especificación | Costo Mensual Estimado |
 | :--- | :--- | :--- | :--- |
@@ -117,7 +117,7 @@ La plataforma evita licencias propietarias y frameworks pesados gracias a su sta
 ## 7. Canales de Distribución y Adquisición
 
 1. **Marketplace Web Responsivo (SPA React 18):** Catalogación paginada sin lag, perfiles públicos de proveedor tipo Facebook (`/tiendas`, `/tienda/:id`), comparación de competencia y modo claro/oscuro bajo psicología del color 60-30-10 accesible (WCAG).
-2. **Cliente Móvil Híbrido Android (`TiendaTextilApp`):** Envoltorio Kotlin sobre WebView para operación rápida desde talleres y dispositivos móviles.
+2. **Cliente Móvil Híbrido Android:** proyecto Capacitor (carpeta `android/`) que empaqueta la misma aplicación web en un WebView para talleres y dispositivos móviles.
 3. **Captura y Conversión (*Go-To-Market*):**
    - **Calculadora de Metraje por Proyecto (`/cliente/coleccion/calculadora`)** como herramienta gratuita de atracción para diseñadores y confeccionistas.
    - **Registro Obligatorio de Cliente / SSO (Google y Microsoft)** para habilitar compras seguras y seguimiento en `/cliente/pedidos`.
@@ -149,7 +149,7 @@ La plataforma evita licencias propietarias y frameworks pesados gracias a su sta
 ### 9.2. KPIs Operativos, Antifraude y Calidad (ISO/IEC 25010)
 - **Índice de Aprovechamiento por Rollo y Reducción de Mermas:** Medido mediante `eventos_merma` e `impacto_costo` reales reportados periódicamente a cada vendedor.
 - **SLA de Atención de Auditorías y Stock Bajo:** Tiempo transcurrido desde la emisión de una alerta administrativa (`auditoria_admin` / `stock_bajo`) hasta que el vendedor la marca como atendida o repone inventario.
-- **Integridad de Concurrencia y Pruebas Automatizadas:** **0 % sobreventa** (`SELECT ... FOR UPDATE` + Wompi SHA-256), validado por **108 pruebas automatizadas (62 Backend Java 21 en 5 suites + 46 Frontend ESM, 100 % aprobadas)**.
+- **Integridad de Concurrencia y Pruebas Automatizadas:** **0 % sobreventa** como meta (`PedidoDAO` usa `SELECT ... FOR UPDATE`; el checkout actual todavía no descuenta stock, ver defectos abiertos), con **113 pruebas automatizadas (67 Backend Java 21 en 6 suites + 46 Frontend ESM, 100 % aprobadas)**.
 
 ---
 
@@ -157,4 +157,4 @@ La plataforma evita licencias propietarias y frameworks pesados gracias a su sta
 
 Para facilitar la incorporación de nuevos proveedores textiles, clientes y auditores sin fricción:
 - **[Manual de Usuario Oficial](./documentacion/13-manual-de-usuario.md)** ([PDF](./documentacion/Manual_de_usuario_DD_Textil.pdf)): Guía paso a paso del Marketplace, perfiles de tienda, compra restringida a clientes, alertas VIP/auditoría/mermas y controles del administrador.
-- **[Índice General de Documentación](./DOCUMENTACION.md)**: Acceso completo a la arquitectura C4, esquema de 31 tablas en PostgreSQL, especificación IEEE 830, contrato OpenAPI v3.0 y guion de sustentación SENA.
+- **[Índice General de Documentación](./DOCUMENTACION.md)**: Acceso completo a la arquitectura C4, esquema de 32 tablas en PostgreSQL, especificación IEEE 830, contrato OpenAPI v3.0 y guion de sustentación SENA.
