@@ -60,8 +60,12 @@ public class ServicioCriptoWompi {
 
         String secretoEventos = ConfiguracionWompi.secretoEventos();
         if (secretoEventos == null || secretoEventos.isBlank()) {
-            System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado. Webhook rechazado.");
-            return false;
+            if (ConfiguracionWompi.esProduccion()) {
+                System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado. Webhook rechazado.");
+                return false;
+            }
+            System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado. Usando modo de desarrollo.");
+            secretoEventos = "test_events_dummy";
         }
         cadenaParaHash.append(secretoEventos);
 
