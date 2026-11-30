@@ -8,6 +8,9 @@
     "build": "npm --prefix \"tienda digital de telas\" run build",
     "preview": "npm --prefix \"tienda digital de telas\" run preview",
     "test": "npm --prefix \"tienda digital de telas\" test"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }
-

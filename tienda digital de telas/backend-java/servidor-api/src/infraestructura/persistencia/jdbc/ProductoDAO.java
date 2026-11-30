@@ -295,16 +295,26 @@ public class ProductoDAO {
             }
 
             File carpetaSubidas = new File("uploads");
-            if (!carpetaSubidas.exists())
-                carpetaSubidas.mkdirs();
+            String nombreBase = "product_" + idProducto + "_" + System.currentTimeMillis();
+            String dataUri = datosBase64.contains(",")
+                    ? datosBase64.trim()
+                    : "data:image/" + extension + ";base64," + base64.trim();
 
-            String nombreArchivo = "product_" + idProducto + "_" + System.currentTimeMillis() + "." + extension;
-            File archivoImagen = new File(carpetaSubidas, nombreArchivo);
-            try (FileOutputStream fos = new FileOutputStream(archivoImagen)) {
-                fos.write(bytesImagen);
+            String urlImagen = aplicacion.servicios.ServicioCloudinary.subirImagenBase64(
+                    dataUri, "ddtextil/productos", nombreBase);
+
+            if (urlImagen == null || urlImagen.isBlank()) {
+                if (!carpetaSubidas.exists())
+                    carpetaSubidas.mkdirs();
+
+                String nombreArchivo = nombreBase + "." + extension;
+                File archivoImagen = new File(carpetaSubidas, nombreArchivo);
+                try (FileOutputStream fos = new FileOutputStream(archivoImagen)) {
+                    fos.write(bytesImagen);
+                }
+
+                urlImagen = "/uploads/" + nombreArchivo;
             }
-
-            String urlImagen = "/uploads/" + nombreArchivo;
 
             try (Connection conexion = Conexion.obtenerConexion()) {
                 List<String> imagenesAnteriores = obtenerImagenesProducto(conexion, idProducto);

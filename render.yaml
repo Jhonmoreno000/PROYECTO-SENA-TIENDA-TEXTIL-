@@ -1,0 +1,40 @@
+# Blueprint de despliegue gratuito ($0/mes) en Render para el Backend Java 21 + Neon PostgreSQL
+services:
+  - type: web
+    name: ddtextil-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: tienda digital de telas/backend-java/servidor-api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: "D&D Textil <onboarding@resend.dev>"
+      - key: WOMPI_ENV
+        value: sandbox
+      - key: WOMPI_PUBLIC_KEY
+        sync: false
+      - key: WOMPI_PRIVATE_KEY
+        sync: false
+      - key: WOMPI_INTEGRITY_SECRET
+        sync: false
+      - key: WOMPI_EVENTS_SECRET
+        sync: false
