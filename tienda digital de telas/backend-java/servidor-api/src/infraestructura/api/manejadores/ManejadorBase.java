@@ -75,8 +75,23 @@ public abstract class ManejadorBase implements HttpHandler {
         }
         intercambio.getResponseHeaders().set("X-Correlation-ID", correlationId);
 
-        String origenPermitido = ConfiguracionEntorno.obtener("CORS_ALLOWED_ORIGIN", "*");
-        intercambio.getResponseHeaders().set("Access-Control-Allow-Origin", origenPermitido);
+        String origenConfigurado = ConfiguracionEntorno.obtener("CORS_ALLOWED_ORIGIN", "*");
+        String origenPeticion = intercambio.getRequestHeaders().getFirst("Origin");
+        String origenRespuesta = "*";
+        if (origenConfigurado != null && !origenConfigurado.isBlank() && !"*".equals(origenConfigurado.trim())) {
+            String[] permitidos = origenConfigurado.split(",");
+            origenRespuesta = permitidos[0].trim();
+            if (origenPeticion != null) {
+                for (String p : permitidos) {
+                    if (p.trim().equalsIgnoreCase(origenPeticion.trim())) {
+                        origenRespuesta = p.trim();
+                        break;
+                    }
+                }
+            }
+            intercambio.getResponseHeaders().set("Vary", "Origin");
+        }
+        intercambio.getResponseHeaders().set("Access-Control-Allow-Origin", origenRespuesta);
         intercambio.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, PUT, POST, DELETE, OPTIONS");
         intercambio.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Correlation-ID,X-User-Id,X-User-Roles");
         intercambio.getResponseHeaders().set("Access-Control-Expose-Headers", "X-Correlation-ID");

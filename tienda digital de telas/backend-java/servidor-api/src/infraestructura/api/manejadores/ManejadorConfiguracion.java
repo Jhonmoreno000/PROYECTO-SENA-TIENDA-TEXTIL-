@@ -53,6 +53,15 @@ public class ManejadorConfiguracion extends ManejadorBase {
             }
 
         } else if ("POST".equalsIgnoreCase(metodo) || "PUT".equalsIgnoreCase(metodo)) {
+            var identidad = obtenerIdentidad(intercambio);
+            if (identidad.isEmpty()) {
+                enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión como administrador para modificar la configuración.\"}");
+                return;
+            }
+            if (!identidad.get().esAdministrador()) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden modificar la configuración del sistema.\"}");
+                return;
+            }
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
             JsonObject json;
             try {

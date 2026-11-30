@@ -27,13 +27,25 @@ public class ManejadorCarrito extends ManejadorBase {
      */
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
+        var identidad = obtenerIdentidad(intercambio);
+        if (identidad.isEmpty()) {
+            enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión para acceder al carrito.\"}");
+            return;
+        }
+        int idAutenticado = identidad.get().idUsuario();
+        boolean esAdmin = identidad.get().esAdministrador();
+
         String ruta = intercambio.getRequestURI().getPath();
         String metodo = intercambio.getRequestMethod();
 
         if ("GET".equals(metodo)) {
             int idUsuario = obtenerParametroConsultaEntero(intercambio, "userId", -1);
             if (idUsuario <= 0) {
-                idUsuario = obtenerParametroConsultaEntero(intercambio, "idUsuario", -1);
+                idUsuario = obtenerParametroConsultaEntero(intercambio, "idUsuario", idAutenticado);
+            }
+            if (!esAdmin && idUsuario != idAutenticado) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para consultar el carrito de otro usuario.\"}");
+                return;
             }
 
             if (idUsuario > 0) {
@@ -53,8 +65,13 @@ public class ManejadorCarrito extends ManejadorBase {
                 return;
             }
 
-            int idUsuario = objetoJson.has("userId") ? objetoJson.get("userId").getAsInt()
-                          : (objetoJson.has("idUsuario") ? objetoJson.get("idUsuario").getAsInt() : 0);
+            int idUsuarioSolicitado = objetoJson.has("userId") ? objetoJson.get("userId").getAsInt()
+                                    : (objetoJson.has("idUsuario") ? objetoJson.get("idUsuario").getAsInt() : idAutenticado);
+            if (!esAdmin && idUsuarioSolicitado != idAutenticado) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para modificar el carrito de otro usuario.\"}");
+                return;
+            }
+            int idUsuario = esAdmin && idUsuarioSolicitado > 0 ? idUsuarioSolicitado : idAutenticado;
             int idProducto = objetoJson.has("productId") ? objetoJson.get("productId").getAsInt()
                            : (objetoJson.has("idProducto") ? objetoJson.get("idProducto").getAsInt() : 0);
             double cantidad = objetoJson.has("quantity") ? objetoJson.get("quantity").getAsDouble()
@@ -96,6 +113,16 @@ public class ManejadorCarrito extends ManejadorBase {
                 return;
             }
 
+            int propietarioItem = carritoDAO.obtenerPropietarioItem(idItem);
+            if (propietarioItem <= 0) {
+                enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ítem no encontrado en el carrito\"}");
+                return;
+            }
+            if (!esAdmin && propietarioItem != idAutenticado) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para modificar este ítem.\"}");
+                return;
+            }
+
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
             JsonObject objetoJson;
             try {
@@ -126,9 +153,22 @@ public class ManejadorCarrito extends ManejadorBase {
             }
 
             if (ruta.contains("/clear/") || ruta.contains("/vaciar/")) {
+                if (!esAdmin && identificador != idAutenticado) {
+                    enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para vaciar el carrito de otro usuario.\"}");
+                    return;
+                }
                 boolean exito = carritoDAO.vaciarCarrito(identificador);
                 enviarRespuestaJson(intercambio, exito ? 200 : 500, "{\"success\":" + exito + "}");
             } else {
+                int propietarioItem = carritoDAO.obtenerPropietarioItem(identificador);
+                if (propietarioItem <= 0) {
+                    enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ítem no encontrado en el carrito\"}");
+                    return;
+                }
+                if (!esAdmin && propietarioItem != idAutenticado) {
+                    enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para eliminar este ítem.\"}");
+                    return;
+                }
                 boolean exito = carritoDAO.eliminarDelCarrito(identificador);
                 enviarRespuestaJson(intercambio, exito ? 200 : 500, "{\"success\":" + exito + "}");
             }

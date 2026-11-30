@@ -21,6 +21,7 @@ public class ClienteWebSocket implements Runnable {
     private final Consumer<String> alRecibirMensaje;
     private final Consumer<ClienteWebSocket> alCerrarConexion;
     private volatile boolean activo = true;
+    private volatile boolean autenticado = false;
     private OutputStream salida;
 
     public ClienteWebSocket(Socket socket, Consumer<String> alRecibirMensaje, Consumer<ClienteWebSocket> alCerrarConexion) {
@@ -139,16 +140,52 @@ public class ClienteWebSocket implements Runnable {
 
         String peticionCompleta = bufferPeticion.toString(StandardCharsets.UTF_8);
         String claveSec = null;
+        String originHeader = null;
+        String[] lineas = peticionCompleta.split("\r\n");
 
-        for (String linea : peticionCompleta.split("\r\n")) {
+        if (lineas.length > 0 && lineas[0].contains("token=")) {
+            int idx = lineas[0].indexOf("token=");
+            int fin = lineas[0].indexOf(' ', idx);
+            String rawToken = fin > idx ? lineas[0].substring(idx + 6, fin) : lineas[0].substring(idx + 6);
+            int amp = rawToken.indexOf('&');
+            if (amp >= 0) rawToken = rawToken.substring(0, amp);
+            try {
+                String tokenDecodificado = java.net.URLDecoder.decode(rawToken.trim(), StandardCharsets.UTF_8);
+                var identidad = infraestructura.seguridad.TokenSesion.verificar(tokenDecodificado);
+                if (identidad.isPresent()) {
+                    this.autenticado = true;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        for (String linea : lineas) {
             if (linea.toLowerCase().startsWith("sec-websocket-key:")) {
                 claveSec = linea.substring("sec-websocket-key:".length()).trim();
-                break;
+            } else if (linea.toLowerCase().startsWith("origin:")) {
+                originHeader = linea.substring("origin:".length()).trim();
             }
         }
 
         if (claveSec == null) {
             return false;
+        }
+
+        String origenPermitido = infraestructura.configuracion.ConfiguracionEntorno.obtener("CORS_ALLOWED_ORIGIN", "*");
+        if (origenPermitido != null && !origenPermitido.isBlank() && !"*".equals(origenPermitido.trim())) {
+            boolean originOk = false;
+            if (originHeader != null) {
+                for (String p : origenPermitido.split(",")) {
+                    if (p.trim().equalsIgnoreCase(originHeader)) {
+                        originOk = true;
+                        break;
+                    }
+                }
+            }
+            if (!originOk) {
+                salida.write("HTTP/1.1 403 Forbidden\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+                salida.flush();
+                return false;
+            }
         }
 
         MessageDigest digest = MessageDigest.getInstance("SHA-1");
@@ -219,5 +256,9 @@ public class ClienteWebSocket implements Runnable {
 
     public boolean estaActivo() {
         return activo && !socket.isClosed();
+    }
+
+    public boolean estaAutenticado() {
+        return autenticado;
     }
 }

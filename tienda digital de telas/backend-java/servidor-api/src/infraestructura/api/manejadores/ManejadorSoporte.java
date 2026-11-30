@@ -8,6 +8,7 @@ import dominio.modelos.ReporteError;
 import dominio.modelos.TicketSoporte;
 import infraestructura.persistencia.jdbc.SoporteDAO;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * Controlador HTTP para el módulo de soporte al cliente y reportes de errores técnicos.
@@ -27,13 +28,28 @@ public class ManejadorSoporte extends ManejadorBase {
      */
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
+        var identidad = obtenerIdentidad(intercambio);
+        if (identidad.isEmpty()) {
+            enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión para acceder al módulo de soporte.\"}");
+            return;
+        }
+
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
         if ("GET".equalsIgnoreCase(metodo)) {
             if (esRutaTickets(ruta)) {
-                enviarRespuestaJson(intercambio, 200, gson.toJson(soporteDAO.obtenerTodosLosTickets()));
+                List<TicketSoporte> tickets = soporteDAO.obtenerTodosLosTickets();
+                if (!identidad.get().esAdministrador()) {
+                    int uid = identidad.get().idUsuario();
+                    tickets = tickets.stream().filter(t -> t.getIdCliente() != null && t.getIdCliente() == uid).toList();
+                }
+                enviarRespuestaJson(intercambio, 200, gson.toJson(tickets));
             } else if (esRutaReportes(ruta)) {
+                if (!identidad.get().esAdministrador()) {
+                    enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden listar todos los reportes.\"}");
+                    return;
+                }
                 enviarRespuestaJson(intercambio, 200, gson.toJson(soporteDAO.obtenerTodosLosReportesError()));
             } else {
                 enviarRespuestaJson(intercambio, 404, "{}");
@@ -44,11 +60,20 @@ public class ManejadorSoporte extends ManejadorBase {
 
             if (esRutaTickets(ruta)) {
                 TicketSoporte ticket = gson.fromJson(cuerpo, TicketSoporte.class);
+                if (ticket == null) {
+                    enviarRespuestaJson(intercambio, 400, "{\"error\":\"Datos de ticket inválidos\"}");
+                    return;
+                }
+                ticket.setIdCliente(identidad.get().idUsuario());
                 boolean exito = soporteDAO.agregarTicket(ticket);
                 enviarRespuestaJson(intercambio, exito ? 201 : 500,
                         exito ? "{\"success\":true,\"id\":" + gson.toJson(ticket.getId()) + "}" : "{\"error\":\"Error guardando ticket\"}");
             } else if (esRutaReportes(ruta)) {
                 ReporteError reporte = gson.fromJson(cuerpo, ReporteError.class);
+                if (reporte == null) {
+                    enviarRespuestaJson(intercambio, 400, "{\"error\":\"Datos de reporte inválidos\"}");
+                    return;
+                }
                 boolean exito = soporteDAO.agregarReporteError(reporte);
                 enviarRespuestaJson(intercambio, exito ? 201 : 500,
                         exito ? "{\"success\":true,\"id\":" + gson.toJson(reporte.getId()) + "}" : "{\"error\":\"Error guardando reporte\"}");
@@ -57,6 +82,10 @@ public class ManejadorSoporte extends ManejadorBase {
             }
 
         } else if ("PUT".equalsIgnoreCase(metodo)) {
+            if (!identidad.get().esAdministrador()) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden actualizar tickets o reportes.\"}");
+                return;
+            }
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
             JsonObject objetoJson;
             try {
