@@ -11,6 +11,7 @@ import com.sun.net.httpserver.HttpExchange;
 import dominio.modelos.Pedido;
 import dominio.modelos.Producto;
 import infraestructura.seguridad.TokenSesion;
+import infraestructura.persistencia.jdbc.PagoWompiDAO;
 import infraestructura.persistencia.jdbc.PedidoDAO;
 import infraestructura.persistencia.jdbc.ProductoDAO;
 import java.lang.reflect.Type;
@@ -185,6 +186,21 @@ public class ManejadorPedidos extends ManejadorBase {
                     }
                 }
             }
+
+            // Recálculo estricto en servidor desde precios de PostgreSQL
+            String codigoCupon = extraerCampoTexto(json, "couponCode", "codigoCupon");
+            if (articulos != null && !articulos.isEmpty()) {
+                Map<String, Double> totalesServidor = new PagoWompiDAO().calcularTotalesServidor(articulos, codigoCupon);
+                if (totalesServidor.containsKey("total")) {
+                    total = totalesServidor.get("total");
+                    metadatos.put("subtotal", totalesServidor.get("subtotal"));
+                    metadatos.put("descuento", totalesServidor.get("descuento"));
+                    metadatos.put("costoEnvio", totalesServidor.get("costoEnvio"));
+                    metadatos.put("impuestos", totalesServidor.get("impuestos"));
+                }
+            }
+            // Un pedido creado directamente por POST /api/pedidos nunca inicia como 'paid' ni 'approved'
+            metadatos.put("estadoPago", "pending");
 
             List<Integer> idsPedidos = pedidoDAO.crearPedidosMultiVendedor(idCliente, total, articulos, metadatos);
             int idPedido = idsPedidos.isEmpty() ? -1 : idsPedidos.get(0);

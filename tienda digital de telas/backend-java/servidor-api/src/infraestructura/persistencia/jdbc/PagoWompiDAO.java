@@ -611,6 +611,8 @@ public class PagoWompiDAO {
                 if (rs.next()) {
                     Map<String, Object> res = new HashMap<>();
                     res.put("id", rs.getInt("id"));
+                    res.put("userId", rs.getInt("usuario_id"));
+                    res.put("amountInCents", rs.getLong("monto_centavos"));
                     res.put("orderNumber", rs.getString("referencia_pago"));
                     res.put("reference", rs.getString("referencia_pago"));
                     res.put("status", rs.getString("estado"));
@@ -644,6 +646,106 @@ public class PagoWompiDAO {
             System.err.println("[WOMPI] Error consultando pedido por referencia: " + e.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Recalcula subtotal, descuento de cupón, envío, IVA y total en el servidor desde PostgreSQL
+     * para evitar manipulación de precios desde el cliente en {@code POST /api/pedidos}.
+     */
+    public Map<String, Double> calcularTotalesServidor(List<Map<String, Object>> articulos, String codigoCupon) {
+        Map<String, Double> totales = new HashMap<>();
+        if (articulos == null || articulos.isEmpty()) {
+            return totales;
+        }
+        try (Connection con = Conexion.obtenerConexion()) {
+            java.math.BigDecimal subtotalBd = java.math.BigDecimal.ZERO;
+            for (Map<String, Object> art : articulos) {
+                String tipoItem = art.get("type") != null ? String.valueOf(art.get("type"))
+                        : (art.get("itemType") != null ? String.valueOf(art.get("itemType")) : "TELA");
+                if ("RETAZO".equalsIgnoreCase(tipoItem)) {
+                    Object retazoIdObj = art.getOrDefault("retazoId", art.get("id"));
+                    if (retazoIdObj == null) continue;
+                    int retazoId = (retazoIdObj instanceof Number) ? ((Number) retazoIdObj).intValue() : Integer.parseInt(String.valueOf(retazoIdObj));
+                    try (PreparedStatement pst = con.prepareStatement("SELECT precio_liquidacion FROM retazos WHERE id = ?")) {
+                        pst.setInt(1, retazoId);
+                        try (ResultSet rs = pst.executeQuery()) {
+                            if (rs.next()) {
+                                subtotalBd = subtotalBd.add(rs.getBigDecimal("precio_liquidacion"));
+                            }
+                        }
+                    }
+                } else {
+                    Object pIdObj = art.getOrDefault("productId", art.getOrDefault("idProducto", art.get("id")));
+                    Object cantObj = art.getOrDefault("quantity", art.getOrDefault("cantidad", art.get("meters")));
+                    if (pIdObj == null || cantObj == null) continue;
+                    int idProd = (pIdObj instanceof Number) ? ((Number) pIdObj).intValue() : Integer.parseInt(String.valueOf(pIdObj));
+                    double cantRaw = (cantObj instanceof Number) ? ((Number) cantObj).doubleValue() : Double.parseDouble(String.valueOf(cantObj));
+                    java.math.BigDecimal cantBd = java.math.BigDecimal.valueOf(Math.max(0.0, cantRaw)).setScale(2, java.math.RoundingMode.HALF_UP);
+                    try (PreparedStatement pst = con.prepareStatement("SELECT precio FROM productos WHERE id = ?")) {
+                        pst.setInt(1, idProd);
+                        try (ResultSet rs = pst.executeQuery()) {
+                            if (rs.next()) {
+                                java.math.BigDecimal precioUnit = rs.getBigDecimal("precio");
+                                if (precioUnit != null) {
+                                    subtotalBd = subtotalBd.add(precioUnit.multiply(cantBd));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            double subtotal = subtotalBd.setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
+            double descuento = 0.0;
+            if (codigoCupon != null && !codigoCupon.trim().isEmpty()) {
+                try (PreparedStatement pst = con.prepareStatement(
+                        "SELECT tipo_descuento, valor_descuento, compra_minima, activo, expira_en, usos_maximos, conteo_usos FROM cupones WHERE UPPER(codigo) = UPPER(?)")) {
+                    pst.setString(1, codigoCupon.trim());
+                    try (ResultSet rs = pst.executeQuery()) {
+                        if (rs.next() && rs.getBoolean("activo")) {
+                            java.sql.Timestamp expira = rs.getTimestamp("expira_en");
+                            int usosMax = rs.getInt("usos_maximos");
+                            int conteoUsos = rs.getInt("conteo_usos");
+                            double compraMin = rs.getDouble("compra_minima");
+                            boolean vigente = (expira == null || expira.after(new java.sql.Timestamp(System.currentTimeMillis())))
+                                    && (usosMax <= 0 || conteoUsos < usosMax)
+                                    && (subtotal >= compraMin);
+                            if (vigente) {
+                                String tipoDesc = rs.getString("tipo_descuento");
+                                double valDesc = rs.getDouble("valor_descuento");
+                                if ("percentage".equalsIgnoreCase(tipoDesc) || "porcentaje".equalsIgnoreCase(tipoDesc)) {
+                                    descuento = Math.round((subtotal * (valDesc / 100.0)) * 100.0) / 100.0;
+                                } else {
+                                    descuento = Math.min(subtotal, valDesc);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            double subtotalConDesc = Math.max(0.0, subtotal - descuento);
+            double tasaIva = 19.0;
+            double umbralEnvioGratis = 150000.0;
+            double costoEnvioEstandar = 15000.0;
+            try (PreparedStatement pst = con.prepareStatement("SELECT tasa_impuesto, umbral_envio_gratis, costo_envio_estandar FROM configuracion_sistema WHERE id = 1");
+                 ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    tasaIva = rs.getDouble("tasa_impuesto");
+                    umbralEnvioGratis = rs.getDouble("umbral_envio_gratis");
+                    costoEnvioEstandar = rs.getDouble("costo_envio_estandar");
+                }
+            } catch (SQLException ignored) {}
+            double envio = (subtotalConDesc >= umbralEnvioGratis || subtotalConDesc == 0) ? 0.0 : costoEnvioEstandar;
+            double iva = Math.round((subtotalConDesc * (tasaIva / 100.0)) * 100.0) / 100.0;
+            double total = Math.round((subtotalConDesc + envio + iva) * 100.0) / 100.0;
+            totales.put("subtotal", subtotal);
+            totales.put("descuento", descuento);
+            totales.put("costoEnvio", envio);
+            totales.put("impuestos", iva);
+            totales.put("total", total);
+        } catch (Exception e) {
+            System.err.println("[PEDIDOS] Error recalculando totales en servidor: " + e.getMessage());
+        }
+        return totales;
     }
 
     /**

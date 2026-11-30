@@ -254,7 +254,7 @@ function Payment() {
                     reference: intencion.reference,
                     transactionId: txId,
                     paymentMethod: etiquetaMetodo,
-                    status: etiquetaMetodo.includes('Contraentrega') ? 'pending' : 'APPROVED',
+                    status: 'PENDING',
                 });
             }, 800);
         } catch (err) {
