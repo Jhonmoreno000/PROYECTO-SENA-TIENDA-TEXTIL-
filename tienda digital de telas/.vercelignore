@@ -1,0 +1,10 @@
+backend-java
+android
+node_modules
+dist
+.git
+.vscode
+*.log
+Dockerfile
+nginx.conf
+security-headers.conf
