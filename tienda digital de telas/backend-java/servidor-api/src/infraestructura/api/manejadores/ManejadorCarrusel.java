@@ -22,14 +22,25 @@ public class ManejadorCarrusel extends ManejadorBase {
 
         if ("GET".equals(metodo)) {
             manejarGet(intercambio, dao, gson);
-        } else if ("POST".equals(metodo)) {
-            manejarPost(intercambio, dao);
-        } else if ("PUT".equals(metodo)) {
-            manejarPut(intercambio, ruta, dao);
-        } else if ("DELETE".equals(metodo)) {
-            manejarDelete(intercambio, ruta, dao);
         } else {
-            enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
+            var identidad = obtenerIdentidad(intercambio);
+            if (identidad.isEmpty()) {
+                enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión como administrador para modificar el carrusel.\"}");
+                return;
+            }
+            if (!identidad.get().esAdministrador()) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden modificar el carrusel.\"}");
+                return;
+            }
+            if ("POST".equals(metodo)) {
+                manejarPost(intercambio, dao);
+            } else if ("PUT".equals(metodo)) {
+                manejarPut(intercambio, ruta, dao);
+            } else if ("DELETE".equals(metodo)) {
+                manejarDelete(intercambio, ruta, dao);
+            } else {
+                enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
+            }
         }
     }
 

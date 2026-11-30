@@ -26,7 +26,7 @@ function Pago() {
     const [formData, setFormData] = useState({
         fullName: user?.nombre || user?.name || '',
         email: user?.email || user?.correo || '',
-        phone: user?.telefono || '',
+        phone: user?.telefono || user?.phone || '',
         address: user?.direccion || user?.address || '',
         city: user?.ciudad || user?.city || '',
         state: user?.departamento || user?.state || '',
@@ -117,7 +117,7 @@ function Pago() {
         const subtotal = getCartTotal();
         let discountAmount = 0;
         if (appliedCoupon) {
-            if (appliedCoupon.discountType === 'percentage') {
+            if (appliedCoupon.discountType === 'percentage' || appliedCoupon.discountType === 'porcentaje') {
                 discountAmount = subtotal * (appliedCoupon.discountValue / 100);
             } else {
                 discountAmount = appliedCoupon.discountValue;
@@ -128,7 +128,9 @@ function Pago() {
         const freeShippingThreshold = Number(systemConfig?.freeShippingThreshold || 200000);
         const shippingCost = Number(systemConfig?.shippingCost || 15000);
         const shipping = discountedSubtotal >= freeShippingThreshold ? 0 : shippingCost;
-        const tax = discountedSubtotal * 0.19;
+        const rawTaxRate = Number(systemConfig?.taxRate ?? 19);
+        const taxRate = rawTaxRate > 1 ? rawTaxRate / 100 : rawTaxRate;
+        const tax = discountedSubtotal * taxRate;
         const total = discountedSubtotal + shipping + tax;
 
         const orderData = {
@@ -155,7 +157,9 @@ function Pago() {
         !formData.email ||
         !formData.phone ||
         !formData.address ||
-        !formData.city;
+        !formData.city ||
+        !formData.state ||
+        !formData.zipCode;
 
     return (
         <div className="min-h-screen flex flex-col bg-slate-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors">

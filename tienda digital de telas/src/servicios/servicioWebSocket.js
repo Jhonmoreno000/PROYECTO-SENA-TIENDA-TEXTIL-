@@ -20,13 +20,24 @@ class ServicioWebSocket {
      * Resuelve la URL del WebSocket según el entorno de ejecución.
      */
     obtenerUrl() {
-        if (import.meta.env.VITE_WS_URL) {
-            return import.meta.env.VITE_WS_URL;
+        let baseUrl = import.meta.env.VITE_WS_URL || '';
+        if (!baseUrl) {
+            const esHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+            const protocolo = esHttps ? 'wss:' : 'ws:';
+            const host = (typeof window !== 'undefined' && window.location.hostname) ? window.location.hostname : 'localhost';
+            baseUrl = `${protocolo}//${host}:8082`;
         }
-        const esHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
-        const protocolo = esHttps ? 'wss:' : 'ws:';
-        const host = (typeof window !== 'undefined' && window.location.hostname) ? window.location.hostname : 'localhost';
-        return `${protocolo}//${host}:8082`;
+        try {
+            const rawUser = typeof localStorage !== 'undefined' ? localStorage.getItem('user') : null;
+            const parsed = rawUser ? JSON.parse(rawUser) : null;
+            if (parsed?.token) {
+                const sep = baseUrl.includes('?') ? '&' : '?';
+                return `${baseUrl}${sep}token=${encodeURIComponent(parsed.token)}`;
+            }
+        } catch {
+            // Ignorar storage inaccesible
+        }
+        return baseUrl;
     }
 
     /**

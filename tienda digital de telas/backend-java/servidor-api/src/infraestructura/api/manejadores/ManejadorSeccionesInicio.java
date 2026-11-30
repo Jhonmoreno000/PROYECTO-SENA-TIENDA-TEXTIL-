@@ -23,6 +23,15 @@ public class ManejadorSeccionesInicio extends ManejadorBase {
         if ("GET".equals(metodo)) {
             manejarGet(intercambio, dao, gson);
         } else if ("PUT".equals(metodo)) {
+            var identidad = obtenerIdentidad(intercambio);
+            if (identidad.isEmpty()) {
+                enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión como administrador.\"}");
+                return;
+            }
+            if (!identidad.get().esAdministrador()) {
+                enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden modificar las secciones de inicio.\"}");
+                return;
+            }
             manejarPut(intercambio, ruta, dao);
         } else {
             enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");

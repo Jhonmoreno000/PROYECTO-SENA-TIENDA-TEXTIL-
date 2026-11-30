@@ -56,6 +56,12 @@ public class ManejadorPagosWompi extends ManejadorBase {
 
         // GET /api/pagos/estado: consulta estado del pedido por referencia
         if ("GET".equalsIgnoreCase(metodo) && (ruta.contains("/estado") || ruta.contains("/status"))) {
+            var identidadEstado = obtenerIdentidad(intercambio);
+            if (identidadEstado.isEmpty()) {
+                enviarRespuestaError(intercambio, 401, "Debes iniciar sesión para consultar el estado de un pedido.");
+                return;
+            }
+
             String referencia = obtenerParametroConsulta(intercambio, "reference");
             if (referencia == null || referencia.isBlank()) {
                 referencia = obtenerParametroConsulta(intercambio, "referencia");
@@ -68,6 +74,13 @@ public class ManejadorPagosWompi extends ManejadorBase {
             Map<String, Object> pedido = pagoWompiDAO.consultarPedidoPorReferencia(referencia);
             if (pedido == null) {
                 enviarRespuestaError(intercambio, 404, "No se encontró ningún pedido con la referencia: " + referencia);
+                return;
+            }
+
+            int propietarioId = pedido.get("userId") instanceof Number ? ((Number) pedido.get("userId")).intValue() : -1;
+            if (!identidadEstado.get().esAdministrador() && !identidadEstado.get().esVendedor()
+                    && propietarioId != identidadEstado.get().idUsuario()) {
+                enviarRespuestaError(intercambio, 403, "No tienes permiso para consultar este pedido.");
                 return;
             }
 
@@ -258,21 +271,55 @@ public class ManejadorPagosWompi extends ManejadorBase {
         String referencia = extraerTexto(json, "reference", extraerTexto(json, "referencia", null));
         String transaccionId = extraerTexto(json, "transactionId", extraerTexto(json, "wompiTransactionId", extraerTexto(json, "transaccionId", null)));
         String metodoPago = extraerTexto(json, "paymentMethod", extraerTexto(json, "metodoPago", "WOMPI"));
-        String estadoPago = extraerTexto(json, "status", extraerTexto(json, "estado", "APPROVED"));
 
         if (referencia == null || referencia.isBlank()) {
             enviarRespuestaError(intercambio, 400, "La referencia de pago es obligatoria.");
             return;
         }
 
-        boolean procesado = pagoWompiDAO.confirmarPagoPorReferencia(referencia, transaccionId, metodoPago, estadoPago);
+        Map<String, Object> pedidoExistente = pagoWompiDAO.consultarPedidoPorReferencia(referencia);
+        if (pedidoExistente == null) {
+            enviarRespuestaError(intercambio, 404, "No se encontró el pedido con referencia: " + referencia);
+            return;
+        }
+        int propietarioId = pedidoExistente.get("userId") instanceof Number ? ((Number) pedidoExistente.get("userId")).intValue() : -1;
+        if (!identidad.get().esAdministrador() && propietarioId != identidad.get().idUsuario()) {
+            enviarRespuestaError(intercambio, 403, "No tienes permiso para confirmar el pago de este pedido.");
+            return;
+        }
+
+        // Nunca se confía en el campo 'status' enviado por el cliente.
+        String estadoVerificado = "PENDING";
+        String metodoNormalizado = metodoPago != null ? metodoPago.toLowerCase() : "";
+        boolean esPagoManualOContraentrega = metodoNormalizado.contains("contraentrega")
+                || metodoNormalizado.contains("transferencia")
+                || metodoNormalizado.contains("nequi")
+                || metodoNormalizado.contains("daviplata")
+                || metodoNormalizado.contains("bre-b");
+
+        if (!esPagoManualOContraentrega) {
+            if (transaccionId == null || transaccionId.isBlank() || transaccionId.startsWith("TX-")) {
+                enviarRespuestaError(intercambio, 400, "Se requiere un ID de transacción real emitido por la pasarela Wompi.");
+                return;
+            }
+            long montoEsperado = pedidoExistente.get("amountInCents") instanceof Number
+                    ? ((Number) pedidoExistente.get("amountInCents")).longValue() : 0L;
+            String estadoWompi = verificarTransaccionEnWompi(transaccionId, referencia, montoEsperado);
+            if (estadoWompi == null) {
+                enviarRespuestaError(intercambio, 402, "No se pudo verificar la transacción en Wompi o los datos no coinciden.");
+                return;
+            }
+            estadoVerificado = estadoWompi;
+        }
+
+        boolean procesado = pagoWompiDAO.confirmarPagoPorReferencia(referencia, transaccionId, metodoPago, estadoVerificado);
         if (!procesado) {
             enviarRespuestaError(intercambio, 404, "No se pudo confirmar el pedido con referencia: " + referencia);
             return;
         }
 
         Map<String, Object> pedido = pagoWompiDAO.consultarPedidoPorReferencia(referencia);
-        if (pedido != null && "APPROVED".equalsIgnoreCase(estadoPago)) {
+        if (pedido != null && "APPROVED".equalsIgnoreCase(estadoVerificado)) {
             try {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> customerInfo = (Map<String, Object>) pedido.get("customerInfo");
@@ -288,7 +335,7 @@ public class ManejadorPagosWompi extends ManejadorBase {
         JsonObject respuesta = new JsonObject();
         respuesta.addProperty("success", true);
         respuesta.addProperty("reference", referencia);
-        respuesta.addProperty("status", estadoPago.toUpperCase());
+        respuesta.addProperty("status", estadoVerificado.toUpperCase());
         if (pedido != null && pedido.get("id") instanceof Number) {
             respuesta.addProperty("orderId", ((Number) pedido.get("id")).intValue());
         }
@@ -371,6 +418,48 @@ public class ManejadorPagosWompi extends ManejadorBase {
         }
 
         enviarRespuestaJson(intercambio, 200, "{\"received\": true, \"status\": \"PROCESSED\"}");
+    }
+
+    // Consulta server-side a la API REST de Wompi para verificar el estado real,
+    // la referencia y el monto en centavos de una transacción.
+    private String verificarTransaccionEnWompi(String transaccionId, String referenciaEsperada, long montoCentavosEsperado) {
+        try {
+            String url = ConfiguracionWompi.urlApi() + "/transactions/" + java.net.URLEncoder.encode(transaccionId.trim(), StandardCharsets.UTF_8);
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(5))
+                    .build();
+            java.net.http.HttpRequest.Builder reqBuilder = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(url))
+                    .timeout(java.time.Duration.ofSeconds(8))
+                    .GET();
+            String llavePrivada = ConfiguracionWompi.llavePrivada();
+            if (llavePrivada != null && !llavePrivada.isBlank()) {
+                reqBuilder.header("Authorization", "Bearer " + llavePrivada.trim());
+            }
+            java.net.http.HttpResponse<String> resp = client.send(reqBuilder.build(), java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() != 200) {
+                return null;
+            }
+            JsonObject raiz = JsonParser.parseString(resp.body()).getAsJsonObject();
+            if (!raiz.has("data") || !raiz.get("data").isJsonObject()) {
+                return null;
+            }
+            JsonObject data = raiz.getAsJsonObject("data");
+            String refReal = extraerTexto(data, "reference", "");
+            long montoReal = data.has("amount_in_cents") && !data.get("amount_in_cents").isJsonNull()
+                    ? data.get("amount_in_cents").getAsLong() : -1L;
+            String estadoReal = extraerTexto(data, "status", "PENDING");
+            if (!referenciaEsperada.equals(refReal)) {
+                return null;
+            }
+            if (montoCentavosEsperado > 0 && montoReal != montoCentavosEsperado) {
+                return null;
+            }
+            return estadoReal.toUpperCase();
+        } catch (Exception e) {
+            System.err.println("[WOMPI] Error verificando transacción en API Wompi: " + e.getMessage());
+            return null;
+        }
     }
 
     // Extrae propiedad String opcional de JsonObject.
