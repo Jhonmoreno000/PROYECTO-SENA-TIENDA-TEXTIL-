@@ -83,6 +83,7 @@ function AppRoutes() {
     const location = useLocation();
 
     return (
+        <ErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={<DashboardFallback />}>
             <Routes location={location} key={location.pathname}>
                 {/* Rutas Públicas y Flujo de Compra */}
@@ -492,6 +493,7 @@ function AppRoutes() {
                 <Route path="*" element={<NoEncontrado />} />
             </Routes>
         </Suspense>
+        </ErrorBoundary>
     );
 }
 
@@ -502,9 +504,7 @@ function App() {
                 <DesplazarArriba />
                 <CursorFoco />
                 <SmoothScrollProvider>
-                    <ErrorBoundary>
-                        <AppRoutes />
-                    </ErrorBoundary>
+                    <AppRoutes />
                     <BotonWhatsAppFlotante />
                 </SmoothScrollProvider>
             </Router>

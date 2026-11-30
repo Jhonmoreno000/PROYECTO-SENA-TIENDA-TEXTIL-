@@ -98,44 +98,44 @@ function GestionUsuarios() {
     ];
 
     return (
-        <LayoutPanel title="" links={enlacesAdmin}>
-            <div ref={containerRef} className="-m-6 p-6 min-h-screen">
-                <div className="relative z-10">
+        <LayoutPanel title="Gestión de Usuarios" links={enlacesAdmin}>
+            <div ref={containerRef} className="min-h-screen w-full min-w-0">
+                <div className="relative z-10 min-w-0">
                     <BackButton />
-                    <div className="mb-8 mt-4">
-                        <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Gestión de Usuarios</h1>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-2">Control de accesos, roles y estado de todos los perfiles registrados.</p>
+                    <div className="mb-6 sm:mb-8 mt-4">
+                        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">Gestión de Usuarios</h1>
+                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-2">Control de accesos, roles y estado de todos los perfiles registrados.</p>
                     </div>
 
                     {/* KPI Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
                         {[
                             { label: 'Total Usuarios', value: totalCount, icon: Users, color: 'slate' },
                             { label: 'Administradores', value: adminCount, icon: Shield, color: 'indigo' },
                             { label: 'Vendedores', value: sellerCount, icon: ShoppingBag, color: 'blue' },
                             { label: 'Clientes Activos', value: clientCount, icon: UserCheck, color: 'emerald' },
                         ].map(({ label, value, icon: Icon, color }) => (
-                            <div key={label} className={`kpi-card ${glassCard} p-6 overflow-hidden relative group hover:-translate-y-1 transition-transform duration-300`}>
+                            <div key={label} className={`kpi-card ${glassCard} p-4 sm:p-6 overflow-hidden relative group hover:-translate-y-1 transition-transform duration-300 min-w-0`}>
                                 <div className={`absolute -right-4 -top-4 w-24 h-24 bg-${color}-50 rounded-full opacity-50 group-hover:scale-150 transition-transform duration-500`} />
-                                <div className="flex items-center justify-between mb-4 relative z-10">
-                                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 uppercase tracking-widest">{label}</span>
-                                    <div className={`p-2.5 bg-white shadow-sm rounded-xl ${colorVariants[color]?.border || ''} ${colorVariants[color]?.icon || ''}`}><Icon size={18} /></div>
+                                <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4 relative z-10">
+                                    <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider sm:tracking-widest truncate">{label}</span>
+                                    <div className={`p-2 sm:p-2.5 bg-white shadow-sm rounded-xl shrink-0 ${colorVariants[color]?.border || ''} ${colorVariants[color]?.icon || ''}`}><Icon size={16} /></div>
                                 </div>
-                                <p className={`text-4xl font-black ${colorVariants[color]?.value || ''} relative z-10`}>{value}</p>
+                                <p className={`text-3xl sm:text-4xl font-black ${colorVariants[color]?.value || ''} relative z-10`}>{value}</p>
                             </div>
                         ))}
                     </div>
 
                     {/* Filters + Search */}
-                    <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
-                        <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-hide">
-                            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 dark:text-slate-500 font-bold px-2 shrink-0">
-                                <Filter size={16} /><span className="text-xs uppercase tracking-widest">Filtrar:</span>
+                    <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between mb-6 sm:mb-8 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto min-w-0">
+                            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-bold pr-1 shrink-0">
+                                <Filter size={15} /><span className="text-xs uppercase tracking-widest">Filtrar:</span>
                             </div>
                             {TABS.map(tab => (
                                 <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                                    className={`px-5 py-2 text-sm font-bold rounded-xl transition-all whitespace-nowrap shadow-sm border ${activeTab === tab.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white dark:bg-slate-800  text-slate-600 dark:text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 hover:bg-white'}`}>
-                                    {tab.label} <span className={`ml-1.5 px-2 py-0.5 rounded-md text-xs ${activeTab === tab.id ? 'bg-white/20' : 'bg-slate-100'}`}>{tab.count}</span>
+                                    className={`px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap shadow-sm border ${activeTab === tab.id ? 'bg-slate-900 text-white border-slate-900 dark:bg-primary-600 dark:border-primary-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'}`}>
+                                    {tab.label} <span className={`ml-1 px-1.5 py-0.5 rounded-md text-xs ${activeTab === tab.id ? 'bg-white/20' : 'bg-slate-100 dark:bg-slate-700'}`}>{tab.count}</span>
                                 </button>
                             ))}
                         </div>
@@ -151,18 +151,18 @@ function GestionUsuarios() {
                             <div className={`${glassCard} flex flex-col items-center justify-center py-24 text-center border-dashed border-slate-300/60`}>
                                 <div className="w-20 h-20 bg-slate-50 dark:bg-slate-500/10 rounded-full flex items-center justify-center mb-4 border border-slate-200 dark:border-slate-700 shadow-inner"><Users className="w-10 h-10 text-slate-300 dark:text-slate-600" /></div>
                                 <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Sin resultados</h3>
-                                <p className="text-sm text-slate-500 dark:text-slate-400 dark:text-slate-500">Ajusta los filtros de búsqueda.</p>
+                                <p className="text-sm text-slate-500 dark:text-slate-400">Ajusta los filtros de búsqueda.</p>
                             </div>
                         ) : filteredUsers.map(user => (
-                            <div key={user.id} className={`user-item ${glassCard} p-6 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 ${!user.active ? 'opacity-60 grayscale' : ''}`}>
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                    <div className="flex gap-4">
-                                        <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex-shrink-0 flex items-center justify-center font-black text-indigo-600 dark:text-indigo-400 text-lg shadow-sm">
+                            <div key={user.id} className={`user-item ${glassCard} p-4 sm:p-6 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 ${!user.active ? 'opacity-60 grayscale' : ''}`}>
+                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
+                                    <div className="flex gap-3 sm:gap-4 min-w-0">
+                                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex-shrink-0 flex items-center justify-center font-black text-indigo-600 dark:text-indigo-400 text-lg shadow-sm">
                                             {(user.name || user.nombre || 'U').charAt(0).toUpperCase()}
                                         </div>
-                                        <div>
-                                            <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-                                                <h3 className="text-base font-black text-slate-900 dark:text-white">{user.name || user.nombre || 'Usuario'}</h3>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                                <h3 className="text-base font-black text-slate-900 dark:text-white break-words">{user.name || user.nombre || 'Usuario'}</h3>
                                                 <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black tracking-widest uppercase border ${ROLE_BADGE[user.role || user.rol] || 'bg-slate-50 dark:bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}>
                                                     {ROLE_LABELS[user.role || user.rol] || user.role || user.rol}
                                                 </span>
@@ -171,15 +171,15 @@ function GestionUsuarios() {
                                                     {(user.active ?? user.activo) ? 'Activo' : 'Inactivo'}
                                                 </div>
                                             </div>
-                                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">{user.email || user.correo}</p>
-                                            <div className="flex items-center gap-6 text-xs text-slate-400 dark:text-slate-500">
+                                            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2 break-all">{user.email || user.correo}</p>
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 dark:text-slate-500">
                                                 <span><strong className="font-bold text-slate-500 dark:text-slate-400">Último acceso:</strong> {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString('es-CO') : 'Reciente'}</span>
                                                 <span><strong className="font-bold text-slate-500 dark:text-slate-400">Registro:</strong> {(user.registeredAt || user.createdAt || user.fechaCreacion) ? new Date(user.registeredAt || user.createdAt || user.fechaCreacion).toLocaleDateString('es-CO') : 'Reciente'}</span>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-3 shrink-0">
+                                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
                                         <div className="flex items-center gap-2">
                                             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 hidden sm:block">Rol:</span>
                                             <select value={user.role || user.rol || 'cliente'} onChange={e => handleRoleChange(user.id, e.target.value)} className={`border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-3 py-2 outline-none focus:border-indigo-300 cursor-pointer`}>

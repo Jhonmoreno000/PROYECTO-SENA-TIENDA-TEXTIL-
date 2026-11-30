@@ -620,25 +620,27 @@ function LayoutPanel({ children, title, links, subtitle }) {
             </aside>
 
             {/* ===== ÁREA DE CONTENIDO PRINCIPAL ===== */}
-            <div className="flex-1 flex flex-col min-w-0 bg-gray-50/50 dark:bg-slate-900/50">
+            <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip bg-gray-50/50 dark:bg-slate-900/50">
                 {/* Encabezado móvil (solo visible en pantallas pequeñas) */}
-                <header className="bg-white/25 dark:bg-slate-900/25 backdrop-blur-2xl border-b border-gray-200/20 dark:border-slate-800/20 h-16 flex items-center justify-between px-4 lg:hidden sticky top-0 z-40">
-                    <div className="flex items-center gap-3">
+                <header className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-2xl border-b border-gray-200/40 dark:border-slate-800/40 h-16 flex items-center justify-between gap-2 px-4 lg:hidden sticky top-0 z-40">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                         <button
                             onClick={() => setSidebarOpen(true)}
-                            className="p-2 -ml-2 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-800 transition-colors"
+                            className="p-2 -ml-2 rounded-lg shrink-0 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-800 transition-colors"
+                            aria-label="Abrir menú"
                         >
                             {/* Menu: ícono de hamburguesa para abrir sidebar móvil */}
-                            <Menu className="w-7 h-7 text-gray-600 dark:text-gray-300" />
+                            <Menu className="w-6 h-6 text-gray-600 dark:text-gray-300" />
                         </button>
-                        <span className="font-display font-bold text-lg text-gray-900 dark:text-white truncate">
+                        <span className="font-display font-bold text-base sm:text-lg text-gray-900 dark:text-white truncate">
                             {title}
                         </span>
                     </div>
                     {/* Botón de búsqueda en móvil */}
                     <button
                         onClick={() => setCmdOpen(true)}
-                        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 shadow-sm border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        className="p-2 shrink-0 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 shadow-sm border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        aria-label="Buscar"
                     >
                         {/* Search: lupa de búsqueda en header móvil */}
                         <Search className="w-5 h-5 text-gray-500 dark:text-gray-400" />
@@ -646,8 +648,8 @@ function LayoutPanel({ children, title, links, subtitle }) {
                 </header>
 
                 {/* Contenido de la página */}
-                <main ref={mainContentRef} className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-                    <div className="max-w-7xl mx-auto">
+                <main ref={mainContentRef} className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden min-w-0">
+                    <div className="max-w-7xl mx-auto w-full min-w-0">
                         {/* Encabezado de escritorio con título */}
                         <div className="hidden lg:flex items-center justify-between mb-8">
                             <div>

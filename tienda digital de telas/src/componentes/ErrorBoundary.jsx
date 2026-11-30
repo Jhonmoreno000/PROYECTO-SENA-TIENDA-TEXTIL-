@@ -15,8 +15,26 @@ export class ErrorBoundary extends React.Component {
         return { hasError: true, error };
     }
 
+    componentDidUpdate(prevProps) {
+        if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+            this.setState({ hasError: false, error: null });
+        }
+    }
+
     componentDidCatch(error, errorInfo) {
         console.error('ErrorBoundary capturó una excepción no controlada:', error, errorInfo);
+        const msg = String(error?.message || '');
+        const isChunkError =
+            msg.includes('Failed to fetch dynamically imported module') ||
+            msg.includes('Importing a module script failed') ||
+            msg.includes('Loading chunk');
+        if (isChunkError && typeof window !== 'undefined') {
+            const key = `ddtextil_chunk_retry_${window.location.pathname}`;
+            if (!window.sessionStorage.getItem(key)) {
+                window.sessionStorage.setItem(key, '1');
+                window.location.reload();
+            }
+        }
     }
 
     handleRetry = () => {
