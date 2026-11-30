@@ -131,7 +131,26 @@ public final class MigradorEsquemaPagos {
             "ALTER TABLE items_pedido ADD COLUMN IF NOT EXISTS rollo_id INTEGER REFERENCES rollos_textil(id) ON DELETE SET NULL",
             "CREATE INDEX IF NOT EXISTS idx_items_pedido_retazo_id ON items_pedido(retazo_id)",
             "ALTER TABLE items_carrito ADD COLUMN IF NOT EXISTS tipo_item VARCHAR(20) DEFAULT 'TELA'",
-            "ALTER TABLE items_carrito ADD COLUMN IF NOT EXISTS retazo_id INTEGER REFERENCES retazos(id) ON DELETE SET NULL"
+            "ALTER TABLE items_carrito ADD COLUMN IF NOT EXISTS retazo_id INTEGER REFERENCES retazos(id) ON DELETE SET NULL",
+
+            // 31. Saneamiento idempotente de codificación UTF-8 y ortografía en catálogo, categorías y carrusel
+            "UPDATE categorias SET nombre = 'Algodón' WHERE nombre = 'Algodon' AND NOT EXISTS (SELECT 1 FROM categorias c2 WHERE c2.nombre = 'Algodón')",
+            "UPDATE categorias SET nombre = 'Poliéster' WHERE nombre = 'Poliester' AND NOT EXISTS (SELECT 1 FROM categorias c2 WHERE c2.nombre = 'Poliéster')",
+            "UPDATE diapositivas_carrusel SET " +
+            "  titulo = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(titulo, 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ'), " +
+            "  subtitulo = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(subtitulo, 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ') " +
+            "WHERE titulo LIKE '%Ã%' OR subtitulo LIKE '%Ã%'",
+            "UPDATE productos SET " +
+            "  nombre = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(nombre, 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ'), " +
+            "  material = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(material, ''), 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ'), " +
+            "  descripcion = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(descripcion, ''), 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ'), " +
+            "  cuidados = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(cuidados, ''), 'Ã³', 'ó'), 'Ã¡', 'á'), 'Ã©', 'é'), 'Ã­', 'í'), 'Ãº', 'ú'), 'Ã±', 'ñ') " +
+            "WHERE nombre LIKE '%Ã%' OR material LIKE '%Ã%' OR descripcion LIKE '%Ã%' OR cuidados LIKE '%Ã%'",
+            "UPDATE productos SET " +
+            "  material = REPLACE(REPLACE(REPLACE(material, 'Algodon', 'Algodón'), 'organico', 'orgánico'), 'Poliester', 'Poliéster'), " +
+            "  descripcion = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(descripcion, 'algodon', 'algodón'), 'Algodon', 'Algodón'), 'pequenos', 'pequeños'), 'panuelos', 'pañuelos'), 'clasica', 'clásica'), 'calida', 'cálida'), 'tenir', 'teñir'), 'ultima', 'última'), 'bebe', 'bebé'), 'edicion', 'edición'), " +
+            "  cuidados = REPLACE(REPLACE(REPLACE(cuidados, 'maquina', 'máquina'), 'frio', 'frío'), 'unicamente', 'únicamente') " +
+            "WHERE id <= 13"
         };
 
         try (Connection con = Conexion.obtenerConexion(); Statement st = con.createStatement()) {
