@@ -9,20 +9,13 @@ import java.util.List;
 import infraestructura.configuracion.Conexion;
 import dominio.modelos.ItemCarrito;
 
-/**
- * DAO para el carrito de compras.
- * Gestiona las operaciones CRUD sobre la tabla `items_carrito` en PostgreSQL.
- */
+// DAO para el carrito de compras.
 public class CarritoDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de carrito de compras.
-     */
+    // Constructor por defecto del DAO de carrito.
     public CarritoDAO() {}
 
-    /**
-     * Obtiene el usuario propietario de un ítem del carrito para prevenir ataques IDOR.
-     */
+    // Obtiene el usuario propietario de un ítem del carrito para prevenir ataques IDOR.
     public int obtenerPropietarioItem(int idItem) {
         String consulta = "SELECT usuario_id FROM items_carrito WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -39,12 +32,7 @@ public class CarritoDAO {
         return -1;
     }
 
-    /**
-     * Recupera todos los artículos del carrito pertenecientes a un usuario junto con el detalle del producto.
-     *
-     * @param idUsuario Identificador único del usuario (`int`).
-     * @return Lista (`List<ItemCarrito>`) de artículos en el carrito.
-     */
+    // Lista items del carrito de un usuario con datos del producto.
     public List<ItemCarrito> obtenerCarritoPorUsuario(int idUsuario) {
         List<ItemCarrito> items = new ArrayList<>();
         String consulta = "SELECT ci.*, p.nombre as product_name, p.precio as product_price, " +
@@ -79,14 +67,7 @@ public class CarritoDAO {
         return items;
     }
 
-    /**
-     * Agrega un producto al carrito o incrementa su metraje si ya existe para el usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param idProducto Identificador del producto (`int`).
-     * @param cantidad Cantidad en metros a agregar (`double`).
-     * @return `true` si la operación afectó filas; `false` en caso contrario.
-     */
+    // Inserta o suma metraje de un item en items_carrito.
     public boolean agregarAlCarrito(int idUsuario, int idProducto, double cantidad) {
         if (cantidad <= 0) {
             return false;
@@ -105,25 +86,12 @@ public class CarritoDAO {
         }
     }
 
-    /**
-     * Sobrecarga de compatibilidad para agregar una cantidad entera de metros al carrito.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @param idProducto Identificador del producto (`int`).
-     * @param cantidad Cantidad entera de metros (`int`).
-     * @return `true` si se agregó correctamente.
-     */
+    // Sobrecarga entera: agrega producto al carrito.
     public boolean agregarAlCarrito(int idUsuario, int idProducto, int cantidad) {
         return agregarAlCarrito(idUsuario, idProducto, (double) cantidad);
     }
 
-    /**
-     * Actualiza la cantidad en metros de un ítem específico del carrito.
-     *
-     * @param idItem Identificador de la fila en `items_carrito` (`int`).
-     * @param cantidad Nueva cantidad en metros (`double`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza metraje (decimal) de un item del carrito.
     public boolean actualizarCantidad(int idItem, double cantidad) {
         if (cantidad <= 0) {
             return eliminarDelCarrito(idItem);
@@ -140,23 +108,12 @@ public class CarritoDAO {
         }
     }
 
-    /**
-     * Sobrecarga de compatibilidad para actualizar una cantidad entera en el carrito.
-     *
-     * @param idItem Identificador del ítem (`int`).
-     * @param cantidad Nueva cantidad entera (`int`).
-     * @return `true` si se actualizó correctamente.
-     */
+    // Sobrecarga entera: actualiza cantidad del item.
     public boolean actualizarCantidad(int idItem, int cantidad) {
         return actualizarCantidad(idItem, (double) cantidad);
     }
 
-    /**
-     * Elimina un ítem específico del carrito por su identificador.
-     *
-     * @param idItem Identificador del ítem (`int`).
-     * @return `true` si se eliminó el registro; `false` en caso contrario.
-     */
+    // Elimina item individual de items_carrito.
     public boolean eliminarDelCarrito(int idItem) {
         String consulta = "DELETE FROM items_carrito WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -169,12 +126,7 @@ public class CarritoDAO {
         }
     }
 
-    /**
-     * Vacía todos los artículos del carrito pertenecientes a un usuario.
-     *
-     * @param idUsuario Identificador del usuario (`int`).
-     * @return `true` si la operación se ejecutó sin errores SQL; `false` en caso de fallo.
-     */
+    // Vacia todo el carrito de un usuario.
     public boolean vaciarCarrito(int idUsuario) {
         String consulta = "DELETE FROM items_carrito WHERE usuario_id = ?";
         try (Connection con = Conexion.obtenerConexion();

@@ -20,37 +20,27 @@ import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Controlador HTTP para la gestión de inventario ERP, lotes, rollos textiles, corte de tela,
- * eventos de merma, umbrales de stock, métricas de ventas, banner global y etiquetas de bodega.
- */
+// Controlador HTTP de inventario ERP, lotes, rollos, corte, etiquetas y mermas.
 public class ManejadorInventario extends ManejadorBase {
-    /** Objeto de acceso a datos de inventario y métricas (`InventarioDAO`). */
     private final InventarioDAO dao = new InventarioDAO();
-    /** Objeto de acceso a datos para alertas persistentes hacia vendedores (`TiendaVendedorDAO`). */
     private final TiendaVendedorDAO tiendaDAO = new TiendaVendedorDAO();
-    /** Serializador JSON (`Gson`). */
     private final Gson gson = new Gson();
-    /** Servicio generador de etiquetas vectoriales SVG y HTML (`ServicioEtiquetasBodega`). */
     private final ServicioEtiquetasBodega servicioEtiquetas = new ServicioEtiquetasBodega();
-    /** Servicio de dominio para validación y cálculo de corte textil (`ServicioCorteTextil`). */
     private final ServicioCorteTextil servicioCorte = new ServicioCorteTextil();
 
-    /**
-     * Enruta las peticiones `GET`, `POST` y `PUT` hacia los manejadores específicos de inventario y métricas.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Despacha GET, POST y PUT sobre /api/inventario/*, /api/metricas/* y /api/banner.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
+        // Rutas GET de consulta ERP, bodega y etiquetas
         if ("GET".equalsIgnoreCase(metodo)) {
             manejarGet(ruta, intercambio);
+        // Rutas POST de registro operativo y alertas admin
         } else if ("POST".equalsIgnoreCase(metodo)) {
             manejarPost(ruta, intercambio);
+        // Rutas PUT de actualizacion de lotes, umbrales y banner
         } else if ("PUT".equalsIgnoreCase(metodo)) {
             manejarPut(ruta, intercambio);
         } else {
@@ -58,16 +48,11 @@ public class ManejadorInventario extends ManejadorBase {
         }
     }
 
-    /**
-     * Procesa las consultas `GET` de lotes, rollos, mermas, umbrales, métricas, actividad, banner y etiquetas.
-     *
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si falla la consulta o envío de la respuesta.
-     */
+    // Maneja consultas GET de lotes, rollos, mermas, etiquetas QR y metricas.
     private void manejarGet(String ruta, HttpExchange intercambio) throws Exception {
         if (ruta.endsWith("/batches") || ruta.endsWith("/lotes")) {
             enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerTodosLosLotes()));
+        // GET /api/inventario/rollos: lista rollos fisicos
         } else if (ruta.endsWith("/rolls") || ruta.endsWith("/rollos")) {
             enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerTodosLosRollos()));
         } else if (ruta.endsWith("/waste") || ruta.endsWith("/mermas")) {
@@ -86,8 +71,11 @@ public class ManejadorInventario extends ManejadorBase {
             enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerInventarioTelasErp()));
         } else if (ruta.equals("/api/activity") || ruta.equals("/api/actividad")) {
             enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerActividadReciente()));
+        } else if (ruta.endsWith("/auditoria") || ruta.endsWith("/audit")) {
+            enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerAuditoriaSistema()));
         } else if (ruta.equals("/api/banner")) {
             enviarRespuestaJson(intercambio, 200, gson.toJson(dao.obtenerBanner()));
+        // GET /api/inventario/etiqueta: genera etiqueta termica QR
         } else if (ruta.contains("/label") || ruta.contains("/etiqueta")) {
             java.net.URI uri = intercambio.getRequestURI();
             String query = uri.getQuery();
@@ -148,13 +136,7 @@ public class ManejadorInventario extends ManejadorBase {
         }
     }
 
-    /**
-     * Procesa las peticiones `POST` para registrar nuevos lotes, eventos de merma, cortes de rollo y actividades.
-     *
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si falla el procesamiento o la persistencia.
-     */
+    // Maneja POST de lotes, rollos, corte Best-Fit, mermas y alertas admin.
     private void manejarPost(String ruta, HttpExchange intercambio) throws Exception {
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
@@ -192,6 +174,7 @@ public class ManejadorInventario extends ManejadorBase {
             boolean exito = dao.agregarRollo(rollo);
             enviarRespuestaJson(intercambio, exito ? 200 : 500,
                     exito ? "{\"success\":true,\"id\":" + rollo.getId() + "}" : "{\"success\":false}");
+        // POST /api/inventario/corte: ejecuta corte continuo Best-Fit
         } else if (ruta.endsWith("/cut") || ruta.endsWith("/corte")) {
             JsonObject json = JsonParser.parseString(cuerpo).getAsJsonObject();
             String codigoRollo = json.has("rollCode") ? json.get("rollCode").getAsString()
@@ -265,13 +248,7 @@ public class ManejadorInventario extends ManejadorBase {
         }
     }
 
-    /**
-     * Procesa las peticiones `PUT` para actualizar metrajes de lotes, umbrales de alerta o el banner global.
-     *
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @throws Exception Si falla la actualización.
-     */
+    // Maneja PUT de lotes, umbrales de stock y banner global.
     private void manejarPut(String ruta, HttpExchange intercambio) throws Exception {
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
         JsonObject json;
@@ -333,10 +310,7 @@ public class ManejadorInventario extends ManejadorBase {
         }
     }
 
-    /**
-     * Control antifraude: impide que administradores o terceros alteren lotes, rollos, cortes o mermas.
-     * Solo el vendedor propietario autenticado puede modificar su propio inventario.
-     */
+    // Bloqueo antifraude: solo vendedor propietario modifica sus lotes/rollos/cortes.
     private boolean verificarPropietarioVendedorAntifraude(
             HttpExchange intercambio,
             Integer idProductoOpcional,
@@ -375,9 +349,7 @@ public class ManejadorInventario extends ManejadorBase {
         return true;
     }
 
-    /**
-     * Endpoint administrativo: envía una notificación persistente de stock bajo al vendedor correspondiente.
-     */
+    // POST /api/inventario/notificar-stock: envia alerta persistente de stock al vendedor.
     private void manejarNotificarStockBajo(HttpExchange intercambio, String cuerpo) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -446,9 +418,7 @@ public class ManejadorInventario extends ManejadorBase {
         enviarRespuestaJson(intercambio, 201, gson.toJson(resp));
     }
 
-    /**
-     * Endpoint administrativo: calcula las métricas reales de mermas de un vendedor desde PostgreSQL y le envía su reporte.
-     */
+    // POST /api/inventario/enviar-reporte-mermas: envia metricas reales de merma al vendedor.
     private void manejarEnviarReporteMermas(HttpExchange intercambio, String cuerpo) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -519,6 +489,7 @@ public class ManejadorInventario extends ManejadorBase {
         enviarRespuestaJson(intercambio, 201, gson.toJson(resp));
     }
 
+    // Traduce codigo de causa de merma a etiqueta en espanol.
     private String traducirCausaMerma(String causa) {
         if (causa == null) return "Sin clasificar";
         return switch (causa.trim().toLowerCase()) {

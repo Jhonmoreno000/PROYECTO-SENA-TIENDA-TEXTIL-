@@ -17,24 +17,18 @@ import dominio.modelos.PerfilVendedor;
 import dominio.modelos.ResenaVendedor;
 import infraestructura.configuracion.Conexion;
 
-/**
- * DAO para gestionar los perfiles públicos de tiendas de vendedores (`perfiles_vendedor`),
- * sus reseñas (`resenas_vendedor`) y alertas inteligentes de oportunidad (`alertas_vendedor`).
- */
+// DAO JDBC de perfiles de tienda, resenas de vendedor y alertas inteligentes.
 public class TiendaVendedorDAO {
 
+    // Constructor por defecto del DAO de tiendas.
     public TiendaVendedorDAO() {}
 
-    /**
-     * Lista todas las tiendas de vendedores activos ordenadas por calificación real y ventas.
-     */
+    // Lista tiendas activas excluyendo productos exclusivos.
     public List<PerfilVendedor> listarTiendas() {
         return listarTiendas(false);
     }
 
-    /**
-     * Lista todas las tiendas de vendedores activos con conteo real de telas visibles según acceso VIP.
-     */
+    // Lista tiendas activas con conteo real de telas visibles (VIP/publico).
     public List<PerfilVendedor> listarTiendas(boolean incluirExclusivos) {
         List<PerfilVendedor> tiendas = new ArrayList<>();
         String filtroExclusivo = incluirExclusivos ? "" : " AND COALESCE(p.es_exclusivo, false) = false";
@@ -64,16 +58,12 @@ public class TiendaVendedorDAO {
         return tiendas;
     }
 
-    /**
-     * Obtiene el perfil completo de tienda de un vendedor específico.
-     */
+    // Consulta perfil de tienda incluyendo exclusivos.
     public PerfilVendedor obtenerPerfilTienda(int idVendedor) {
         return obtenerPerfilTienda(idVendedor, true);
     }
 
-    /**
-     * Obtiene el perfil completo de tienda de un vendedor específico con conteo real de productos visibles.
-     */
+    // Consulta perfil de tienda por ID con filtro de productos exclusivos.
     public PerfilVendedor obtenerPerfilTienda(int idVendedor, boolean incluirExclusivos) {
         String filtroExclusivo = incluirExclusivos ? "" : " AND COALESCE(p.es_exclusivo, false) = false";
         String sql = "SELECT u.id AS vendedor_id, u.nombre AS nombre_vendedor, u.correo AS correo_vendedor, u.telefono AS telefono_vendedor, " +
@@ -103,9 +93,7 @@ public class TiendaVendedorDAO {
         return null;
     }
 
-    /**
-     * Crea o actualiza el perfil público estilo Facebook del vendedor autenticado.
-     */
+    // UPSERT del perfil publico de tienda (incluye almacenamiento de avatar/portada).
     public boolean actualizarPerfilTienda(int idVendedor, PerfilVendedor datos) {
         if (datos == null || idVendedor <= 0) return false;
 
@@ -154,9 +142,7 @@ public class TiendaVendedorDAO {
         }
     }
 
-    /**
-     * Lista las reseñas directas emitidas hacia un vendedor.
-     */
+    // Lista resenas directas de una tienda.
     public List<ResenaVendedor> obtenerResenasVendedor(int idVendedor) {
         List<ResenaVendedor> lista = new ArrayList<>();
         String sql = "SELECT rv.*, u.nombre AS nombre_usuario " +
@@ -188,9 +174,7 @@ public class TiendaVendedorDAO {
         return lista;
     }
 
-    /**
-     * Registra o actualiza la reseña hacia un vendedor y recalcula su calificación promedio.
-     */
+    // Registra resena hacia vendedor y recalcula promedio de tienda.
     public boolean guardarResenaVendedor(ResenaVendedor resena) {
         String sqlUpsert = "INSERT INTO resenas_vendedor (vendedor_id, usuario_id, pedido_id, calificacion, comentario) " +
                 "VALUES (?, ?, ?, ?, ?) " +
@@ -244,9 +228,7 @@ public class TiendaVendedorDAO {
         }
     }
 
-    /**
-     * Genera alertas dinámicas de mercado (competencia + clientes frecuentes VIP) y devuelve las alertas del vendedor.
-     */
+    // Genera alertas de oportunidad y retorna alertas vigentes del vendedor.
     public List<AlertaVendedor> obtenerYGenerarAlertasVendedor(int idVendedor) {
         generarAlertasDinamicas(idVendedor);
         List<AlertaVendedor> alertas = new ArrayList<>();
@@ -286,9 +268,7 @@ public class TiendaVendedorDAO {
         return alertas;
     }
 
-    /**
-     * Marca una alerta como leída/aplicada para el vendedor propietario.
-     */
+    // Marca alerta como leida validando vendedor propietario.
     public boolean marcarAlertaAplicada(int idAlerta, int idVendedor, boolean aplicada) {
         String sql = "UPDATE alertas_vendedor SET leida = true, aplicada = ? WHERE id = ? AND vendedor_id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -303,11 +283,7 @@ public class TiendaVendedorDAO {
         }
     }
 
-    /**
-     * Inserta una alerta oficial administrativa (auditoría, stock bajo o reporte de mermas) en `alertas_vendedor`.
-     *
-     * @return Identificador generado de la alerta, o `-1` si ocurrió un error.
-     */
+    // Inserta alerta oficial de auditoria, stock o mermas para un vendedor.
     public int crearAlertaAdministrativa(
             int idVendedor,
             Integer idProducto,
@@ -349,13 +325,11 @@ public class TiendaVendedorDAO {
         return -1;
     }
 
-    /**
-     * Analiza oportunidades de clientes frecuentes VIP y competencia de precios para alertar al vendedor.
-     */
+    // Analiza clientes VIP y competencia de precio para generar alertas al vendedor.
     private void generarAlertasDinamicas(int idVendedor) {
         if (idVendedor <= 0) return;
 
-        // 1. Sugerir activar Tela Exclusiva cuando el vendedor tiene telas bien valoradas sin exclusividad activa
+        // Regla 1: sugiere activar Tela Exclusiva si tiene calificacion >= 4.0
         String sqlSugVip = "INSERT INTO alertas_vendedor (vendedor_id, producto_id, tipo_alerta, titulo, mensaje, sugerencia_accion, descuento_sugerido) " +
                 "SELECT ?, p.id, 'demanda_vip', " +
                 "'Activa Exclusividad VIP en ' || p.nombre, " +
@@ -366,7 +340,7 @@ public class TiendaVendedorDAO {
                 "AND NOT EXISTS (SELECT 1 FROM alertas_vendedor a WHERE a.vendedor_id = ? AND a.producto_id = p.id AND a.tipo_alerta = 'demanda_vip' AND a.aplicada = false) " +
                 "ORDER BY p.metros_vendidos DESC, p.calificacion_promedio DESC LIMIT 1";
 
-        // 2. Detectar si un competidor tiene un precio menor en la misma categoría -> sugerir promoción
+        // Regla 2: detecta precio inferior de competencia en la misma categoria
         String sqlCompetencia = "INSERT INTO alertas_vendedor (vendedor_id, producto_id, tipo_alerta, titulo, mensaje, sugerencia_accion, descuento_sugerido) " +
                 "SELECT ?, p.id, 'competencia_precio', " +
                 "'Alerta de competencia en ' || p.nombre, " +
@@ -396,6 +370,7 @@ public class TiendaVendedorDAO {
         }
     }
 
+    // Mapea ResultSet a PerfilVendedor con valores por defecto seguros.
     private PerfilVendedor mapearPerfil(ResultSet rs) throws SQLException {
         PerfilVendedor p = new PerfilVendedor();
         int idVendedor = rs.getInt("vendedor_id");
@@ -428,6 +403,7 @@ public class TiendaVendedorDAO {
         return p;
     }
 
+    // Decodifica data URI Base64 valida a archivo en /uploads o retorna URL directa.
     private String procesarImagenOUrl(String entrada, String prefijoArchivo) {
         if (entrada == null || entrada.isBlank()) return null;
         String valor = entrada.trim();
@@ -459,6 +435,7 @@ public class TiendaVendedorDAO {
         }
     }
 
+    // Verifica firma binaria (magic bytes) PNG/JPEG/GIF/WEBP.
     private boolean esImagenValida(byte[] bytes) {
         if (bytes == null || bytes.length < 12) return false;
         boolean esPng = (bytes[0] & 0xFF) == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;

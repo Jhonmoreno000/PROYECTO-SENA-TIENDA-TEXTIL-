@@ -12,31 +12,18 @@ import infraestructura.seguridad.ProtectorFuerzaBruta;
 
 import java.nio.charset.StandardCharsets;
 
-/**
- * Controlador HTTP para las operaciones de autenticación, registro con Habeas Data e inicio de sesión SSO.
- */
+// Controlador HTTP de autenticacion (/api/iniciar-sesion, /registro, /sso).
 public class ManejadorAutenticacion extends ManejadorBase {
-    /** Servicio de aplicación encargado de las reglas de negocio de autenticación (`ServicioAutenticacion`). */
     private final ServicioAutenticacion servicioAutenticacion;
-    /** Serializador JSON de objetos de dominio (`Gson`). */
     private final Gson gson;
 
-    /**
-     * Construye el manejador de autenticación inyectando el servicio de aplicación correspondiente.
-     *
-     * @param servicioAutenticacion Instancia de `ServicioAutenticacion`.
-     */
+    // Constructor con inyeccion de ServicioAutenticacion.
     public ManejadorAutenticacion(ServicioAutenticacion servicioAutenticacion) {
         this.servicioAutenticacion = servicioAutenticacion;
         this.gson = new Gson();
     }
 
-    /**
-     * Procesa las peticiones `POST` dirigidas a `/login`, `/iniciar-sesion`, `/register`, `/registro` y `/sso`.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento de la solicitud.
-     */
+    // Enruta POST de login local, registro cliente y SSO OAuth2.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         if (!"POST".equals(intercambio.getRequestMethod())) {
@@ -60,12 +47,13 @@ public class ManejadorAutenticacion extends ManejadorBase {
             return;
         }
 
+        // POST /api/iniciar-sesion | /login: autentica credenciales
         if (ruta.endsWith("/login") || ruta.endsWith("/iniciar-sesion")) {
             String correo = extraerTexto(jsonObjeto, "email", extraerTexto(jsonObjeto, "correo", null));
             String contrasena = extraerTexto(jsonObjeto, "password", extraerTexto(jsonObjeto, "contrasena", null));
             String ipCliente = obtenerIpCliente(intercambio);
 
-            // Verificación de bloqueo preventivo por fuerza bruta (Account Lockout Policy)
+            // Verifica bloqueo por fuerza bruta antes de autenticar.
             if (ProtectorFuerzaBruta.estaBloqueado(correo) || ProtectorFuerzaBruta.estaBloqueado(ipCliente)) {
                 long segundosRestantes = Math.max(
                     ProtectorFuerzaBruta.obtenerSegundosRestantesBloqueo(correo),
@@ -91,6 +79,7 @@ public class ManejadorAutenticacion extends ManejadorBase {
                 throw e;
             }
 
+        // POST /api/registro | /register: registra nuevo cliente
         } else if (ruta.endsWith("/register") || ruta.endsWith("/registro")) {
             String nombre = extraerTexto(jsonObjeto, "name", extraerTexto(jsonObjeto, "nombre", null));
             String correo = extraerTexto(jsonObjeto, "email", extraerTexto(jsonObjeto, "correo", null));
@@ -108,6 +97,7 @@ public class ManejadorAutenticacion extends ManejadorBase {
             servicioAutenticacion.registrarCliente(nombre, correo, contrasena, aceptaHabeasData);
             enviarRespuestaJson(intercambio, 201, "{\"success\": true, \"message\": \"Usuario registrado exitosamente con consentimiento de Habeas Data\"}");
 
+        // POST /api/autenticacion/sso: valida token OAuth2 externo
         } else if (ruta.endsWith("/sso")) {
             String proveedor = extraerTexto(jsonObjeto, "proveedor", extraerTexto(jsonObjeto, "provider", null));
             String token = extraerTexto(jsonObjeto, "token", extraerTexto(jsonObjeto, "accessToken", null));
@@ -132,14 +122,7 @@ public class ManejadorAutenticacion extends ManejadorBase {
         }
     }
 
-    /**
-     * Extrae una propiedad de texto de un objeto JSON o devuelve el valor por defecto si no existe.
-     *
-     * @param obj             Objeto JSON de entrada (`JsonObject`).
-     * @param clave           Nombre de la propiedad (`String`).
-     * @param valorPorDefecto Valor de respaldo (`String`).
-     * @return Valor de texto extraído o `valorPorDefecto`.
-     */
+    // Helper para extraer propiedad String segura de JsonObject.
     private static String extraerTexto(JsonObject obj, String clave, String valorPorDefecto) {
         if (obj != null && obj.has(clave) && !obj.get(clave).isJsonNull()) {
             return obj.get(clave).getAsString();

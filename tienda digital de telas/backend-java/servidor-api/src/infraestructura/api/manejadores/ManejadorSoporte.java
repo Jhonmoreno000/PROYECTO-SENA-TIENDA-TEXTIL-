@@ -10,22 +10,12 @@ import infraestructura.persistencia.jdbc.SoporteDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para el módulo de soporte al cliente y reportes de errores técnicos.
- * Rutas base: `/api/support` y `/api/soporte`.
- */
+// Controlador HTTP para tickets de soporte y reportes de error (/api/soporte/*).
 public class ManejadorSoporte extends ManejadorBase {
-    /** Objeto de acceso a datos para tickets y reportes (`SoporteDAO`). */
     private final SoporteDAO soporteDAO = new SoporteDAO();
-    /** Serializador JSON (`Gson`). */
     private final Gson gson = new Gson();
 
-    /**
-     * Enruta las solicitudes `GET`, `POST` y `PUT` para consultar, crear o actualizar tickets y reportes de error.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // GET/POST/PUT /api/soporte/{tickets|errores|reportes}.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
@@ -37,6 +27,7 @@ public class ManejadorSoporte extends ManejadorBase {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
+        // GET /api/soporte/{tickets|errores}: lista registros por rol
         if ("GET".equalsIgnoreCase(metodo)) {
             if (esRutaTickets(ruta)) {
                 List<TicketSoporte> tickets = soporteDAO.obtenerTodosLosTickets();
@@ -55,6 +46,7 @@ public class ManejadorSoporte extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 404, "{}");
             }
 
+        // POST /api/soporte/{tickets|errores}: crea ticket o reporte
         } else if ("POST".equalsIgnoreCase(metodo)) {
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
@@ -81,6 +73,7 @@ public class ManejadorSoporte extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 404, "{}");
             }
 
+        // PUT /api/soporte/{tickets|errores}/{id}: actualiza estado (admin)
         } else if ("PUT".equalsIgnoreCase(metodo)) {
             if (!identidad.get().esAdministrador()) {
                 enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden actualizar tickets o reportes.\"}");
@@ -137,22 +130,12 @@ public class ManejadorSoporte extends ManejadorBase {
         }
     }
 
-    /**
-     * Evalúa si la ruta corresponde al subrecurso de tickets de soporte.
-     *
-     * @param ruta Ruta URI (`String`).
-     * @return `true` si corresponde a tickets; `false` en caso contrario.
-     */
+    // Determina si la ruta apunta a tickets de soporte.
     private boolean esRutaTickets(String ruta) {
         return ruta.startsWith("/api/support/tickets") || ruta.startsWith("/api/soporte/tickets");
     }
 
-    /**
-     * Evalúa si la ruta corresponde al subrecurso de reportes de error (`bugs`, `errores` o `reportes`).
-     *
-     * @param ruta Ruta URI (`String`).
-     * @return `true` si corresponde a reportes de error; `false` en caso contrario.
-     */
+    // Determina si la ruta apunta a reportes de error.
     private boolean esRutaReportes(String ruta) {
         return ruta.startsWith("/api/support/bugs")
                 || ruta.startsWith("/api/support/reports")

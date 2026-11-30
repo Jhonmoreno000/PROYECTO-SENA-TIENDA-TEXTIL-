@@ -1,16 +1,12 @@
 package dominio.excepciones;
 
-/**
- * Excepción base para reglas de negocio del Dominio.
- */
+// Excepcion base para reglas de negocio del dominio.
 public class ExcepcionDominio extends RuntimeException {
 
-    /** Identificador de versión para serialización estándar de la excepción (`long`). */
+    // Version de serializacion JVM.
     private static final long serialVersionUID = 1L;
-    /**
-     * Constructor que recibe el mensaje descriptivo del error de regla de negocio.
-     * @param mensaje Mensaje explicativo del error.
-     */
+
+    // Construye excepcion con mensaje descriptivo de regla de negocio.
     public ExcepcionDominio(String mensaje) {
         super(mensaje);
     }

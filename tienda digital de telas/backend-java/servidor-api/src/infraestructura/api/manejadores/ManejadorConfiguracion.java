@@ -9,22 +9,12 @@ import infraestructura.persistencia.jdbc.ConfiguracionDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/**
- * Controlador HTTP para la configuración global del sistema (pares clave-valor) en PostgreSQL.
- * Rutas soportadas: `/api/config` y `/api/configuracion`.
- */
+// Controlador HTTP para configuracion global clave-valor (/api/configuracion).
 public class ManejadorConfiguracion extends ManejadorBase {
-    /** Objeto de acceso a datos de configuración (`ConfiguracionDAO`). */
     private final ConfiguracionDAO configuracionDAO = new ConfiguracionDAO();
-    /** Serializador JSON (`Gson`). */
     private final Gson gson = new Gson();
 
-    /**
-     * Enruta las peticiones `GET` y `POST` para consultar o persistir pares clave-valor de configuración.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error procesando la solicitud.
-     */
+    // GET/POST/PUT /api/configuracion: consulta o persiste parametros (escritura admin).
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
@@ -52,6 +42,7 @@ public class ManejadorConfiguracion extends ManejadorBase {
                 }
             }
 
+        // POST|PUT /api/configuracion: guarda parametro (solo admin)
         } else if ("POST".equalsIgnoreCase(metodo) || "PUT".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {

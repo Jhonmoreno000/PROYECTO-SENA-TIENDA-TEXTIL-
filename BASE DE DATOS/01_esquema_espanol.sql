@@ -1,9 +1,8 @@
 -- ============================================================================
--- ESQUEMA DE BASE DE DATOS EN ESPAÑOL - D&D TEXTIL (PostgreSQL)
--- Generado para el proyecto SENA Tienda Digital de Telas
+-- ESQUEMA DE BASE DE DATOS EN ESPAÑOL - D&D TEXTIL (PostgreSQL 17)
+-- Esquema relacional normalizado (33 tablas)
 -- ============================================================================
 
--- Configuración inicial
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET client_encoding = 'UTF8';
@@ -125,7 +124,8 @@ CREATE TABLE IF NOT EXISTS cupones (
 CREATE TABLE IF NOT EXISTS categorias_cupon (
     id SERIAL PRIMARY KEY,
     cupon_id INTEGER REFERENCES cupones(id) ON DELETE CASCADE,
-    categoria_id INTEGER REFERENCES categorias(id) ON DELETE CASCADE
+    categoria_id INTEGER REFERENCES categorias(id) ON DELETE CASCADE,
+    UNIQUE (cupon_id, categoria_id)
 );
 
 -- 10. TABLA: pedidos
@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
     moneda VARCHAR(3) DEFAULT 'COP',
     wompi_transaccion_id VARCHAR(100),
     pagado_en TIMESTAMP,
+    transportadora VARCHAR(100),
     numero_guia VARCHAR(100),
     grupo_checkout VARCHAR(64),
     porcentaje_comision NUMERIC(5,2) DEFAULT 10.00,
@@ -163,6 +164,8 @@ CREATE TABLE IF NOT EXISTS pedidos (
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     actualizado_en TIMESTAMP
 );
+
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS transportadora VARCHAR(100);
 
 -- 11. TABLA: items_pedido
 CREATE TABLE IF NOT EXISTS items_pedido (
@@ -315,61 +318,6 @@ CREATE TABLE IF NOT EXISTS actividad_reciente (
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Índices en claves foráneas de alta frecuencia de consulta
-CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_id ON pedidos(usuario_id);
-CREATE INDEX IF NOT EXISTS idx_items_pedido_pedido_id ON items_pedido(pedido_id);
-CREATE INDEX IF NOT EXISTS idx_items_carrito_usuario_id ON items_carrito(usuario_id);
-CREATE INDEX IF NOT EXISTS idx_resenas_producto_id ON resenas(producto_id);
-CREATE INDEX IF NOT EXISTS idx_productos_vendedor_id ON productos(vendedor_id);
-CREATE INDEX IF NOT EXISTS idx_imagenes_producto_producto_id ON imagenes_producto(producto_id);
-
--- ============================================================================
--- DATOS INICIALES EN ESPAÑOL
--- ============================================================================
-
-INSERT INTO categorias (nombre, descripcion) VALUES
-('Algodon', 'Telas de alta calidad tipo Algodon'),
-('Seda', 'Telas de alta calidad tipo Seda'),
-('Lino', 'Telas de alta calidad tipo Lino'),
-('Lana', 'Telas de alta calidad tipo Lana'),
-('Poliester', 'Telas de alta calidad tipo Poliester'),
-('Terciopelo', 'Telas de alta calidad tipo Terciopelo'),
-('Dril', 'Telas de alta calidad tipo Dril'),
-('Mezclilla', 'Telas de alta calidad tipo Mezclilla')
-ON CONFLICT (nombre) DO NOTHING;
-
-INSERT INTO usuarios (nombre, correo, telefono, contrasena_hash, rol, activo, tasa_comision) VALUES
-('Anderson Moreno', 'admin@ddtextil.com', '+57 300 100 2030', '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', 'administrador', true, NULL),
-('Carlos Pérez', 'vendedor@ddtextil.com', '+57 301 482 1940', '56976bf24998ca63e35fe4f1e2469b5751d1856003e8d16fef0aafef496ed044', 'vendedor', true, 10.00),
-('María González', 'maria.gonzalez@ddtextil.com', '+57 312 654 8821', '56976bf24998ca63e35fe4f1e2469b5751d1856003e8d16fef0aafef496ed044', 'vendedor', true, 10.00),
-('Juan Cliente', 'cliente@gmail.com', '+57 300 123 4567', '09a31a7001e261ab1e056182a71d3cf57f582ca9a29cff5eb83be0f0549730a9', 'cliente', true, NULL),
-('Cliente Demo', 'cliente@ddtextil.com', '+57 302 705 8951', '09a31a7001e261ab1e056182a71d3cf57f582ca9a29cff5eb83be0f0549730a9', 'cliente', true, NULL),
-('Andrés Restrepo', 'andres.restrepo@hilosdelvalle.com', '+57 318 742 3319', '56976bf24998ca63e35fe4f1e2469b5751d1856003e8d16fef0aafef496ed044', 'vendedor', true, 10.00),
-('Valentina Castro', 'valentina.castro@telasdelcaribe.com', '+57 300 915 4472', '56976bf24998ca63e35fe4f1e2469b5751d1856003e8d16fef0aafef496ed044', 'vendedor', true, 10.00),
-('Camila Ruiz', 'camila.ruiz@correo.com', '+57 315 809 2214', '09a31a7001e261ab1e056182a71d3cf57f582ca9a29cff5eb83be0f0549730a9', 'cliente', true, NULL)
-ON CONFLICT (correo) DO UPDATE SET
-    contrasena_hash = EXCLUDED.contrasena_hash,
-    telefono = COALESCE(NULLIF(usuarios.telefono, ''), EXCLUDED.telefono);
-
-INSERT INTO secciones_inicio (clave, titulo, subtitulo, activo, orden) VALUES
-('nuevas', 'Nuevas Colecciones', 'Lo último en tendencias de moda y textiles', true, 1),
-('exclusivas', 'Telas Exclusivas', 'Materiales de alta costura e importación especial', true, 2),
-('ofertas', 'Ofertas Especiales', 'Descuentos por metraje y liquidación de inventario', true, 3)
-ON CONFLICT (clave) DO NOTHING;
-
-INSERT INTO cupones (codigo, valor_descuento, usos_maximos, activo) VALUES
-('DESCUENTO10', 10.0, 100, true),
-('BIENVENIDA20', 20.0, 50, true)
-ON CONFLICT (codigo) DO NOTHING;
-
-INSERT INTO banner_global (activo, mensaje, tipo_banner)
-SELECT true, '¡Envío gratis en compras superiores a $200.000 COP a todo el país!', 'info'
-WHERE NOT EXISTS (SELECT 1 FROM banner_global);
-
-INSERT INTO configuracion_sistema (clave, valor) VALUES
-('system_config', '{"siteName":"D&D Textil","defaultDarkMode":false,"primaryColor":"#8B5CF6","secondaryColor":"#EC4899","accentColor":"#F59E0B","taxRate":0.19,"shippingCost":15000,"freeShippingThreshold":200000,"lowStockThreshold":20,"maintenanceMode":false}')
-ON CONFLICT (clave) DO NOTHING;
-
 -- 24. TABLA: notificaciones_sistema_erp
 CREATE TABLE IF NOT EXISTS notificaciones_sistema_erp (
     id SERIAL PRIMARY KEY,
@@ -434,24 +382,53 @@ CREATE TABLE IF NOT EXISTS direcciones_usuario (
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_pedidos_referencia_pago ON pedidos(referencia_pago);
-CREATE INDEX IF NOT EXISTS idx_eventos_wompi_referencia ON eventos_pago_wompi(referencia_pago);
-CREATE INDEX IF NOT EXISTS idx_direcciones_usuario_id ON direcciones_usuario(usuario_id);
-CREATE INDEX IF NOT EXISTS idx_rollos_textil_producto_id ON rollos_textil(producto_id);
+-- 29. TABLA: perfiles_vendedor
+CREATE TABLE IF NOT EXISTS perfiles_vendedor (
+    vendedor_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+    nombre_tienda VARCHAR(120) NOT NULL,
+    slug_tienda VARCHAR(140) UNIQUE,
+    descripcion_bio TEXT,
+    url_avatar TEXT,
+    url_portada TEXT,
+    ciudad VARCHAR(80) DEFAULT 'Bogotá',
+    pais VARCHAR(80) DEFAULT 'Colombia',
+    especialidad VARCHAR(120) DEFAULT 'Textiles de Alta Calidad',
+    verificado BOOLEAN DEFAULT true,
+    politica_envio TEXT DEFAULT 'Despachos nacionales en 24-48 horas hábiles.',
+    calificacion_promedio NUMERIC(3,2) DEFAULT 0.00,
+    total_resenas INTEGER DEFAULT 0,
+    total_ventas_metros NUMERIC(12,2) DEFAULT 0.00,
+    actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- Índices compuestos para optimización de alto rendimiento y eliminación de contención
-CREATE INDEX IF NOT EXISTS idx_productos_activo_id ON productos(activo, id);
-CREATE INDEX IF NOT EXISTS idx_productos_activo_vendedor ON productos(activo, vendedor_id);
-CREATE INDEX IF NOT EXISTS idx_productos_activo_destacado ON productos(activo, destacado);
-CREATE INDEX IF NOT EXISTS idx_imagenes_producto_prod_orden ON imagenes_producto(producto_id, orden_visualizacion);
-CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_estado ON pedidos(usuario_id, estado);
-CREATE INDEX IF NOT EXISTS idx_rollos_textil_prod_estado_rem ON rollos_textil(producto_id, estado, metraje_remanente);
-CREATE INDEX IF NOT EXISTS idx_cupones_codigo_activo ON cupones(codigo, activo);
+-- 30. TABLA: resenas_vendedor
+CREATE TABLE IF NOT EXISTS resenas_vendedor (
+    id SERIAL PRIMARY KEY,
+    vendedor_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    pedido_id INTEGER REFERENCES pedidos(id) ON DELETE SET NULL,
+    calificacion INTEGER NOT NULL CHECK (calificacion >= 1 AND calificacion <= 5),
+    comentario TEXT NOT NULL,
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (vendedor_id, usuario_id)
+);
 
-CREATE INDEX IF NOT EXISTS idx_resenas_vendedor_id ON resenas_vendedor(vendedor_id);
-CREATE INDEX IF NOT EXISTS idx_alertas_vendedor_id ON alertas_vendedor(vendedor_id, leida);
+-- 31. TABLA: alertas_vendedor
+CREATE TABLE IF NOT EXISTS alertas_vendedor (
+    id SERIAL PRIMARY KEY,
+    vendedor_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    producto_id INTEGER REFERENCES productos(id) ON DELETE CASCADE,
+    tipo_alerta VARCHAR(50) NOT NULL,
+    titulo VARCHAR(200) NOT NULL,
+    mensaje TEXT NOT NULL,
+    sugerencia_accion VARCHAR(60),
+    descuento_sugerido NUMERIC(5,2) DEFAULT 0.00,
+    leida BOOLEAN DEFAULT false,
+    aplicada BOOLEAN DEFAULT false,
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
--- 32. TABLA: auditoria_sistema (Registro forense de eventos y seguridad)
+-- 32. TABLA: auditoria_sistema
 CREATE TABLE IF NOT EXISTS auditoria_sistema (
     id SERIAL PRIMARY KEY,
     usuario_id INTEGER,
@@ -463,6 +440,46 @@ CREATE TABLE IF NOT EXISTS auditoria_sistema (
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 33. TABLA: eventos_seguimiento_pedido
+CREATE TABLE IF NOT EXISTS eventos_seguimiento_pedido (
+    id SERIAL PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+    estado VARCHAR(50) NOT NULL,
+    titulo VARCHAR(150) NOT NULL,
+    descripcion TEXT,
+    ubicacion VARCHAR(120),
+    responsable VARCHAR(120),
+    codigo_rollo VARCHAR(50),
+    transportadora VARCHAR(100),
+    numero_guia VARCHAR(100),
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Índices de rendimiento y claves foráneas
+CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_id ON pedidos(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_items_pedido_pedido_id ON items_pedido(pedido_id);
+CREATE INDEX IF NOT EXISTS idx_items_carrito_usuario_id ON items_carrito(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_resenas_producto_id ON resenas(producto_id);
+CREATE INDEX IF NOT EXISTS idx_productos_vendedor_id ON productos(vendedor_id);
+CREATE INDEX IF NOT EXISTS idx_imagenes_producto_producto_id ON imagenes_producto(producto_id);
+CREATE INDEX IF NOT EXISTS idx_pedidos_referencia_pago ON pedidos(referencia_pago);
+CREATE INDEX IF NOT EXISTS idx_eventos_wompi_referencia ON eventos_pago_wompi(referencia_pago);
+CREATE INDEX IF NOT EXISTS idx_direcciones_usuario_id ON direcciones_usuario(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_rollos_textil_producto_id ON rollos_textil(producto_id);
+CREATE INDEX IF NOT EXISTS idx_productos_activo_id ON productos(activo, id);
+CREATE INDEX IF NOT EXISTS idx_productos_activo_vendedor ON productos(activo, vendedor_id);
+CREATE INDEX IF NOT EXISTS idx_productos_activo_destacado ON productos(activo, destacado);
+CREATE INDEX IF NOT EXISTS idx_imagenes_producto_prod_orden ON imagenes_producto(producto_id, orden_visualizacion);
+CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_estado ON pedidos(usuario_id, estado);
+CREATE INDEX IF NOT EXISTS idx_rollos_textil_prod_estado_rem ON rollos_textil(producto_id, estado, metraje_remanente);
+CREATE INDEX IF NOT EXISTS idx_cupones_codigo_activo ON cupones(codigo, activo);
+CREATE INDEX IF NOT EXISTS idx_productos_marketplace ON productos(activo, estado_moderacion, es_exclusivo, categoria_id, precio);
+CREATE INDEX IF NOT EXISTS idx_productos_bestseller ON productos(activo, metros_vendidos DESC);
+CREATE INDEX IF NOT EXISTS idx_pedidos_vip_cliente ON pedidos(usuario_id, estado_pago, creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_pedidos_grupo_checkout ON pedidos(grupo_checkout);
+CREATE INDEX IF NOT EXISTS idx_resenas_vendedor_id ON resenas_vendedor(vendedor_id);
+CREATE INDEX IF NOT EXISTS idx_alertas_vendedor_id ON alertas_vendedor(vendedor_id, leida);
 CREATE INDEX IF NOT EXISTS idx_auditoria_sistema_usuario ON auditoria_sistema(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_auditoria_sistema_accion ON auditoria_sistema(accion);
 CREATE INDEX IF NOT EXISTS idx_auditoria_sistema_fecha ON auditoria_sistema(fecha_creacion);
+CREATE INDEX IF NOT EXISTS idx_seguimiento_pedido_id ON eventos_seguimiento_pedido(pedido_id, creado_en ASC);

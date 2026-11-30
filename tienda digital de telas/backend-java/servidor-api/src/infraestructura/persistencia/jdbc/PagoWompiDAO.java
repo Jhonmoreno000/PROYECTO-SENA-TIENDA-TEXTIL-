@@ -18,63 +18,28 @@ import dominio.modelos.TransaccionWompi;
 import infraestructura.configuracion.Conexion;
 import infraestructura.configuracion.ConfiguracionWompi;
 
-/**
- * Objeto de acceso a datos (DAO) especializado en el ciclo de vida de pagos seguros con Wompi.
- * Garantiza cálculo estricto en el servidor desde PostgreSQL, firmas SHA-256 de integridad,
- * procesamiento idempotente de Webhooks con transacciones ACID y descuento atómico de stock.
- */
+// DAO JDBC transaccional (ACID) para ciclo de pagos Wompi y webhooks.
 public class PagoWompiDAO {
 
-    /**
-     * Objeto de transferencia de datos que encapsula el resultado de una intención de pago creada.
-     */
+    // DTO de intencion de pago Wompi creada.
     public static class ResultadoIntencionPago {
-        /** Identificador numérico del pedido generado en PostgreSQL (`int`). */
         public int idPedido;
-        /** Referencia alfanumérica única de pago (`String`). */
         public String referencia;
-        /** Monto total a cobrar expresado en centavos (`long`). */
         public long montoEnCentavos;
-        /** Subtotal bruto de los artículos antes de descuentos e impuestos (`double`). */
         public double subtotal;
-        /** Valor del descuento aplicado por cupón (`double`). */
         public double descuento;
-        /** Costo de envío calculado (`double`). */
         public double envio;
-        /** Monto de impuesto IVA calculado (`double`). */
         public double iva;
-        /** Monto total final del pedido en pesos (`double`). */
         public double total;
-        /** Código ISO de la moneda de cobro (`String`). */
         public String moneda;
-        /** Firma criptográfica SHA-256 de integridad para Wompi Widget (`String`). */
         public String firmaIntegridad;
-        /** Llave pública del comercio en Wompi (`String`). */
         public String llavePublica;
-        /** Correo electrónico del comprador (`String`). */
         public String correoCliente;
-        /** Nombre completo del comprador (`String`). */
         public String nombreCliente;
-        /** Teléfono de contacto del comprador (`String`). */
         public String telefonoCliente;
     }
 
-    /**
-     * Crea un pedido en estado pendiente y genera la intención de pago con su firma de integridad.
-     * Consulta precios, cupones, configuración tributaria y datos del comprador directamente en PostgreSQL.
-     *
-     * @param idUsuario            Identificador del usuario comprador (`int`).
-     * @param nombreCliente        Nombre completo del cliente (`String`).
-     * @param correoCliente        Correo electrónico del cliente (`String`).
-     * @param telefonoCliente      Teléfono de contacto del cliente (`String`).
-     * @param direccionEnvio       Dirección física de entrega (`String`).
-     * @param ciudadEnvio          Ciudad o municipio de entrega (`String`).
-     * @param departamentoEnvio    Departamento o región de entrega (`String`).
-     * @param notas                Observaciones de entrega o corte (`String`).
-     * @param codigoCupon          Código promocional opcional (`String`).
-     * @param articulosSolicitados Lista de mapas con los productos y metrajes solicitados (`List<Map<String, Object>>`).
-     * @return Estructura `ResultadoIntencionPago` con la firma y desglose financiero.
-     */
+    // Crea pedido(s) pendiente(s) por vendedor y firma SHA-256 con bloqueo de stock.
     public ResultadoIntencionPago crearIntencionPago(
             int idUsuario,
             String nombreCliente,
@@ -282,6 +247,7 @@ public class PagoWompiDAO {
                 String sufijoUuid = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
                 String referencia = "DD-" + System.currentTimeMillis() + "-" + sufijoUuid;
 
+                // Inserta sub-pedidos pendientes por vendedor e items
                 String sqlInsertPedido = "INSERT INTO pedidos (" +
                         "  usuario_id, vendedor_id, nombre_cliente, correo_cliente, telefono_cliente, " +
                         "  direccion_envio, ciudad_envio, departamento_envio, monto_total, subtotal, " +
@@ -376,15 +342,7 @@ public class PagoWompiDAO {
         }
     }
 
-    /**
-     * Confirma el pago de un pedido por su referencia de Wompi verificando su monto y moneda en PostgreSQL.
-     *
-     * @param referencia    Referencia única del pedido en Wompi (`String`).
-     * @param transaccionId Identificador de la transacción en la pasarela (`String`).
-     * @param metodoPago    Método de pago empleado (`String`).
-     * @param estadoPago    Estado reportado de la transacción (`String`).
-     * @return `true` si la confirmación y actualización de inventario fueron exitosas; `false` en caso contrario.
-     */
+    // Confirma pago Wompi por referencia validando monto/moneda e idempotencia.
     public boolean confirmarPagoPorReferencia(String referencia, String transaccionId, String metodoPago, String estadoPago) {
         if (referencia == null || referencia.isBlank()) {
             return false;
@@ -424,19 +382,14 @@ public class PagoWompiDAO {
         return procesarTransaccionWompi(tx, "{\"origen\":\"confirmar_endpoint\"}");
     }
 
-    /**
-     * Procesa una transacción de Wompi de manera idempotente y transaccional (ACID) en PostgreSQL.
-     *
-     * @param tx         Datos estructurados de la transacción (`TransaccionWompi`).
-     * @param payloadRaw Cuerpo JSON original recibido en el evento (`String`).
-     * @return `true` si la transacción fue procesada o ya estaba aprobada; `false` si hubo discordancia o error.
-     */
+    // Procesa transaccion Wompi ACID: actualiza pedido(s), stock y metricas.
     public boolean procesarTransaccionWompi(TransaccionWompi tx, String payloadRaw) {
         if (tx == null || tx.referencia() == null || tx.referencia().isBlank()) {
             System.err.println("[WOMPI] Transacción recibida sin referencia válida.");
             return false;
         }
 
+        // Bloquea filas de pedidos con FOR UPDATE para idempotencia
         String sqlBloqueo = "SELECT id, estado, estado_pago, codigo_cupon, monto_centavos, monto_total, moneda FROM pedidos WHERE referencia_pago = ? FOR UPDATE";
 
         try (Connection con = Conexion.obtenerConexion()) {
@@ -575,12 +528,7 @@ public class PagoWompiDAO {
         }
     }
 
-    /**
-     * Consulta el estado actual y artículos de un pedido por su referencia de pago o ID de transacción Wompi.
-     *
-     * @param referencia Referencia de pago o identificador de transacción (`String`).
-     * @return Mapa con los datos del pedido y artículos o `null` si no existe.
-     */
+    // Consulta estado actual y lineas de pedido por referencia o ID.
     public Map<String, Object> consultarPedidoPorReferencia(String referencia) {
         String sql = "SELECT p.*, " +
                 "COALESCE(json_agg(json_build_object(" +
@@ -648,10 +596,8 @@ public class PagoWompiDAO {
         return null;
     }
 
-    /**
-     * Recalcula subtotal, descuento de cupón, envío, IVA y total en el servidor desde PostgreSQL
-     * para evitar manipulación de precios desde el cliente en {@code POST /api/pedidos}.
-     */
+    // Recalcula subtotal, descuento de cupón, envío, IVA y total en el servidor desde PostgreSQL
+    // para evitar manipulación de precios desde el cliente en {@code POST /api/pedidos}.
     public Map<String, Double> calcularTotalesServidor(List<Map<String, Object>> articulos, String codigoCupon) {
         Map<String, Double> totales = new HashMap<>();
         if (articulos == null || articulos.isEmpty()) {
@@ -748,14 +694,7 @@ public class PagoWompiDAO {
         return totales;
     }
 
-    /**
-     * Actualiza las tablas de métricas de ventas diarias y actividad reciente cuando un pago es aprobado.
-     *
-     * @param con        Conexión JDBC transaccional activa (`Connection`).
-     * @param idPedido   Identificador del pedido aprobado (`int`).
-     * @param referencia Referencia de pago del pedido (`String`).
-     * @param montoTotal Monto total pagado (`double`).
-     */
+    // Registra ingreso aprobado en ventas_diarias y actividad_reciente.
     private void registrarMetricasVentaAprobada(Connection con, int idPedido, String referencia, double montoTotal) {
         java.sql.Savepoint sp = null;
         try {
@@ -785,17 +724,7 @@ public class PagoWompiDAO {
         }
     }
 
-    /**
-     * Registra un evento en la bitácora de auditoría `eventos_pago_wompi` usando un Savepoint seguro.
-     *
-     * @param con           Conexión JDBC activa (`Connection`).
-     * @param referencia    Referencia de pago (`String`).
-     * @param transaccionId Identificador de transacción en Wompi (`String`).
-     * @param estado        Estado reportado (`String`).
-     * @param origen        Origen del evento (`String`).
-     * @param resultado     Resultado interno del procesamiento (`String`).
-     * @param cargaUtil     Carga útil JSON cruda (`String`).
-     */
+    // Registra evento en eventos_pago_wompi bajo Savepoint seguro.
     private void registrarEvento(Connection con, String referencia, String transaccionId, String estado, String origen, String resultado, String cargaUtil) {
         String sql = "INSERT INTO eventos_pago_wompi (referencia_pago, transaccion_id, estado, origen, resultado, carga_util) VALUES (?, ?, ?, ?, ?, ?)";
         java.sql.Savepoint sp = null;
@@ -820,21 +749,13 @@ public class PagoWompiDAO {
         }
     }
 
-    /**
-     * Trunca una cadena de texto a la longitud máxima permitida por la columna SQL.
-     *
-     * @param valor       Texto de entrada (`String`).
-     * @param maxLongitud Longitud máxima permitida (`int`).
-     * @return Cadena truncada o `null` si la entrada es nula.
-     */
+    // Trunca cadena al tope de longitud de la columna SQL.
     private static String truncar(String valor, int maxLongitud) {
         if (valor == null) return null;
         return valor.length() > maxLongitud ? valor.substring(0, maxLongitud) : valor;
     }
 
-    /**
-     * Estructura interna auxiliar que representa una línea de pedido validada y calculada desde PostgreSQL.
-     */
+    // Estructura interna de item validado y tasado desde PostgreSQL.
     private static class ItemCalculado {
         int idProducto;
         String nombre;
@@ -844,6 +765,7 @@ public class PagoWompiDAO {
         String tipoItem;
         Integer retazoId;
 
+        // Construye item calculado con importes validados.
         ItemCalculado(int idProducto, String nombre, double metros, double precioUnitario, double subtotal, String tipoItem, Integer retazoId) {
             this.idProducto = idProducto;
             this.nombre = nombre;

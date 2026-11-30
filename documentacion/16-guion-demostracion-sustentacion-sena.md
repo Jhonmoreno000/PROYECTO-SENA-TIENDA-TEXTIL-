@@ -1,172 +1,158 @@
-# Guion Oficial de Demostracion en Vivo para la Sustentacion SENA ADSO
+# Guion de Demostracion en Vivo para la Sustentacion SENA ADSO
 
-**Proyecto:** Plataforma Distribuida de Comercializacion y Control Logistico Textil (D&D Textil)  
+**Proyecto:** D&D Textil — Marketplace de telas por metro con varias tiendas proveedoras  
 **Programa de Formacion:** Tecnologo en Analisis y Desarrollo de Software (ADSO) - SENA  
-**Estandares Evaluados:** IEEE 830, ISO/IEC 25010, Clean Architecture, Domain-Driven Design (DDD), OWASP API Security Top 10, PCI-DSS v4.0, Ley 1581 de 2012  
-**Version:** 3.0.0 - Documentacion Tecnica Oficial (Marketplace Multi-Vendedor)  
+**Version:** 3.1 (29/11/2026) — revisado contra el commit `5240f32` de `main`
+
+Este guion solo incluye pasos que funcionan en la version actual. Donde una pantalla promete algo que el sistema todavia no hace, se indica con **Atencion** para que el equipo lo explique antes de que el jurado lo descubra. El detalle de cada defecto esta en el documento 14, seccion 9.
 
 ---
 
 ## 1. Ficha Tecnica de la Presentacion
 
-* **Duracion Estimada:** 20 a 25 minutos (15 min de demostracion guiada + 10 min de sesion de preguntas del jurado).
-* **Actores Involucrados:** Visitante (exploracion sin compra), Cliente Final (comprador exclusivo), Vendedores / Proveedores Externos (4 tiendas reales en BD) y Administrador General (auditoria y comisiones).
-* **Entornos Evaluados:** Frontend Web React 18 + Vite (58 rutas, diseno Glassmorphism 60-30-10), Backend Vanilla Java 21 de alto desempeno, Base de Datos Relacional PostgreSQL 17 (31 tablas, 31 FKs) y Pasarela de Pagos Wompi (Bancolombia).
+* **Duracion estimada:** 20 a 25 minutos (15 de demostracion + 10 de preguntas).
+* **Roles que se muestran:** visitante, cliente, vendedor (tienda proveedora) y administrador.
+* **Entorno:** frontend React 18 + Vite (puerto 3001, 58 rutas), backend Java 21 con `HttpServer` (puertos 8081 y 8082 para WebSocket) y PostgreSQL 17 (32 tablas). Los pagos son simulados.
 
 ---
 
-## 2. Checklist Previo al Inicio de la Sustentacion
+## 2. Checklist Previo
 
-Antes de dar inicio a la presentacion formal ante los instructores y jurados:
-
-1. **Verificar estado de los servicios (Docker Compose o local):**
+1. **Base de datos lista.** En una base nueva los scripts SQL fallan (BUG-OPS-02). Si se instala desde cero, seguir el procedimiento del documento 06, seccion 8.4, el dia anterior; no improvisarlo frente al jurado.
+2. **Servicios arriba** (Docker Compose o local):
    ```bash
    docker compose ps
    ```
-2. **Comprobar probes de observabilidad del Backend Java:**
-   * Liveness Probe: `curl -s http://localhost:8081/health/live` -> `{"status":"UP"}`
-   * Readiness Probe: `curl -s http://localhost:8081/health/ready` -> `{"status":"UP","database":"CONNECTED"}`
-3. **Credenciales reales verificadas en PostgreSQL (`SembradorDatosPrueba`):**
+3. **Sondas de salud del backend:**
+   * `curl -s http://localhost:8081/health/live` → `{"status":"UP", ...}`
+   * `curl -s http://localhost:8081/health/ready` → estado `UP` con la base de datos conectada.
+4. **Cuentas de prueba** (las tres primeras con los botones de **Acceso rapido (Demo)** en `/login`):
    * **Administrador:** `admin@ddtextil.com` / `admin123`
-   * **Vendedor 1 (Medellin - Textiles Perez & Cia):** `vendedor@ddtextil.com` / `vendedor123`
-   * **Vendedor 2 (Bogota - Casa Textil Gonzalez):** `maria.gonzalez@ddtextil.com` / `vendedor123`
-   * **Vendedor 3 (Cali - Hilos del Valle Textil):** `andres.restrepo@hilosdelvalle.com` / `vendedor123`
-   * **Vendedor 4 (Barranquilla - Telas & Seda del Caribe):** `valentina.castro@telasdelcaribe.com` / `vendedor123`
-   * **Cliente Principal (con historial VIP):** `cliente@gmail.com` / `cliente123`
+   * **Vendedor (Textiles Perez & Cia):** `vendedor@ddtextil.com` / `vendedor123`
+   * **Cliente:** `cliente@ddtextil.com` / `cliente123`
+   * **Vendedora (Casa Textil Gonzalez):** `maria.gonzalez@ddtextil.com` / `vendedor123`
+5. **Cupones de la base:** `DESCUENTO10` (10 %) y `BIENVENIDA20` (20 %).
+6. Tener abiertas dos ventanas del navegador (una normal y una privada) para mostrar dos roles al mismo tiempo.
 
 ---
 
-## 3. Escenario 1: Experiencia del Cliente, Tiendas y Motor Textil
+## 3. Escenario 1: Marketplace y Compra (Visitante y Cliente)
 
-**Objetivo:** Demostrar la experiencia Marketplace multi-vendedor, la restriccion de compra exclusiva para clientes registrados, la calculadora de confeccion y la division de carrito con comision administrativa.
+**Objetivo:** mostrar el marketplace con varias tiendas y el recorrido de compra por metros.
 
-1. **Directorio de Tiendas y Perfil Tipo Red Social:**
-   * Acceder a `http://localhost:3001/tiendas` y navegar al perfil publico de cualquier proveedor (`/tienda/:id`).
-   * Mostrar la portada, avatar, biografia comercial, ciudad, calificacion promedio y resenas reales almacenadas en `perfiles_vendedor` y `resenas_vendedor`.
-   * Explicar el control de acceso: un visitante, vendedor o administrador no puede ejecutar compras ni publicar resenas; solo usuarios autenticados con rol `cliente`.
-2. **Calculadora de Metraje Inteligente y Telas VIP:**
-   * Iniciar sesion con `cliente@gmail.com` (`/login`) y abrir `/cliente/coleccion/calculadora`.
-   * Seleccionar un proyecto de confeccion (ej: *Cortinas para sala*), ingresar Ancho = 2.00 m, Alto = 2.20 m y mostrar el factor de fruncido mas el **margen tecnico del +10%**.
-   * Mostrar como los clientes con recurrencia desbloquean telas exclusivas VIP mediante `GET /api/clientes/elegibilidad-vip`.
-3. **Comparador de Competencia y Checkout Multi-Vendedor con Comision:**
-   * En `/producto/:id`, mostrar la comparativa entre vendedores reales (`GET /api/productos/{id}/competencia`).
-   * Agregar telas de dos tiendas distintas al carrito y confirmar el checkout (`/checkout` -> `/pago`).
-   * Explicar al jurado como el sistema realiza un solo pago unificado en Wompi mientras en backend divide la compra en sub-pedidos independientes compartiendo `grupo_checkout`, liquidando el **10 % de comision (`monto_comision_admin`)** y el **90 % neto para cada vendedor (`ganancia_neta_vendedor`)**.
+1. **Tiendas proveedoras** (`/tiendas` → `/tienda/2`): directorio de 4 tiendas con calificacion, ciudad y metros vendidos; perfil publico con portada, pestañas **Telas en venta**, **Reseñas del vendedor** e **Informacion y envios**.
+2. **Catalogo** (`/catalogo`): apartados, filtro *¿Que estas imaginando crear?*, distintivos **Mas Vendido** y descuento propio de cada tienda.
+3. **Ficha de la tela y comparador** (`/producto/1`): material, ancho, peso, stock, metros por corte y la seccion **Compara con otros proveedores** (`GET /api/productos/1/competencia`).
+4. **Carrito** (`/carrito`): agregar una tela de Textiles Perez (producto 1) y otra de Casa Textil Gonzalez (producto 3), aplicar `DESCUENTO10` y mostrar subtotal, descuento, envio ($15.000), IVA 19 % y total.
+5. **Compra solo para clientes:** pulsar **Continuar a Envio y Pago** sin sesion: el sistema lleva a `/login`. Entrar con **Acceso rapido → Cliente** y continuar. (Opcional: con la cuenta de vendedor, `/checkout` devuelve al panel; la API responde `403`.)
+6. **Checkout** (`/checkout` → `/pago`): datos de envio, **Elige tu Forma de Pago** con seis opciones, tarjeta con vista 3D y **Pagar de forma segura**. Explicar que el backend recalcula el total con los precios de la base de datos y valida el stock (`POST /api/pagos/intencion`).
+
+> **Atencion:** la pantalla final dice *¡Pago Aprobado y Pedido Confirmado!*, pero `POST /api/pagos/confirmar` responde `400` (el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta). El pedido queda **Pendiente** y el stock no baja (BUG-PAY-01, BUG-FUN-03).
+
+> **Atencion:** la compra con telas de dos tiendas crea **un solo pedido**, asignado a la tienda del ultimo producto, sin `grupo_checkout` ni comision guardada (BUG-MKT-02). La division por vendedor existe en `PedidoDAO` (`POST /api/pedidos`), pero el checkout no la usa. No presentar la division como funcionando.
 
 ---
 
-## 4. Escenario 2: Backend Transaccional, Webhook Wompi y Facturacion
+## 4. Escenario 2: Postventa del Cliente
 
-**Objetivo:** Demostrar el desacoplamiento arquitectonico, la resiliencia transaccional y el cumplimiento fiscal.
+1. **Historial de Pedidos** (`/cliente/pedidos`): pedido recien creado, filtros y busqueda.
+2. **Factura PDF:** boton **Factura**. El PDF (Apache PDFBox) trae NIT, datos del cliente, metros, precio por metro, IVA 19 % y **CUFE**.
+3. **Rastrear Envio** (`/cliente/pedidos/rastreo`): etapas Pago → Corte → Empaque → Envio → Entrega, guia y resumen financiero.
+4. **Calificar la tienda:** en `/tienda/2`, pestaña **Reseñas del vendedor**, publicar una calificacion. Solo el rol cliente puede (la API responde `401` sin sesion y `403` con otro rol).
+5. **Calculadora de metraje** (`/cliente/coleccion/calculadora`): elegir **Cortinas**, ancho 1,50 m, ventana de 200 × 220 cm y fruncido **Doble (2x)**.
+6. **Reportar Problema** (`/cliente/soporte/nuevo`): tipo de problema, descripcion y hasta 5 fotos.
 
-1. **Recepcion e Idempotencia del Webhook Wompi:**
-   * Explicar que la confirmacion de la transaccion no depende del navegador del usuario sino de una llamada directa servidor-a-servidor via webhook (`POST /api/pagos/webhook`).
-   * Mostrar en codigo o logs la verificacion de la **firma criptografica HMAC SHA-256** del evento para neutralizar ataques de manipulacion de datos.
-   * Destacar la tabla `eventos_pago_wompi` que garantiza la **idempotencia**: ante reintentos de red de la pasarela, el pago se procesa exactamente una sola vez sin duplicar ordenes.
-2. **Bloqueo Pesimista de Inventario:**
-   * Mostrar como el backend utiliza `SELECT ... FOR UPDATE` a nivel de base de datos para reservar el metraje fisico de forma atomica, impidiendo condiciones de carrera o sobreventas en concurrencia.
-3. **Descarga de Factura Electronica en PDF:**
-   * Desde el panel de cliente, hacer clic en "Descargar Factura PDF" del pedido recien generado (`GET /api/pedidos/{id}/factura.pdf`).
-   * Abrir el documento PDF generado dinamicamente en memoria con Apache PDFBox:
-     * Identificacion fiscal formal de D&D Textil (NIT 900.123.456-7).
-     * Desglose exacto de metraje cortado, precio por metro e **IVA del 19%**.
-     * Codigo Unico de Factura Electronica (**CUFE**) y codigo QR de validacion DIAN.
+> **Atencion:** la factura se descarga sin sesion (`GET /api/facturas/{id}`, BUG-SEC-05) y las reseñas de telas (`POST /api/resenas`) se aceptan sin token (BUG-SEC-06). Mencionarlos como pendientes de seguridad.
 
 ---
 
-## 5. Escenario 3: Gestion del Vendedor, Mi Tienda, Alertas VIP y Mermas
+## 5. Escenario 3: Panel del Vendedor
 
-**Objetivo:** Demostrar la autogestion de perfiles comerciales tipo red social, la recepcion de alertas reales y el fraccionamiento fisico de rollos.
+1. Entrar con **Acceso rapido → Vendedor** (`/vendedor`): aviso de auditoria (si el administrador envio uno), **Ingresos Netos Vendedor**, grafico de ventas y **Control de Inventario y Catalogo**.
+2. **Mi Tienda** (`/vendedor/mi-tienda`): editar la biografia o la portada y abrir **Vista Publica** para ver el cambio en `/tienda/2`.
+3. **Alertas y Auditorias** (`/vendedor/alertas`): sugerencias **VIP** y de **descuento competitivo**, y los avisos de stock bajo que manda el administrador; **Marcar como Atendida**.
+4. **Gestion de Pedidos** (`/vendedor/pedidos`): el pedido de la tienda con **Iniciar Corte**.
+5. **Nuevo Producto** → *Publicar Nuevo Textil*: crear una tela y mostrarla en el catalogo.
 
-1. **Perfil Social de Tienda y Bandeja de Alertas Real:**
-   * Iniciar sesion con `vendedor@ddtextil.com` (Textiles Perez & Cia).
-   * Abrir **Mi Tienda** (`/vendedor/mi-tienda`), editar en vivo la portada, biografia y politicas, y pulsar *"Ver mi perfil publico"* (`/tienda/:id`).
-   * Abrir **Alertas y Oportunidades** (`/vendedor/alertas`) para mostrar las notificaciones reales almacenadas en `alertas_vendedor` (sugerencias VIP de `ServicioExclusividadVIP`, solicitudes de auditoria, alertas de stock bajo y reportes de merma).
-2. **Ejecucion de Corte y Regla de Merma:**
-   * El sistema selecciona automaticamente el rollo fisico optimo mediante el algoritmo **Best-Fit** (minimizacion de desperdicio).
-   * Al ejecutar el corte por parte del vendedor propietario, si el sobrante del rollo resulta menor a 1.00 metro lineal (ej: 0.70 m), el motor textil lo reclasifica de forma automatica e irreversible al estado **`RETAZO_LIQUIDADO`**.
-   * Dicho retazo pasa a comercializarse con el **40% de descuento obligatorio** para manualidades o muestrarios, eliminando la acumulacion de retazos muertos en estanteria.
-3. **Impresion de Etiqueta Termica con Codigo QR:**
-   * En la seccion de inventario, solicitar la etiqueta del rollo o retazo generado (`GET /api/inventario/etiqueta?codigo=ROL-001&formato=html`).
-   * Mostrar la etiqueta termica lista para impresion en formato estandar de 100x50 mm con codigo de rollo, metraje remanente, lote de tintoreria y codigo de barras/QR de trazabilidad para bodega.
+> **Atencion:** el ingreso neto se calcula en el navegador (10 % sobre todos los pedidos, incluidos los pendientes). El registro de lotes y mermas del vendedor solo existe en la API, sin pantalla.
 
 ---
 
-## 6. Escenario 4: Panel de Administracion, Auditoria Antifraude y Observabilidad
+## 6. Escenario 4: Panel del Administrador y Antifraude
 
-**Objetivo:** Demostrar el control antifraude sobre precios e inventarios, la moderacion con alertas reales y la toma de decisiones sin datos ficticios.
+1. **Resumen** (`/admin`): indicadores y graficos leidos de PostgreSQL.
+2. **Usuarios** (`/admin/usuarios`): cambiar un rol y suspender una cuenta. El backend vuelve a leer el rol en cada peticion protegida.
+3. **Comision por vendedor** (`/admin/moderacion/vendedores`, columna **Comision** de la tabla): cambiar la tasa de un vendedor.
+4. **Auditoria del catalogo** (`/admin/productos` → **Auditar**): **Solicitar Cambios** con un motivo y mostrar que llega como alerta en `/vendedor/alertas` (segunda ventana).
+5. **Antifraude:** mostrar que el administrador no puede cambiar precios ni inventario de un vendedor. Con `curl`, un `PUT /api/productos/1` con token de administrador responde `403`.
+6. **Auditoria de inventario:** **Auditoria de Lotes** y **Auditoria de Mermas** por vendedor; en **Notificar Stock Bajo** pulsar **Notificar al Vendedor** y ver la alerta en el panel del vendedor.
+7. **Soporte, analitica y configuracion:** gestion de tickets, cupones, mapa de ventas, facturacion y **Live Preview** de colores.
 
-1. **Control Antifraude y Auditoria de Inventario (Solo Lectura):**
-   * Iniciar sesion con `admin@ddtextil.com`.
-   * Mostrar que en **Auditoria de Lotes** (`/admin/inventario/lotes`), **Auditoria de Mermas** (`/admin/inventario/merma`) y **Catalogo**, el administrador no puede alterar precios, stock, rollos ni mermas (`HTTP 403` si intenta mutar datos del vendedor).
-   * En su lugar, puede marcar un producto con `changes_requested` (`PUT /api/productos/{id}/moderar`), despachar alertas de stock bajo (`/api/inventario/notificar-stock`) y enviar reportes de mermas (`/api/inventario/enviar-reporte-mermas`) directamente al vendedor.
-2. **Metricas, Comisiones y Analitica Comercial (Cero Hardcoding):**
-   * Visualizar graficos alimentados 100 % desde PostgreSQL: ingresos por comisiones administrativas (10 %), ventas por tienda, mapas de despacho regional y proyecciones de rotacion de telas.
-   * Mostrar el registro inmutable de actividad (`actividad_reciente`) y las alertas notificadas.
-3. **Conformidad PCI-DSS v4.0:**
-   * Confirmar ante el jurado que la base de datos de PostgreSQL **no almacena numeros de tarjeta (PAN), codigos CVV ni fechas de vencimiento**, cumpliendo a cabalidad el Requisito 3 del estandar financiero internacional.
+> **Atencion:** los tableros de comision calculan el 10 % (o la tasa de cada vendedor) en el navegador; los pedidos no guardan la comision (BUG-MKT-02). La tienda se ve violeta porque la configuracion inicial trae esos colores (BUG-UX-04).
 
 ---
 
-## 7. Escenario 5: Calidad de Software y Verificacion Automatizada en Vivo
+## 7. Escenario 5: Reglas Textiles en la API
 
-**Objetivo:** Demostrar el rigor metodologico, la cobertura de pruebas y la estabilidad del software ante pruebas de estres.
+Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propia.
 
-1. **Ejecucion de Suites de Pruebas del Backend Java (62 Pruebas en 5 Suites):**
-   * Abrir la terminal y ejecutar los bancos de prueba compilados (con Eclipse Temurin Java 21):
-     ```bash
-     cd "tienda digital de telas/backend-java/servidor-api"
-     java -cp "lib/*;bin" PruebasReglasNegocioTextil
-     java -cp "lib/*;bin" PruebasSeguridadIntegridad
-     java -cp "lib/*;bin" PruebasConcurrenciaYPagos
-     java -cp "lib/*;bin" PruebasContratoApi
-     java -cp "lib/*;bin" PruebasMarketplace
-     ```
-   * Enfatizar la tasa de exito del **100% (62/62 Backend + 46/46 Frontend = 108 pruebas totales aprobadas)** cubriendo reglas textiles, criptografia SHA-256, RBAC, prevencion SQLi/XSS, proteccion DoS (5 MB), multihilo, contratos OpenAPI v3 y controles Marketplace/Antifraude.
-2. **Ejecucion de Pruebas del Frontend (Node.js):**
-   * En el directorio del frontend, ejecutar:
-     ```bash
-     cd "tienda digital de telas"
-     npm test
-     ```
-   * Mostrar la aprobacion del 100% en formateadores de moneda colombiana, motor matematico de la calculadora textil y validaciones de checkout.
-3. **Demostracion de Prueba de Carga Concurrente:**
-   * Ejecutar el simulador de concurrencia nativo:
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File pruebas-carga/simulador_carga_concurrente.ps1 -TotalPeticiones 100 -Concurrencia 10
-     ```
-   * Mostrar al jurado las metricas obtenidas:
-     * Throughput: Peticiones por segundo procesadas por el servidor nativo.
-     * Latencia: Percentiles $P_{50} < 50\text{ ms}$ y $P_{95} < 250\text{ ms}$.
-     * Tasa de error HTTP: 0%.
+1. **Rollos y lotes de tintoreria:** `curl -s http://localhost:8081/api/inventario/rollos` → codigo de rollo, metros restantes, lote y ubicacion.
+2. **Etiqueta de bodega de 100 × 50 mm:** `http://localhost:8081/api/inventario/etiqueta?codigo=ROL-001&formato=html` (tambien `formato=svg`).
+3. **Corte y retazos** (`ServicioCorteTextil`): desde el commit `5240f32`, `POST /api/inventario/corte` exige el token del **vendedor dueño** del rollo (`401` sin token, `403` para el administrador u otro vendedor):
+   ```bash
+   TOKEN=$(curl -s -X POST http://localhost:8081/api/iniciar-sesion -H "Content-Type: application/json" \
+     -d '{"email":"vendedor@ddtextil.com","password":"vendedor123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+   curl -s -X POST http://localhost:8081/api/inventario/corte -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"rollCode":"ROL-002","meters":2}'
+   ```
+   Valida que el corte salga de un solo rollo y del mismo lote; si el sobrante queda por debajo de 1,0 m se reclasifica como `retazo_liquidado` con 40 % de descuento. Precios escalonados: 15 % desde 15 m y 25 % desde 50 m. `ROL-002` es de un producto de Textiles Perez; con `ROL-001` (de Casa Textil Gonzalez) la respuesta es `403`.
+4. **Webhook de Wompi:** `POST /api/pagos/webhook` verifica la firma y guarda el evento en `eventos_pago_wompi` (idempotencia); el frontend no abre el widget de Wompi, asi que en la demo no se usa.
 
 ---
 
-## 8. Banco de Preguntas Frecuentes del Jurado SENA y Respuestas Tecnicas
+## 8. Escenario 6: Pruebas Automatizadas
 
-| Pregunta Tipica del Jurado | Justificacion Tecnica del Proyecto |
+1. **Backend (67 pruebas en 6 suites).** Despues de compilar (`javac -encoding UTF-8 -cp "lib/*" -d bin ...`), desde `tienda digital de telas/backend-java/servidor-api`:
+   ```bash
+   java -cp "bin;lib/*" PruebasReglasNegocioTextil   # 14
+   java -cp "bin;lib/*" PruebasSeguridadIntegridad   # 21
+   java -cp "bin;lib/*" PruebasConcurrenciaYPagos    # 11
+   java -cp "bin;lib/*" PruebasContratoApi           # 9
+   java -cp "bin;lib/*" PruebasMarketplace           # 8
+   java -cp "bin;lib/*" PruebasWebSocket             # 4
+   ```
+   En Linux o macOS se usa `bin:lib/*`. Resultado de la ejecucion del 29/11/2026: 67/67.
+2. **Frontend (46 pruebas):** desde `tienda digital de telas`, `npm test`. Total del proyecto: 113.
+3. **Carga:** `powershell -ExecutionPolicy Bypass -File pruebas-carga/simulador_carga_concurrente.ps1 -TotalPeticiones 100 -Concurrencia 10` y leer el throughput, las latencias y la tasa de error que imprime el script.
+
+> **Atencion:** que las 113 pruebas pasen no significa que no haya fallos: las suites prueban las piezas por separado y no recorren el checkout contra la base de datos. `PruebasMarketplace` comprueba la aritmetica de la comision en un objeto `Pedido`, no la division del checkout. Decirlo antes de que el jurado lo pregunte.
+
+---
+
+## 9. Preguntas Frecuentes del Jurado
+
+| Pregunta | Respuesta del equipo |
 | :--- | :--- |
-| **¿Por que no usaron un framework como Spring Boot en el backend?** | Se utilizo Vanilla Java 21 con `HttpServer` nativo para lograr un consumo de memoria inferior a 60 MB de RAM, un tiempo de arranque menor a 800 ms y control total sobre el pool concurrente escalable (min. 32 hilos), cumpliendo la norma ISO/IEC 25010 en eficiencia de desempeno. |
-| **¿Como evitan que dos clientes compren la misma tela al mismo tiempo?** | Mediante transacciones ACID en PostgreSQL con nivel de aislamiento y bloqueo pesimista `SELECT ... FOR UPDATE` sobre la fila del rollo especifico, impidiendo lecturas sucias y saldos negativos. |
-| **¿Que pasa si se cae el servidor durante un pago en Wompi?** | Se implemento el patron Saga Coreografiado con webhooks asincronos e idempotencia en base de datos. Cuando Wompi reintente la notificacion, el sistema la reconoce y concilia la orden sin duplicar cobros ni perder inventario. |
-| **¿Como garantizan que el corte de tela no arruine las prendas del cliente?** | El motor de negocio valida la **continuidad estricta de metraje** en un unico rollo fisico y la **consistencia de lote de tintoreria** (*dye lot*), impidiendo abastecer un pedido con retazos de rollos distintos con posibles variaciones de color. |
-| **¿Como protegen la privacidad de los datos personales?** | Toda la plataforma cumple la **Ley 1581 de 2012 (Habeas Data)** mediante consentimiento informado en el registro, tokens efimeros de 15 minutos, hashing unidireccional SHA-256 de credenciales y cookies seguras `HttpOnly; SameSite=Strict`. |
+| **¿Por que no usaron Spring Boot?** | Para entender la capa HTTP sin magia de framework: `HttpServer` de Java 21, manejadores propios, un pool de al menos 32 hilos y un pool JDBC propio (`Conexion.java`, 24 conexiones por defecto). El costo es escribir a mano el ruteo, la validacion y la seguridad. |
+| **¿Como gana dinero la plataforma?** | Cobra una comision por venta (10 % por defecto, configurable por vendedor). Respuesta honesta: el calculo esta en `PedidoDAO` y en los tableros, pero el checkout actual no guarda la comision en el pedido (BUG-MKT-02). |
+| **¿Como evitan vender la misma tela dos veces?** | `PedidoDAO.crearPedido` bloquea cada producto con `SELECT ... FOR UPDATE` y `PruebasConcurrenciaYPagos` lo prueba con varios hilos. El checkout actual usa `PagoWompiDAO`, que valida con `FOR SHARE` y descuenta al aprobar el pago; unificar ambos caminos es un pendiente. |
+| **¿Que impide que el administrador altere los precios de una tienda?** | El control antifraude de `ManejadorProductos` y `ManejadorInventario`: el administrador recibe `403` al cambiar precios, lotes, rollos o mermas, y solo puede moderar, auditar y enviar avisos al vendedor. |
+| **¿El pago es real?** | No. Todos los medios son simulados y la confirmacion hoy falla por el filtro PCI (pedido en `pending`). El backend ya tiene el receptor de webhook con firma e idempotencia. |
+| **¿Como protegen los datos personales?** | Autorizacion de Habeas Data obligatoria en el registro, contraseñas con PBKDF2 y sal, sesion firmada con HMAC por 12 horas, bloqueo de 15 minutos tras intentos fallidos y limite de 1.200 peticiones por minuto. Pendientes: proteger facturas y reseñas con sesion y guardar la fecha de autorizacion. |
+| **¿Que falta?** | Corregir la confirmacion de pago y la consulta de estado, dividir el checkout por vendedor con la comision guardada, arreglar la instalacion desde cero de la base, proteger facturas y reseñas, y pantallas del vendedor para lotes y mermas. |
 
 ---
 
-## 9. Conclusion de la Sustentacion
+## 10. Cierre
 
-Concluir destacando que **D&D Textil** no es un e-commerce generico adaptado, sino una solucion industrial especializada para el sector textil confeccionista que integra diseno de software de alta ingenieria, rigor matematico en inventario continuo y estandares internacionales de ciberseguridad y calidad.
-
+D&D Textil reune en un solo marketplace a varias tiendas de telas por metro: directorio y perfil de cada tienda, comparador de precios, carrito con cupones, checkout solo para clientes, factura con CUFE, rastreo, paneles de vendedor con alertas y un panel administrativo que audita sin poder alterar precios ni inventario. El equipo conoce y tiene documentados los defectos que siguen abiertos.
 
 ---
 
-## Anexo: Lista de Chequeo Rápida con el Manual de Usuario Oficial
+## Anexo: Lista de Chequeo con el Manual de Usuario
 
-Antes de iniciar la sustentación ante el jurado evaluador del SENA, verifique los siguientes puntos apoyándose en el [Manual de Usuario Oficial](./13-manual-de-usuario.md) ([versión PDF](./Manual_de_usuario_DD_Textil.pdf)):
+Antes de empezar, repase el [Manual de Usuario](./13-manual-de-usuario.md) ([PDF](./Manual_de_usuario_DD_Textil.pdf)):
 
-1. **Verificación de Suites de Prueba en Consola (< 15 segundos):**
-   - Ejecutar `node "tienda digital de telas/ejecutar-pruebas-frontend.mjs"` y mostrar **46/46 pruebas aprobadas (100 %)**.
-   - Ejecutar `java -cp "bin;lib/*" PruebasSeguridadIntegridad` y `java -cp "bin;lib/*" PruebasMarketplace` en el backend para demostrar el aislamiento por roles, tokens HMAC-SHA256, comisiones y controles antifraude (62/62 backend).
-2. **Recorrido Multi-Rol con Botones de Acceso Rápido (`/login`):**
-   - Usar los tres botones de demostración (**Cliente**, **Vendedor**, **Admin**) documentados en la **Sección 2.6 del Manual de Usuario** para alternar entre los paneles sin perder tiempo digitando contraseñas en vivo.
+1. Correr `npm test` y una suite del backend para tener el resultado a la vista.
+2. Usar los botones de **Acceso rapido (Demo)** de la seccion 2.7 del manual para cambiar de rol sin escribir contraseñas.
+3. Leer los recuadros **Aviso** del manual (secciones 2.3, 3.3, 5.1, 6.2 y 6.8) para no sorprenderse en vivo.

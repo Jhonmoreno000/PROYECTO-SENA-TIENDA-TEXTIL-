@@ -3,13 +3,7 @@ package infraestructura.seguridad;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Gestor de protección contra ataques de fuerza bruta y denegación de servicio en autenticación.
- * Registra los intentos fallidos de inicio de sesión por identificador (correo o dirección IP).
- * Aplica una política de bloqueo preventivo temporal (Account Lockout Policy):
- * tras 5 intentos fallidos consecutivos dentro de una ventana de 15 minutos,
- * el acceso queda suspendido temporalmente.
- */
+// Control de fuerza bruta en memoria (bloqueo tras 5 fallos por 15 min).
 public final class ProtectorFuerzaBruta {
 
     public static final int MAX_INTENTOS_FALLIDOS = 5;
@@ -17,6 +11,7 @@ public final class ProtectorFuerzaBruta {
 
     private static final ConcurrentHashMap<String, RegistroFuerzaBruta> registros = new ConcurrentHashMap<>();
 
+    // Constructor privado (gestor estatico en memoria).
     private ProtectorFuerzaBruta() {}
 
     private static class RegistroFuerzaBruta {
@@ -27,12 +22,7 @@ public final class ProtectorFuerzaBruta {
         RegistroFuerzaBruta() {}
     }
 
-    /**
-     * Evalúa si un identificador (correo o IP) está actualmente bloqueado por intentos fallidos.
-     *
-     * @param identificador Correo electrónico o dirección IP.
-     * @return true si el identificador se encuentra en periodo de bloqueo activo; false en caso contrario.
-     */
+    // Verifica si correo o IP tiene bloqueo vigente.
     public static boolean estaBloqueado(String identificador) {
         if (identificador == null || identificador.isBlank()) {
             return false;
@@ -48,7 +38,6 @@ public final class ProtectorFuerzaBruta {
             return true;
         }
 
-        // Si expiró el tiempo de bloqueo, se restablece el registro
         if (registro.bloqueadoHasta > 0 && ahora >= registro.bloqueadoHasta) {
             registros.remove(clave);
             return false;
@@ -57,12 +46,7 @@ public final class ProtectorFuerzaBruta {
         return false;
     }
 
-    /**
-     * Obtiene los segundos restantes de bloqueo para un identificador.
-     *
-     * @param identificador Correo electrónico o dirección IP.
-     * @return Segundos restantes de bloqueo (mínimo 0).
-     */
+    // Retorna segundos restantes de bloqueo.
     public static long obtenerSegundosRestantesBloqueo(String identificador) {
         if (identificador == null || identificador.isBlank()) {
             return 0L;
@@ -78,11 +62,7 @@ public final class ProtectorFuerzaBruta {
         return 0L;
     }
 
-    /**
-     * Registra un intento de autenticación fallido. Si se alcanza el umbral, activa el bloqueo.
-     *
-     * @param identificador Correo electrónico o dirección IP.
-     */
+    // Registra intento fallido y bloquea al alcanzar umbral.
     public static void registrarFallo(String identificador) {
         if (identificador == null || identificador.isBlank()) {
             return;
@@ -98,17 +78,13 @@ public final class ProtectorFuerzaBruta {
             registro.bloqueadoHasta = ahora + VENTANA_BLOQUEO_MS;
         }
 
-        // Limpieza defensiva si el mapa crece
+        // Poda defensiva si excede 10k claves
         if (registros.size() > 5000) {
             registros.entrySet().removeIf(e -> ahora - e.getValue().ultimoIntento > VENTANA_BLOQUEO_MS && e.getValue().bloqueadoHasta <= ahora);
         }
     }
 
-    /**
-     * Registra una autenticación exitosa, eliminando cualquier historial de intentos fallidos.
-     *
-     * @param identificador Correo electrónico o dirección IP.
-     */
+    // Limpia historial tras autenticacion exitosa.
     public static void registrarExito(String identificador) {
         if (identificador == null || identificador.isBlank()) {
             return;
@@ -116,13 +92,12 @@ public final class ProtectorFuerzaBruta {
         registros.remove(normalizarClave(identificador));
     }
 
-    /**
-     * Reinicia todos los registros en memoria (útil para pruebas unitarias).
-     */
+    // Reinicia mapa de intentos (pruebas unitarias).
     public static void reiniciar() {
         registros.clear();
     }
 
+    // Normaliza correo o IP a clave minuscula recortada.
     private static String normalizarClave(String identificador) {
         return identificador.trim().toLowerCase();
     }

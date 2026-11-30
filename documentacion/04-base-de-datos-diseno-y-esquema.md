@@ -13,7 +13,7 @@ El modelo de datos de **D&D Textil** esta implementado sobre el motor relacional
 ### Principios de Diseno Aplicados:
 1. **Normalizacion hasta Tercera Forma Normal (3FN):** Se eliminaron redundancias en catalogos, cupones y transacciones, manteniendo claves foraneas con restricciones de integridad referencial (`ON DELETE CASCADE` o `ON DELETE SET NULL` segun corresponda).
 2. **Precision Decimal en Metrajes y Moneda:** Los precios y valores monetarios se modelan con el tipo `NUMERIC(12,2)` para prevenir errores de coma flotante en pesos colombianos (COP). Las longitudes de metraje de telas se modelan con `NUMERIC(10,2)` permitiendo fraccionamientos exactos de dos decimales (centimetros).
-3. **Manejo Seguro de Identificadores y Seguridad:** Las contrasenas se almacenan en campos `VARCHAR(255)` que albergan el hash SHA-256 generado en UTF-8. No se almacena ninguna informacion referente a tarjetas de credito o claves bancarias (cumplimiento PCI-DSS).
+3. **Manejo Seguro de Identificadores y Seguridad:** Las contrasenas se almacenan en `usuarios.contrasena_hash` (`VARCHAR(255)`) como hash **PBKDF2WithHmacSHA256** con sal (`pbkdf2$10000$sal$hash`); las cuentas sembradas con SHA-256 se aceptan como respaldo. No se almacena ninguna informacion referente a tarjetas de credito o claves bancarias (cumplimiento PCI-DSS).
 
 ---
 
@@ -23,11 +23,11 @@ El modelo relacional traduce los requerimientos del negocio textil a un conjunto
 
 ### 2.1. Diagrama Gráfico Vectorial del Modelo Relacional
 
-A continuación se presenta el **esquema gráfico completo** de las 31 tablas relacionales (con 31 llaves foráneas) organizadas por clústeres de negocio (Marketplace y Tiendas, Catálogo Textil, Usuarios y Seguridad, Ventas con Comisión y Split Multi-Vendedor, Cupones y Métricas ERP), detallando claves primarias (PK en amarillo), claves foráneas (FK en celeste), restricciones únicas (UK en violeta) y líneas de integridad referencial:
+A continuación se presenta el **esquema gráfico completo** de las 32 tablas relacionales (31 llaves foráneas), agrupadas por módulo. Las 3 tablas del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) no están en `01_esquema_espanol.sql`: las crea `MigradorEsquemaMarketplace` al arrancar el backend.
 
-![Modelo Relacional de Base de Datos - D&D Textil](diagramas/modelo_relacional_actualizado.svg)
+![Modelo Relacional de Base de Datos - D&D Textil](diagramas/der_simple.svg)
 
-> **Nota:** Puedes abrir o visualizar directamente el archivo vectorial en alta definición: [modelo_relacional_actualizado.svg](diagramas/modelo_relacional_actualizado.svg) o [modelo_relacional.svg](diagramas/modelo_relacional.svg).
+> **Nota:** la versión con todas las columnas está en [der_completo.svg](diagramas/der_completo.svg). Los archivos `diagramas/modelo_relacional.svg` y `diagramas/modelo_relacional_actualizado.svg` son versiones anteriores con menos tablas.
 
 ---
 
@@ -39,438 +39,680 @@ En la notación relacional estándar (Codd / Date), cada entidad o tabla se defi
    `CATEGORIAS(`<u>`id`</u>, `nombre` [UK], `descripcion`, `creado_en`)
 
 2. **`USUARIOS`**  
-   `USUARIOS(`<u>`id`</u>, `nombre`, `correo` [UK], `contrasena_hash`, `rol`, `activo`, `suspendido`, `motivo_suspension`, `tasa_comision`, `registrado_en`, `ultimo_acceso`)
+   `USUARIOS(`<u>`id`</u>, `nombre`, `correo` [UK], `telefono`, `contrasena_hash`, `rol`, `activo`, `suspendido`, `motivo_suspension`, `tasa_comision`, `registrado_en`, `ultimo_acceso`)
 
 3. **`PRODUCTOS`**  
-   `PRODUCTOS(`<u>`id`</u>, `nombre`, `categoria_id` [FK &rarr; `CATEGORIAS.id`], `precio`, `vendedor_id` [FK &rarr; `USUARIOS.id`], `descripcion`, `material`, `ancho`, `peso`, `cuidados`, `stock`, `destacado`, `activo`, `estado_moderacion`, `motivo_rechazo`, `es_nueva_coleccion`, `es_exclusivo`, `es_oferta`, `creado_en`, `actualizado_en`)
+   `PRODUCTOS(`<u>`id`</u>, `nombre`, `categoria_id` [FK &rarr; `CATEGORIAS.id`], `precio`, `vendedor_id` [FK &rarr; `USUARIOS.id`], `descripcion`, `material`, `ancho`, `peso`, `cuidados`, `stock`, `destacado`, `activo`, `estado_moderacion`, `motivo_rechazo`, `es_nueva_coleccion`, `es_exclusivo`, `es_oferta`, `porcentaje_descuento`, `metros_vendidos`, `calificacion_promedio`, `total_resenas`, `creado_en`, `actualizado_en`)
 
 4. **`IMAGENES_PRODUCTO`**  
    `IMAGENES_PRODUCTO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `url_imagen`, `orden_visualizacion`)
 
 5. **`LOTES_INVENTARIO`**  
-   `LOTES_INVENTARIO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `numero_lote`, `metros_recibidos`, `costo_por_metro`, `proveedor`, `fecha_recepcion`, `notas`, `creado_en`)
+   `LOTES_INVENTARIO(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `numero_lote`, `metros_recibidos`, `metros_actuales`, `costo_por_metro`, `proveedor`, `estado`, `fecha_recepcion`, `notas`, `creado_en`)
 
 6. **`ROLLOS_TEXTIL`**  
-   `ROLLOS_TEXTIL(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `lote_id` [FK &rarr; `LOTES_INVENTARIO.id`], `codigo_rollo` [UK], `metraje_inicial`, `metraje_remanente`, `lote_tintoreria`, `estado`, `ubicacion_bodega`)
+   `ROLLOS_TEXTIL(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `codigo_rollo` [UK], `metraje_inicial`, `metraje_remanente`, `lote_tintoreria`, `estado`, `ubicacion_bodega`, `creado_en`, `actualizado_en`)
 
 7. **`EVENTOS_MERMA`**  
-   `EVENTOS_MERMA(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `metros_perdidos`, `motivo`, `impacto_costo`, `creado_en`)
+   `EVENTOS_MERMA(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `id_lote`, `metros_perdidos`, `motivo`, `descripcion`, `impacto_costo`, `responsable`, `usuario_id` [FK &rarr; `USUARIOS.id`], `creado_en`)
 
 8. **`UMBRALES_STOCK`**  
    `UMBRALES_STOCK(`<u>`id`</u>, `tipo_tela` [UK], `metros_minimos`, `alerta_activa`)
 
 9. **`CUPONES`**  
-   `CUPONES(`<u>`id`</u>, `codigo` [UK], `code`, `tipo_descuento`, `valor_descuento`, `expira_en`, `compra_minima`, `usos_maximos`, `solo_primera_vez`, `conteo_usos`, `activo`, `active`, `creado_en`)
+   `CUPONES(`<u>`id`</u>, `codigo` [UK], `tipo_descuento`, `valor_descuento`, `expira_en`, `compra_minima`, `usos_maximos`, `solo_primera_vez`, `conteo_usos`, `activo`, `creado_en`)
 
 10. **`CATEGORIAS_CUPON`**  
-    `CATEGORIAS_CUPON(`<u>`id`</u>, `cupon_id` [FK &rarr; `CUPONES.id`], `categoria_id` [FK &rarr; `CATEGORIAS.id`])
+   `CATEGORIAS_CUPON(`<u>`id`</u>, `cupon_id` [FK &rarr; `CUPONES.id`], `categoria_id` [FK &rarr; `CATEGORIAS.id`])
 
 11. **`PEDIDOS`**  
-    `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `numero_guia`, `notas`, `creado_en`, `actualizado_en`)
+   `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `documento_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `referencia_pago` [UK], `monto_centavos`, `moneda`, `wompi_transaccion_id`, `pagado_en`, `numero_guia`, `grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`, `notas`, `creado_en`, `actualizado_en`)
 
 12. **`ITEMS_PEDIDO`**  
-    `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `precio_por_metro`, `subtotal`)
+   `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `precio_por_metro`, `subtotal`)
 
 13. **`ITEMS_CARRITO`**  
-    `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `agregado_en`, `actualizado_en`)
+   `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `agregado_en`, `actualizado_en`)
 
 14. **`RESENAS`**  
-    `RESENAS(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `calificacion`, `comentario`, `creado_en`)
+   `RESENAS(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `calificacion`, `comentario`, `creado_en`)
 
 15. **`TICKETS_SOPORTE`**  
-    `TICKETS_SOPORTE(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `correo_usuario`, `asunto`, `descripcion`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `creado_en`, `actualizado_en`, `resuelto_en`)
+   `TICKETS_SOPORTE(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `nombre_usuario`, `correo_usuario`, `categoria`, `asunto`, `descripcion`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `creado_en`, `actualizado_en`, `resuelto_en`)
 
 16. **`REPORTES_ERRORES`**  
-    `REPORTES_ERRORES(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_vendedor`, `area`, `descripcion`, `pasos`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `reportado_en`, `resuelto_en`)
+   `REPORTES_ERRORES(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_vendedor`, `correo_reportante`, `titulo`, `area`, `severidad`, `producto_id` [FK &rarr; `PRODUCTOS.id`], `nombre_producto`, `descripcion`, `pasos`, `estado`, `prioridad`, `asignado_a` [FK &rarr; `USUARIOS.id`], `reportado_en`, `resuelto_en`)
 
 17. **`CONFIGURACION_SISTEMA`**  
-    `CONFIGURACION_SISTEMA(`<u>`id`</u>, `clave` [UK], `valor`, `actualizado_en`)
+   `CONFIGURACION_SISTEMA(`<u>`id`</u>, `clave` [UK], `valor`, `actualizado_en`)
 
 18. **`SECCIONES_INICIO`**  
-    `SECCIONES_INICIO(`<u>`id`</u>, `clave` [UK], `titulo`, `subtitulo`, `activo`, `orden`, `creado_en`, `active`)
+   `SECCIONES_INICIO(`<u>`id`</u>, `clave` [UK], `titulo`, `subtitulo`, `activo`, `orden`, `creado_en`)
 
 19. **`DIAPOSITIVAS_CARRUSEL`**  
-    `DIAPOSITIVAS_CARRUSEL(`<u>`id`</u>, `titulo`, `subtitulo`, `imagen`, `cta`, `clave_seccion`, `activo`, `orden`, `creado_en`, `image`, `active`)
+   `DIAPOSITIVAS_CARRUSEL(`<u>`id`</u>, `titulo`, `subtitulo`, `imagen`, `cta`, `clave_seccion`, `activo`, `orden`, `creado_en`)
 
 20. **`BANNER_GLOBAL`**  
-    `BANNER_GLOBAL(`<u>`id`</u>, `activo`, `mensaje`, `tipo_banner`, `actualizado_en`)
+   `BANNER_GLOBAL(`<u>`id`</u>, `activo`, `mensaje`, `tipo_banner`, `actualizado_en`)
 
 21. **`METRICAS_VENTAS_ERP`**  
-    `METRICAS_VENTAS_ERP(`<u>`id`</u>, `fecha_registro` [UK], `ventas_reales`, `ventas_objetivo`, `margen_ganancia`, `creado_en`)
+   `METRICAS_VENTAS_ERP(`<u>`id`</u>, `fecha_registro` [UK], `ventas_reales`, `ventas_objetivo`, `margen_ganancia`, `creado_en`)
 
 22. **`VENTAS_DIARIAS`**  
-    `VENTAS_DIARIAS(`<u>`id`</u>, `fecha_venta` [UK], `ventas_totales`, `pedidos_totales`, `creado_en`)
+   `VENTAS_DIARIAS(`<u>`id`</u>, `fecha_venta` [UK], `ventas_totales`, `pedidos_totales`, `creado_en`)
 
 23. **`VENTAS_REGION`**  
-    `VENTAS_REGION(`<u>`id`</u>, `region`, `ventas_totales`, `porcentaje`, `creado_en`)
+   `VENTAS_REGION(`<u>`id`</u>, `region` [UK], `capital`, `ventas_totales`, `pedidos_totales`, `porcentaje`, `creado_en`)
 
 24. **`ACTIVIDAD_RECIENTE`**  
-    `ACTIVIDAD_RECIENTE(`<u>`id`</u>, `tipo`, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `accion`, `creado_en`)
+   `ACTIVIDAD_RECIENTE(`<u>`id`</u>, `tipo`, `usuario_id` [FK &rarr; `USUARIOS.id`], `nombre_usuario`, `accion`, `creado_en`)
 
 25. **`NOTIFICACIONES_SISTEMA_ERP`**  
-    `NOTIFICACIONES_SISTEMA_ERP(`<u>`id`</u>, `tipo`, `titulo`, `mensaje`, `leido`, `creado_en`, `type`)
+   `NOTIFICACIONES_SISTEMA_ERP(`<u>`id`</u>, `tipo`, `titulo`, `mensaje`, `leido`, `creado_en`)
 
 26. **`INVENTARIO_TELAS_ERP`**  
-    `INVENTARIO_TELAS_ERP(`<u>`id`</u>, `sku` [UK], `nombre_tela`, `categoria`, `proveedor`, `metros_actuales`, `metros_minimos`, `costo_por_metro`, `fecha_ultima_reposicion`)
+   `INVENTARIO_TELAS_ERP(`<u>`id`</u>, `sku` [UK], `nombre_tela`, `categoria`, `proveedor`, `metros_actuales`, `metros_minimos`, `costo_por_metro`, `fecha_ultima_reposicion`)
 
 27. **`EVENTOS_PAGO_WOMPI`**  
-    `EVENTOS_PAGO_WOMPI(`<u>`id`</u>, `referencia_pago`, `transaccion_id`, `estado`, `origen`, `resultado`, `carga_util`, `recibido_en`)
+   `EVENTOS_PAGO_WOMPI(`<u>`id`</u>, `referencia_pago`, `transaccion_id`, `estado`, `origen`, `resultado`, `carga_util`, `recibido_en`)
 
 28. **`DIRECCIONES_USUARIO`**  
-    `DIRECCIONES_USUARIO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `etiqueta`, `nombre_destinatario`, `telefono`, `direccion`, `ciudad`, `departamento`, `codigo_postal`, `predeterminada`, `creado_en`)
+   `DIRECCIONES_USUARIO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `etiqueta`, `nombre_destinatario`, `telefono`, `direccion`, `ciudad`, `departamento`, `codigo_postal`, `predeterminada`, `creado_en`)
 
-29. **`PERFILES_VENDEDOR`** *(Marketplace Multi-Vendedor)*  
-    `PERFILES_VENDEDOR(`<u>`vendedor_id`</u> [PK/FK &rarr; `USUARIOS.id`], `nombre_tienda`, `slug_tienda` [UK], `descripcion_bio`, `url_avatar`, `url_portada`, `ciudad`, `pais`, `especialidad`, `verificado`, `politica_envio`, `calificacion_promedio`, `total_resenas`, `total_ventas_metros`, `actualizado_en`)
+29. **`PERFILES_VENDEDOR`**  
+   `PERFILES_VENDEDOR(`<u>`vendedor_id`</u>, `nombre_tienda`, `slug_tienda` [UK], `descripcion_bio`, `url_avatar`, `url_portada`, `ciudad`, `pais`, `especialidad`, `verificado`, `politica_envio`, `calificacion_promedio`, `total_resenas`, `total_ventas_metros`, `actualizado_en`)
 
-30. **`RESENAS_VENDEDOR`** *(Marketplace Multi-Vendedor)*  
-    `RESENAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `calificacion`, `comentario`, `creado_en`)
+30. **`RESENAS_VENDEDOR`**  
+   `RESENAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `pedido_id` [FK &rarr; `PEDIDOS.id`], `calificacion`, `comentario`, `creado_en`)
 
-31. **`ALERTAS_VENDEDOR`** *(VIP, Auditoría Admin, Stock y Mermas)*  
-    `ALERTAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `tipo_alerta`, `titulo`, `mensaje`, `sugerencia_accion`, `descuento_sugerido`, `leida`, `aplicada`, `creado_en`)
+31. **`ALERTAS_VENDEDOR`**  
+   `ALERTAS_VENDEDOR(`<u>`id`</u>, `vendedor_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `tipo_alerta`, `titulo`, `mensaje`, `sugerencia_accion`, `descuento_sugerido`, `leida`, `aplicada`, `creado_en`)
+
+32. **`AUDITORIA_SISTEMA`**  
+   `AUDITORIA_SISTEMA(`<u>`id`</u>, `usuario_id`, `rol`, `accion`, `recurso`, `ip_origen`, `detalles`, `fecha_creacion`)
 
 ---
 
-### 2.2. Diagrama Entidad-Relacion (DER)
+### 2.3. Diagrama Entidad-Relación (DER)
 
-A continuación se presenta el **Diagrama Entidad-Relación (DER)** modelado en sintaxis Mermaid, organizado por clústeres de negocio y conectando el ciclo de compra marketplace multi-vendedor con la auditoría de pasarela Wompi:
-
-```mermaid
-erDiagram
-    %% Relaciones de Usuarios y Marketplace
-    USUARIOS ||--o| PERFILES_VENDEDOR : "configura tienda"
-    USUARIOS ||--o{ PRODUCTOS : "publica (vendedor)"
-    USUARIOS ||--o{ PEDIDOS : "realiza (cliente)"
-    USUARIOS ||--o{ PEDIDOS : "gestiona (vendedor)"
-    USUARIOS ||--o{ DIRECCIONES_USUARIO : "guarda"
-    USUARIOS ||--o{ ITEMS_CARRITO : "posee"
-    USUARIOS ||--o{ RESENAS : "escribe"
-    USUARIOS ||--o{ RESENAS_VENDEDOR : "recibe / escribe"
-    USUARIOS ||--o{ ALERTAS_VENDEDOR : "recibe"
-    USUARIOS ||--o{ TICKETS_SOPORTE : "radica"
-
-    %% Relaciones de Catalogo e Inventario
-    CATEGORIAS ||--o{ PRODUCTOS : "clasifica"
-    PRODUCTOS ||--o{ IMAGENES_PRODUCTO : "contiene"
-    PRODUCTOS ||--o{ LOTES_INVENTARIO : "abastecido_por"
-    PRODUCTOS ||--o{ EVENTOS_MERMA : "registra"
-    PRODUCTOS ||--o{ ITEMS_PEDIDO : "incluido_en"
-    PRODUCTOS ||--o{ ITEMS_CARRITO : "agregado_en"
-    PRODUCTOS ||--o{ RESENAS : "recibe"
-    LOTES_INVENTARIO ||--o{ ROLLOS_TEXTIL : "genera_rollos"
-
-    %% Relaciones Comerciales y Pagos
-    PEDIDOS ||--|{ ITEMS_PEDIDO : "contiene"
-    PEDIDOS ||--o{ EVENTOS_PAGO_WOMPI : "audita_transacciones"
-    CUPONES ||--o{ CATEGORIAS_CUPON : "restringe"
-    CATEGORIAS ||--o{ CATEGORIAS_CUPON : "aplica_a"
-
-    USUARIOS {
-        int id PK
-        string nombre
-        string correo UK
-        string contrasena_hash
-        string rol
-        boolean activo
-        boolean suspendido
-        numeric tasa_comision
-        timestamp registrado_en
-    }
-
-    CATEGORIAS {
-        int id PK
-        string nombre UK
-        text descripcion
-        timestamp creado_en
-    }
-
-    PRODUCTOS {
-        int id PK
-        string nombre
-        int categoria_id FK
-        numeric precio
-        int vendedor_id FK
-        string material
-        string ancho
-        string peso
-        int stock
-        boolean destacado
-        boolean activo
-    }
-
-    LOTES_INVENTARIO {
-        int id PK
-        int producto_id FK
-        string numero_lote
-        numeric metros_recibidos
-        numeric costo_por_metro
-        string proveedor
-        date fecha_recepcion
-    }
-
-    ROLLOS_TEXTIL {
-        int id PK
-        int producto_id FK
-        int lote_id FK
-        string codigo_rollo UK
-        numeric metraje_inicial
-        numeric metraje_remanente
-        string lote_tintoreria
-        string estado
-        string ubicacion_bodega
-    }
-
-    EVENTOS_MERMA {
-        int id PK
-        int producto_id FK
-        numeric metros_perdidos
-        string motivo
-        numeric impacto_costo
-        timestamp creado_en
-    }
-
-    PEDIDOS {
-        int id PK
-        int usuario_id FK
-        int vendedor_id FK
-        string nombre_cliente
-        string correo_cliente
-        string telefono_cliente
-        text direccion_envio
-        string ciudad_envio
-        numeric monto_total
-        numeric subtotal
-        numeric costo_envio
-        string estado
-        string estado_pago
-        string numero_guia
-        timestamp creado_en
-    }
-
-    ITEMS_PEDIDO {
-        int id PK
-        int pedido_id FK
-        int producto_id FK
-        numeric cantidad
-        numeric precio_por_metro
-        numeric subtotal
-    }
-
-    EVENTOS_PAGO_WOMPI {
-        int id PK
-        string referencia_pago
-        string transaccion_id
-        string estado
-        string origen
-        string resultado
-        timestamp recibido_en
-    }
-
-    PERFILES_VENDEDOR {
-        int vendedor_id PK
-        string nombre_tienda
-        string slug_tienda UK
-        string ciudad
-        string especialidad
-        numeric calificacion_promedio
-        numeric total_ventas_metros
-    }
-
-    RESENAS_VENDEDOR {
-        int id PK
-        int vendedor_id FK
-        int usuario_id FK
-        int pedido_id FK
-        int calificacion
-        text comentario
-        timestamp creado_en
-    }
-
-    ALERTAS_VENDEDOR {
-        int id PK
-        int vendedor_id FK
-        int producto_id FK
-        string tipo_alerta
-        string titulo
-        numeric descuento_sugerido
-        boolean leida
-        boolean aplicada
-    }
-
-    CUPONES {
-        int id PK
-        string codigo UK
-        string tipo_descuento
-        numeric valor_descuento
-        numeric compra_minima
-        boolean activo
-        timestamp expira_en
-    }
-```
+El DER completo (32 tablas, 31 relaciones, cardinalidades y regla `ON DELETE` de cada llave foránea) está en el [documento 08](08-modelo-entidad-relacion.md), con versión Mermaid que GitHub dibuja directamente.
 
 ---
 
 ## 3. Diccionario de Datos Exhaustivo
 
+Generado desde `01_esquema_espanol.sql` y `MigradorEsquemaMarketplace` y comprobado contra la base en ejecución el 29/11/2026.
+
 ### 3.1. Tabla: `usuarios`
-Gestiona las credenciales y perfiles de acceso bajo el modelo RBAC.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador secuencial primario de usuario. |
-| `nombre` | `VARCHAR` | 100 | NO | - | Nombre y apellido o razon social de la empresa. |
-| `correo` | `VARCHAR` | 150 | NO | **UK** | Direccion de correo electronico corporativo o personal. |
-| `contrasena_hash` | `VARCHAR` | 255 | NO | - | Hash criptografico SHA-256 generado en codificacion UTF-8. |
-| `rol` | `VARCHAR` | 50 | NO | - | Rol de autorizacion estricto: `cliente`, `vendedor`, `administrador`. |
-| `activo` | `BOOLEAN` | 1 B | NO | - | Estado de habilitacion de la cuenta en el sistema. |
-| `suspendido` | `BOOLEAN` | 1 B | NO | - | Indicador de bloqueo disciplinario de la cuenta. |
-| `motivo_suspension` | `TEXT` | Variable | SI | - | Justificacion de la suspension emitida por el administrador. |
-| `tasa_comision` | `NUMERIC` | 5,2 | SI | - | Porcentaje de comision pactada de la plataforma por venta (10.00% por defecto). |
-| `registrado_en` | `TIMESTAMP` | 8 B | NO | - | Marca temporal exacta de creacion de la cuenta. |
-| `ultimo_acceso` | `TIMESTAMP` | 8 B | SI | - | Fecha y hora del inicio de sesion exitoso mas reciente. |
 
-### 3.2. Tabla: `categorias`
-Clasificacion de tejidos segun su origen y caracteristicas tecnicas.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador primario de la categoria. |
-| `nombre` | `VARCHAR` | 100 | NO | **UK** | Nombre unico de la categoria (Algodon, Seda, Lino, etc.). |
-| `descripcion` | `TEXT` | Variable | SI | - | Descripcion general de las aplicaciones del tejido. |
-| `creado_en` | `TIMESTAMP` | 8 B | NO | - | Fecha de registro de la categoria. |
+Cuentas de clientes, vendedores y administradores, con su rol, estado y comisión.
 
-### 3.3. Tabla: `productos`
-Catalogo maestro de telas disponibles para la venta.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador primario de la tela. |
-| `nombre` | `VARCHAR` | 200 | NO | - | Nombre comercial del tejido (ej. "Lino Italiano Puro"). |
-| `categoria_id` | `INTEGER` | 4 B | SI | **FK** | Referencia a `categorias(id)`. |
-| `precio` | `NUMERIC` | 12,2 | NO | - | Precio base de venta por metro lineal en pesos colombianos (COP). |
-| `vendedor_id` | `INTEGER` | 4 B | SI | **FK** | Referencia a `usuarios(id)` propietario de la tela. |
-| `descripcion` | `TEXT` | Variable | SI | - | Descripcion comercial y tactil del tejido. |
-| `material` | `VARCHAR` | 100 | SI | - | Composicion porcentual de fibras (ej. 100% Algodon Peinado). |
-| `ancho` | `VARCHAR` | 50 | SI | - | Ancho util del rollo expresado en metros (ej. "1.50 metros"). |
-| `peso` | `VARCHAR` | 50 | SI | - | Gramaje del tejido expresado en gramos por metro cuadrado (ej. "240 g/m2"). |
-| `cuidados` | `TEXT` | Variable | SI | - | Recomendaciones de lavado, planchado y secado. |
-| `stock` | `INTEGER` | 4 B | NO | - | Existencia fisica agregada en metros lineales. |
-| `destacado` | `BOOLEAN` | 1 B | NO | - | Indicador para exhibicion en pagina principal. |
-| `activo` | `BOOLEAN` | 1 B | NO | - | Visibilidad en catalogo publico. |
-| `estado_moderacion` | `VARCHAR` | 50 | NO | - | Estado de aprobacion: `pending`, `approved`, `changes_requested`, `rejected`. |
-| `motivo_rechazo` | `TEXT` | Variable | SI | - | Justificacion de auditoria emitida por el administrador. |
-| `es_nueva_coleccion` | `BOOLEAN` | 1 B | NO | - | Marcador para colecciones de temporada. |
-| `es_exclusivo` | `BOOLEAN` | 1 B | NO | - | Marcador para telas VIP exclusivas desbloqueadas para clientes recurrentes. |
-| `es_oferta` | `BOOLEAN` | 1 B | NO | - | Marcador de precios promocionales de descuento. |
-| `porcentaje_descuento` | `NUMERIC` | 5,2 | SI | - | Porcentaje de descuento comercial fijado exclusivamente por el vendedor. |
-| `metros_vendidos` | `NUMERIC` | 12,2 | SI | - | Acumulado historico real de metros lineales vendidos del producto. |
-| `calificacion_promedio` | `NUMERIC` | 3,2 | SI | - | Promedio de calificaciones reales recibidas en el marketplace. |
-| `total_resenas` | `INTEGER` | 4 B | SI | - | Numero total de resenas verificadas publicadas sobre la tela. |
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `nombre` | `VARCHAR(100)` | NO | - | - | Nombre. |
+| `correo` | `VARCHAR(150)` | NO | **UK** | - | Correo de inicio de sesión. |
+| `telefono` | `VARCHAR(50)` | SI | - | - | Teléfono de contacto. |
+| `contrasena_hash` | `VARCHAR(255)` | NO | - | - | Hash PBKDF2WithHmacSHA256 con sal (`pbkdf2$10000$sal$hash`); las cuentas antiguas o sembradas conservan SHA-256 y se aceptan como respaldo. |
+| `rol` | `VARCHAR(50)` | SI | CHECK | `'cliente'` | Rol de acceso. Valores: `administrador`, `vendedor`, `cliente`. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `suspendido` | `BOOLEAN` | SI | - | `false` | Bloqueo administrativo de la cuenta. |
+| `motivo_suspension` | `TEXT` | SI | - | - | Motivo registrado al suspender. |
+| `tasa_comision` | `NUMERIC(5,2)` | SI | - | `10.00` | Porcentaje de comisión del vendedor. |
+| `registrado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de registro. |
+| `ultimo_acceso` | `TIMESTAMP` | SI | - | - | Último inicio de sesión. |
 
-### 3.4. Tabla: `rollos_textil`
-Registro de unidades fisicas individuales para trazabilidad de corte y tintoreria.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador primario del rollo fisico. |
-| `producto_id` | `INTEGER` | 4 B | NO | **FK** | Referencia a `productos(id)`. |
-| `lote_id` | `INTEGER` | 4 B | NO | **FK** | Referencia a `lotes_inventario(id)`. |
-| `codigo_rollo` | `VARCHAR` | 50 | NO | **UK** | Codigo escaneable de barras o QR (ej. "ROL-2026-0089"). |
-| `metraje_inicial` | `NUMERIC` | 10,2 | NO | - | Metros lineales de fabricacion al ingresar a bodega. |
-| `metraje_remanente` | `NUMERIC` | 10,2 | NO | - | Metros lineales disponibles actualmente para corte. |
-| `lote_tintoreria` | `VARCHAR` | 50 | NO | - | Partida quimica de tintura (ej. "TINT-AZUL-L44"). |
-| `estado` | `VARCHAR` | 30 | NO | - | Estado: `disponible`, `reservado`, `retazo_liquidado`, `agotado`. |
-| `ubicacion_bodega` | `VARCHAR` | 50 | SI | - | Posicion en estanteria (ej. "EST-04-NIVEL-2"). |
+### 3.2. Tabla: `direcciones_usuario`
 
-### 3.5. Tabla: `lotes_inventario`
-Control de entradas masivas de tejidos provistos por fabricantes.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador del lote de compra. |
-| `producto_id` | `INTEGER` | 4 B | NO | **FK** | Referencia a `productos(id)`. |
-| `numero_lote` | `VARCHAR` | 50 | NO | - | Codigo de remision del fabricante. |
-| `metros_recibidos` | `NUMERIC` | 10,2 | NO | - | Total de metros lineales adquiridos en la partida. |
-| `costo_por_metro` | `NUMERIC` | 10,2 | NO | - | Costo de compra por metro para calculo de margenes. |
-| `proveedor` | `VARCHAR` | 100 | SI | - | Nombre o razon social del fabricante textil. |
-| `fecha_recepcion` | `DATE` | 4 B | NO | - | Fecha de entrada a bodega. |
+Libreta de direcciones de envío de cada usuario.
 
-### 3.6. Tabla: `eventos_merma`
-Historico de desperdicios y reclasificaciones automaticas de retazos sub-metro.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador del registro de desperdicio. |
-| `producto_id` | `INTEGER` | 4 B | NO | **FK** | Referencia a `productos(id)`. |
-| `metros_perdidos` | `NUMERIC` | 10,2 | NO | - | Metros lineales dados de baja del inventario comercial. |
-| `motivo` | `VARCHAR` | 100 | NO | - | Causa: `remanente_sub_metro`, `corte_defectuoso`, `mancha_fabrica`. |
-| `impacto_costo` | `NUMERIC` | 10,2 | SI | - | Valorizacion monetaria de la perdida segun costo de lote. |
-| `creado_en` | `TIMESTAMP` | 8 B | NO | - | Fecha y hora en la que ocurrio el evento. |
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `usuario_id` | `INTEGER` | NO | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `etiqueta` | `VARCHAR(100)` | SI | - | `'Casa'` | Nombre corto de la dirección (Casa, Oficina). |
+| `nombre_destinatario` | `VARCHAR(150)` | SI | - | - | Persona que recibe. |
+| `telefono` | `VARCHAR(50)` | SI | - | - | Teléfono de contacto. |
+| `direccion` | `TEXT` | NO | - | - | Dirección física. |
+| `ciudad` | `VARCHAR(100)` | SI | - | - | Ciudad. |
+| `departamento` | `VARCHAR(100)` | SI | - | - | Departamento. |
+| `codigo_postal` | `VARCHAR(20)` | SI | - | - | Código postal. |
+| `predeterminada` | `BOOLEAN` | SI | - | `false` | Dirección usada por defecto. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
 
-### 3.7. Tabla: `pedidos`
-Encabezado de ordenes comerciales de compra.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Numero de orden de pedido unico. |
-| `usuario_id` | `INTEGER` | 4 B | SI | **FK** | Cuenta del cliente comprador en `usuarios(id)`. |
-| `nombre_cliente` | `VARCHAR` | 150 | NO | - | Nombre del destinatario del pedido. |
-| `correo_cliente` | `VARCHAR` | 150 | NO | - | Correo para notificaciones transaccionales. |
-| `telefono_cliente` | `VARCHAR` | 50 | SI | - | Telefono movil para la transportadora. |
-| `direccion_envio` | `TEXT` | Variable | NO | - | Direccion fisica completa de entrega. |
-| `ciudad_envio` | `VARCHAR` | 100 | SI | - | Municipio de entrega (ej. Medellin, Bogota, Cali). |
-| `departamento_envio` | `VARCHAR` | 100 | SI | - | Departamento de entrega en territorio colombiano. |
-| `monto_total` | `NUMERIC` | 12,2 | NO | - | Importe final pagado por el cliente en COP. |
-| `subtotal` | `NUMERIC` | 12,2 | SI | - | Valor de telas antes de flete y descuentos. |
-| `costo_envio` | `NUMERIC` | 12,2 | SI | - | Costo liquidado de transporte. |
-| `monto_descuento` | `NUMERIC` | 12,2 | SI | - | Rebaja monetaria por cupon o escala mayorista. |
-| `codigo_cupon` | `VARCHAR` | 50 | SI | - | Codigo promocional aplicado. |
-| `estado` | `VARCHAR` | 50 | NO | - | Estado operativo: `pending`, `cutting`, `shipped`, `delivered`, `cancelled`. |
-| `estado_pago` | `VARCHAR` | 50 | NO | - | Estado de cobro: `pending`, `paid`, `refunded`, `failed`. |
-| `numero_guia` | `VARCHAR` | 100 | SI | - | Codigo de rastreo o identificador QR de corte. |
-| `vendedor_id` | `INTEGER` | 4 B | SI | **FK** | Proveedor propietario del sub-pedido (`usuarios.id`). |
-| `grupo_checkout` | `VARCHAR` | 64 | SI | - | Identificador compartido para sub-pedidos de carritos multi-vendedor. |
-| `porcentaje_comision` | `NUMERIC` | 5,2 | SI | - | Tasa de comision aplicada al pedido (10.00% por defecto). |
-| `monto_comision_admin` | `NUMERIC` | 12,2 | SI | - | Ganancia retenida por la plataforma marketplace (administrador). |
-| `ganancia_neta_vendedor` | `NUMERIC` | 12,2 | SI | - | Monto neto liquidado al vendedor despues de comision. |
+### 3.3. Tabla: `categorias`
 
-### 3.8. Tabla: `items_pedido`
-Detalle de las telas y metrajes contenidos en cada pedido.
-| Nombre de Columna | Tipo de Dato | Tamano | Nulo | Restriccion | Descripcion Tecnica y de Negocio |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `id` | `SERIAL` | 4 B | NO | **PK** | Identificador de la linea de pedido. |
-| `pedido_id` | `INTEGER` | 4 B | NO | **FK** | Referencia a `pedidos(id)`. |
-| `producto_id` | `INTEGER` | 4 B | SI | **FK** | Referencia a `productos(id)`. |
-| `cantidad` | `NUMERIC` | 10,2 | NO | - | Metros lineales solicitados. |
-| `precio_por_metro` | `NUMERIC` | 12,2 | NO | - | Precio unitario aplicado a la linea segun volumen. |
-| `subtotal` | `NUMERIC` | 12,2 | NO | - | Valor total de la linea (`cantidad * precio_por_metro`). |
+Tipos de tela del catálogo (algodón, lino, seda…).
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `nombre` | `VARCHAR(100)` | NO | **UK** | - | Nombre. |
+| `descripcion` | `TEXT` | SI | - | - | Descripción. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.4. Tabla: `productos`
+
+Telas publicadas: precio por metro, ficha técnica, stock, moderación y marcas de vitrina.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `nombre` | `VARCHAR(200)` | NO | - | - | Nombre. |
+| `categoria_id` | `INTEGER` | SI | **FK** | - | Categoría relacionada. Referencia a `categorias(id)` (`ON DELETE SET NULL`). |
+| `precio` | `NUMERIC(12,2)` | NO | CHECK | - | Precio por metro en COP. Regla: `precio >= 0`. |
+| `vendedor_id` | `INTEGER` | SI | **FK** | - | Vendedor relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `descripcion` | `TEXT` | SI | - | - | Descripción. |
+| `material` | `VARCHAR(100)` | SI | - | - | Composición de la tela. |
+| `ancho` | `VARCHAR(50)` | SI | - | - | Ancho útil del rollo. |
+| `peso` | `VARCHAR(50)` | SI | - | - | Gramaje. |
+| `cuidados` | `TEXT` | SI | - | - | Instrucciones de lavado y cuidado. |
+| `stock` | `NUMERIC(10,2)` | SI | CHECK | `0.00` | Metros disponibles para la venta. Regla: `stock >= 0`. |
+| `destacado` | `BOOLEAN` | SI | - | `false` | Se muestra entre los destacados. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `estado_moderacion` | `VARCHAR(50)` | SI | - | `'approved'` | Estado de revisión del administrador (`approved`, `pending`, `rejected`). |
+| `motivo_rechazo` | `TEXT` | SI | - | - | Motivo indicado al rechazar. |
+| `es_nueva_coleccion` | `BOOLEAN` | SI | - | `false` | Aparece en «Nuevas colecciones». |
+| `es_exclusivo` | `BOOLEAN` | SI | - | `false` | Aparece en «Exclusivas». |
+| `es_oferta` | `BOOLEAN` | SI | - | `false` | Aparece en «Ofertas» (solo el administrador lo cambia). |
+| `porcentaje_descuento` | `NUMERIC(5,2)` | SI | CHECK | `0.00` | Descuento propio del vendedor (0 a 90 %). Regla: `porcentaje_descuento >= 0 AND porcentaje_descuento <= 90`. |
+| `metros_vendidos` | `NUMERIC(12,2)` | SI | - | `0.00` | Metros vendidos acumulados (insignia «Más vendido»). |
+| `calificacion_promedio` | `NUMERIC(3,2)` | SI | - | `0.00` | Promedio de estrellas de las reseñas. |
+| `total_resenas` | `INTEGER` | SI | - | `0` | Número de reseñas. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de la última modificación. |
+
+### 3.5. Tabla: `imagenes_producto`
+
+Galería de fotos de cada tela y su orden.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `producto_id` | `INTEGER` | NO | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `url_imagen` | `TEXT` | NO | - | - | Ruta en `/uploads/` o URL de la foto. |
+| `orden_visualizacion` | `INTEGER` | SI | - | `0` | Posición en la galería (0 = principal). |
+
+### 3.6. Tabla: `rollos_textil`
+
+Rollos físicos de cada tela con su metraje restante, lote de tintorería y ubicación. Los usa `POST /api/inventario/corte`.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `producto_id` | `INTEGER` | NO | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `codigo_rollo` | `VARCHAR(50)` | NO | **UK** | - | Código impreso en la etiqueta del rollo. |
+| `metraje_inicial` | `NUMERIC(10,2)` | NO | CHECK | - | Metros con que llegó el rollo. Regla: `metraje_inicial >= 0`. |
+| `metraje_remanente` | `NUMERIC(10,2)` | NO | CHECK | - | Metros que quedan tras los cortes. Regla: `metraje_remanente >= 0`. |
+| `lote_tintoreria` | `VARCHAR(50)` | SI | - | - | Lote de teñido; los cortes de un pedido deben salir del mismo lote. |
+| `estado` | `VARCHAR(50)` | SI | - | `'disponible'` | Estado del rollo. |
+| `ubicacion_bodega` | `VARCHAR(100)` | SI | - | - | Ubicación física en bodega. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la última modificación. |
+
+### 3.7. Tabla: `lotes_inventario`
+
+Lotes de tela recibidos de proveedores.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `producto_id` | `INTEGER` | SI | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `numero_lote` | `VARCHAR(50)` | SI | - | - | Número del lote del proveedor. |
+| `metros_recibidos` | `NUMERIC(10,2)` | NO | - | - | Metros recibidos. |
+| `metros_actuales` | `NUMERIC(10,2)` | SI | - | - | Metros disponibles hoy. |
+| `costo_por_metro` | `NUMERIC(10,2)` | NO | - | - | Costo de compra por metro. |
+| `proveedor` | `VARCHAR(100)` | SI | - | - | Proveedor de la tela. |
+| `estado` | `VARCHAR(50)` | SI | - | `'active'` | Estado del registro. |
+| `fecha_recepcion` | `DATE` | SI | - | `CURRENT_DATE` | Fecha de llegada a bodega. |
+| `notas` | `TEXT` | SI | - | - | Observaciones internas. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.8. Tabla: `eventos_merma`
+
+Pérdidas de tela (daños, retazos, muestras) y su costo.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `producto_id` | `INTEGER` | SI | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `id_lote` | `VARCHAR(50)` | SI | - | - | Lote afectado (texto). |
+| `metros_perdidos` | `NUMERIC(10,2)` | NO | - | - | Metros perdidos. |
+| `motivo` | `VARCHAR(100)` | NO | - | - | Causa de la merma. |
+| `descripcion` | `TEXT` | SI | - | - | Descripción. |
+| `impacto_costo` | `NUMERIC(10,2)` | SI | - | - | Costo de la pérdida en COP. |
+| `responsable` | `VARCHAR(100)` | SI | - | - | Persona que registró la merma. |
+| `usuario_id` | `INTEGER` | SI | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.9. Tabla: `umbrales_stock`
+
+Metraje mínimo por tipo de tela para disparar alertas de stock bajo.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `tipo_tela` | `VARCHAR(100)` | NO | **UK** | - | Tipo de tela vigilado. |
+| `metros_minimos` | `NUMERIC(10,2)` | SI | - | `20.0` | Metraje mínimo antes de alertar. |
+| `alerta_activa` | `BOOLEAN` | SI | - | `true` | Activa o desactiva la alerta. |
+
+### 3.10. Tabla: `inventario_telas_erp`
+
+Inventario de referencia para los tableros de analítica.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `sku` | `VARCHAR(50)` | NO | **UK** | - | Código de referencia. |
+| `nombre_tela` | `VARCHAR(150)` | NO | - | - | Nombre de la tela. |
+| `categoria` | `VARCHAR(100)` | SI | - | - | Categoría. |
+| `proveedor` | `VARCHAR(150)` | SI | - | - | Proveedor de la tela. |
+| `metros_actuales` | `NUMERIC(10,2)` | SI | - | `0.00` | Metros disponibles hoy. |
+| `metros_minimos` | `NUMERIC(10,2)` | SI | - | `20.00` | Metraje mínimo antes de alertar. |
+| `costo_por_metro` | `NUMERIC(12,2)` | SI | - | `0.00` | Costo de compra por metro. |
+| `fecha_ultima_reposicion` | `DATE` | SI | - | - | Última reposición. |
+
+### 3.11. Tabla: `pedidos`
+
+Encabezado de cada compra: cliente, envío, montos, estado logístico y datos del pago.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `usuario_id` | `INTEGER` | SI | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `vendedor_id` | `INTEGER` | SI | **FK** | - | Vendedor relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `nombre_cliente` | `VARCHAR(150)` | NO | - | - | Nombre de quien compra. |
+| `correo_cliente` | `VARCHAR(150)` | NO | - | - | Correo de quien compra. |
+| `telefono_cliente` | `VARCHAR(50)` | SI | - | - | Teléfono de contacto. |
+| `documento_cliente` | `VARCHAR(50)` | SI | - | - | Documento de identidad para la factura. |
+| `direccion_envio` | `TEXT` | NO | - | - | Dirección de entrega. |
+| `ciudad_envio` | `VARCHAR(100)` | SI | - | - | Ciudad de entrega. |
+| `departamento_envio` | `VARCHAR(100)` | SI | - | - | Departamento de entrega. |
+| `monto_total` | `NUMERIC(12,2)` | NO | - | - | Total cobrado en COP. |
+| `subtotal` | `NUMERIC(12,2)` | SI | - | - | Subtotal antes de impuestos. |
+| `monto_impuesto` | `NUMERIC(12,2)` | SI | - | `0.00` | IVA (19 %). |
+| `costo_envio` | `NUMERIC(12,2)` | SI | - | `0.00` | Costo del envío. |
+| `monto_descuento` | `NUMERIC(12,2)` | SI | - | `0.00` | Descuento aplicado por cupón. |
+| `codigo_cupon` | `VARCHAR(50)` | SI | - | - | Cupón usado. |
+| `estado` | `VARCHAR(50)` | SI | - | `'pending'` | Estado logístico del pedido. |
+| `metodo_pago` | `VARCHAR(50)` | SI | - | - | Medio de pago elegido. |
+| `estado_pago` | `VARCHAR(50)` | SI | - | `'pending'` | Estado del pago. |
+| `referencia_pago` | `VARCHAR(64)` | SI | **UK** | - | Referencia única del pago generada por el backend. |
+| `monto_centavos` | `BIGINT` | SI | - | - | Total en centavos (formato de Wompi). |
+| `moneda` | `VARCHAR(3)` | SI | - | `'COP'` | Moneda del pago. |
+| `wompi_transaccion_id` | `VARCHAR(100)` | SI | - | - | Identificador de la transacción en Wompi, si existe. |
+| `pagado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de aprobación del pago. |
+| `numero_guia` | `VARCHAR(100)` | SI | - | - | Número de guía de la transportadora. |
+| `grupo_checkout` | `VARCHAR(64)` | SI | - | - | Agrupa los sub-pedidos de un mismo pago cuando `PedidoDAO` divide el carrito por vendedor. |
+| `porcentaje_comision` | `NUMERIC(5,2)` | SI | - | `10.00` | Comisión de la plataforma aplicada al pedido. |
+| `monto_comision_admin` | `NUMERIC(12,2)` | SI | - | `0.00` | Comisión en COP para la plataforma. |
+| `ganancia_neta_vendedor` | `NUMERIC(12,2)` | SI | - | `0.00` | Valor neto para el vendedor después de la comisión. |
+| `notas` | `TEXT` | SI | - | - | Observaciones internas. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de la última modificación. |
+
+### 3.12. Tabla: `items_pedido`
+
+Telas y metros de cada pedido.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `pedido_id` | `INTEGER` | NO | **FK** | - | Pedido relacionado. Referencia a `pedidos(id)` (`ON DELETE CASCADE`). |
+| `producto_id` | `INTEGER` | SI | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE SET NULL`). |
+| `cantidad` | `NUMERIC(10,2)` | NO | - | - | Metros (o unidades) solicitados. |
+| `precio_por_metro` | `NUMERIC(12,2)` | NO | - | - | Precio por metro al momento de la compra. |
+| `subtotal` | `NUMERIC(12,2)` | NO | - | - | Subtotal antes de impuestos. |
+
+### 3.13. Tabla: `items_carrito`
+
+Carrito guardado en el servidor por usuario.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `usuario_id` | `INTEGER` | NO | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `producto_id` | `INTEGER` | NO | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `cantidad` | `NUMERIC(10,2)` | NO | CHECK | `1.00` | Metros (o unidades) solicitados. Regla: `cantidad > 0`. |
+| `agregado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora en que se agregó. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de la última modificación. |
+
+Restricciones de tabla: `UNIQUE (usuario_id, producto_id)`.
+
+### 3.14. Tabla: `eventos_pago_wompi`
+
+Bitácora de eventos de pago recibidos (webhook y confirmaciones), usada para la idempotencia.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `referencia_pago` | `VARCHAR(64)` | SI | - | - | Referencia del pedido. |
+| `transaccion_id` | `VARCHAR(100)` | SI | - | - | Identificador de la transacción. |
+| `estado` | `VARCHAR(30)` | SI | - | - | Estado del registro. |
+| `origen` | `VARCHAR(30)` | SI | - | - | Origen del evento (webhook o confirmación). |
+| `resultado` | `VARCHAR(60)` | SI | - | - | Resultado del procesamiento. |
+| `carga_util` | `TEXT` | SI | - | - | Contenido recibido. |
+| `recibido_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de recepción. |
+
+### 3.15. Tabla: `cupones`
+
+Cupones de descuento con sus reglas de uso.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `codigo` | `VARCHAR(50)` | NO | **UK** | - | Código que escribe el cliente. |
+| `tipo_descuento` | `VARCHAR(20)` | SI | - | `'percentage'` | Porcentaje o valor fijo. |
+| `valor_descuento` | `NUMERIC(10,2)` | NO | - | - | Valor del descuento. |
+| `expira_en` | `TIMESTAMP` | SI | - | - | Fecha de vencimiento. |
+| `compra_minima` | `NUMERIC(12,2)` | SI | - | - | Subtotal mínimo para aplicarlo. |
+| `usos_maximos` | `INTEGER` | SI | - | - | Límite de usos. |
+| `solo_primera_vez` | `BOOLEAN` | SI | - | `false` | Solo para la primera compra. |
+| `conteo_usos` | `INTEGER` | SI | - | `0` | Usos realizados. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.16. Tabla: `categorias_cupon`
+
+Categorías a las que se limita un cupón.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `cupon_id` | `INTEGER` | SI | **FK** | - | Cupón relacionado. Referencia a `cupones(id)` (`ON DELETE CASCADE`). |
+| `categoria_id` | `INTEGER` | SI | **FK** | - | Categoría relacionada. Referencia a `categorias(id)` (`ON DELETE CASCADE`). |
+
+### 3.17. Tabla: `resenas`
+
+Calificaciones de 1 a 5 estrellas y comentarios de los clientes.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `producto_id` | `INTEGER` | NO | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `usuario_id` | `INTEGER` | NO | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `calificacion` | `INTEGER` | SI | CHECK | - | Estrellas de 1 a 5. Regla: `calificacion >= 1 AND calificacion <= 5`. |
+| `comentario` | `TEXT` | NO | - | - | Texto de la reseña. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+Restricciones de tabla: `UNIQUE (producto_id, usuario_id)`.
+
+### 3.18. Tabla: `tickets_soporte`
+
+Casos de soporte y garantía abiertos por los usuarios.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `usuario_id` | `INTEGER` | SI | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `pedido_id` | `INTEGER` | SI | **FK** | - | Pedido relacionado. Referencia a `pedidos(id)` (`ON DELETE SET NULL`). |
+| `nombre_usuario` | `VARCHAR(100)` | SI | - | - | Nombre del usuario (copia para consulta rápida). |
+| `correo_usuario` | `VARCHAR(150)` | SI | - | - | Correo de contacto. |
+| `categoria` | `VARCHAR(100)` | SI | - | - | Categoría. |
+| `asunto` | `VARCHAR(200)` | NO | - | - | Asunto del caso. |
+| `descripcion` | `TEXT` | NO | - | - | Descripción. |
+| `estado` | `VARCHAR(50)` | SI | - | `'open'` | Estado del registro. |
+| `prioridad` | `VARCHAR(50)` | SI | - | `'medium'` | Prioridad de atención. |
+| `asignado_a` | `INTEGER` | SI | **FK** | - | Administrador asignado al caso. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de la última modificación. |
+| `resuelto_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de cierre. |
+
+### 3.19. Tabla: `reportes_errores`
+
+Reportes de fallos de la plataforma enviados desde «Reportar fallo».
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `vendedor_id` | `INTEGER` | SI | **FK** | - | Vendedor relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `nombre_vendedor` | `VARCHAR(100)` | SI | - | - | Nombre de quien reporta. |
+| `correo_reportante` | `VARCHAR(150)` | SI | - | - | Correo de quien reporta. |
+| `titulo` | `VARCHAR(200)` | SI | - | - | Título. |
+| `area` | `VARCHAR(100)` | SI | - | - | Módulo afectado. |
+| `severidad` | `VARCHAR(50)` | SI | - | - | Gravedad del fallo. |
+| `producto_id` | `INTEGER` | SI | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE SET NULL`). |
+| `nombre_producto` | `VARCHAR(200)` | SI | - | - | Tela relacionada (texto). |
+| `descripcion` | `TEXT` | NO | - | - | Descripción. |
+| `pasos` | `TEXT` | SI | - | - | Pasos para reproducir el fallo. |
+| `estado` | `VARCHAR(50)` | SI | - | `'new'` | Estado del registro. |
+| `prioridad` | `VARCHAR(50)` | SI | - | `'medium'` | Prioridad de atención. |
+| `asignado_a` | `INTEGER` | SI | **FK** | - | Administrador asignado al caso. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `reportado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora del reporte. |
+| `resuelto_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de cierre. |
+
+### 3.20. Tabla: `configuracion_sistema`
+
+Parámetros clave-valor de la tienda (marca, contacto, notificaciones).
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `clave` | `VARCHAR(100)` | NO | **UK** | - | Identificador textual único. |
+| `valor` | `TEXT` | NO | - | - | Valor del parámetro. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la última modificación. |
+
+### 3.21. Tabla: `secciones_inicio`
+
+Apartados del inicio (nuevas colecciones, exclusivas, ofertas) y su orden.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `clave` | `VARCHAR(50)` | NO | **UK** | - | Identificador textual único. |
+| `titulo` | `VARCHAR(150)` | NO | - | - | Título. |
+| `subtitulo` | `VARCHAR(255)` | SI | - | - | Subtítulo. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `orden` | `INTEGER` | SI | - | `1` | Posición de presentación. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.22. Tabla: `diapositivas_carrusel`
+
+Diapositivas del carrusel principal.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `titulo` | `VARCHAR(150)` | NO | - | - | Título. |
+| `subtitulo` | `VARCHAR(255)` | SI | - | - | Subtítulo. |
+| `imagen` | `TEXT` | NO | - | - | Ruta o URL de la imagen. |
+| `cta` | `VARCHAR(100)` | SI | - | - | Texto del botón de llamada a la acción. |
+| `clave_seccion` | `VARCHAR(50)` | SI | - | - | Apartado al que lleva el botón. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `orden` | `INTEGER` | SI | - | `1` | Posición de presentación. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.23. Tabla: `banner_global`
+
+Mensaje del cintillo superior de la tienda.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `activo` | `BOOLEAN` | SI | - | `true` | Indica si el registro está activo o visible. |
+| `mensaje` | `TEXT` | NO | - | - | Texto del mensaje. |
+| `tipo_banner` | `VARCHAR(50)` | SI | - | `'info'` | Estilo visual del banner. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la última modificación. |
+
+### 3.24. Tabla: `metricas_ventas_erp`
+
+Serie de ventas reales frente al objetivo para analítica.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `fecha_registro` | `DATE` | NO | **UK** | - | Fecha del registro. |
+| `ventas_reales` | `NUMERIC(15,2)` | NO | - | `0.00` | Ventas obtenidas. |
+| `ventas_objetivo` | `NUMERIC(15,2)` | NO | - | `0.00` | Meta de ventas. |
+| `margen_ganancia` | `NUMERIC(5,2)` | NO | - | `0.00` | Margen de ganancia. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.25. Tabla: `ventas_diarias`
+
+Ventas y pedidos por día para las gráficas del panel.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `fecha_venta` | `DATE` | NO | **UK** | - | Día. |
+| `ventas_totales` | `NUMERIC(14,2)` | SI | - | `0.00` | Valor total vendido. |
+| `pedidos_totales` | `INTEGER` | SI | - | `0` | Número de pedidos. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.26. Tabla: `ventas_region`
+
+Ventas por departamento o región de Colombia (mapa de ventas).
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `region` | `VARCHAR(100)` | NO | **UK** | - | Departamento o región. |
+| `capital` | `VARCHAR(100)` | SI | - | - | Ciudad capital. |
+| `ventas_totales` | `NUMERIC(14,2)` | SI | - | `0.00` | Valor total vendido. |
+| `pedidos_totales` | `INTEGER` | SI | - | `0` | Número de pedidos. |
+| `porcentaje` | `NUMERIC(5,2)` | SI | - | `0.00` | Participación sobre el total. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.27. Tabla: `actividad_reciente`
+
+Registro de acciones recientes que se muestra en el panel del administrador.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `tipo` | `VARCHAR(50)` | NO | - | - | Tipo o categoría del registro. |
+| `usuario_id` | `INTEGER` | SI | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE SET NULL`). |
+| `nombre_usuario` | `VARCHAR(100)` | SI | - | - | Nombre del usuario (copia para consulta rápida). |
+| `accion` | `TEXT` | NO | - | - | Acción realizada. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.28. Tabla: `notificaciones_sistema_erp`
+
+Avisos internos del panel de administración.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `tipo` | `VARCHAR(50)` | NO | - | - | Tipo o categoría del registro. |
+| `titulo` | `VARCHAR(150)` | NO | - | - | Título. |
+| `mensaje` | `TEXT` | NO | - | - | Texto del mensaje. |
+| `leido` | `BOOLEAN` | SI | - | `false` | Indica si ya se leyó. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.29. Tabla: `perfiles_vendedor`
+
+Perfil público de cada tienda (vitrina tipo red social): nombre comercial, biografía, fotos, ciudad, políticas y métricas agregadas. La crea `MigradorEsquemaMarketplace`.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `vendedor_id` | `INTEGER` | NO | **PK**, **FK** | - | Vendedor dueño del perfil (también es la llave primaria). Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `nombre_tienda` | `VARCHAR(120)` | NO | - | - | Nombre comercial de la tienda. |
+| `slug_tienda` | `VARCHAR(140)` | SI | **UK** | - | Identificador para la URL. |
+| `descripcion_bio` | `TEXT` | SI | - | - | Presentación de la tienda. |
+| `url_avatar` | `TEXT` | SI | - | - | Logo o foto de perfil. |
+| `url_portada` | `TEXT` | SI | - | - | Foto de portada. |
+| `ciudad` | `VARCHAR(80)` | SI | - | `'Bogotá'` | Ciudad. |
+| `pais` | `VARCHAR(80)` | SI | - | `'Colombia'` | País. |
+| `especialidad` | `VARCHAR(120)` | SI | - | `'Textiles de Alta Calidad'` | Tipo de telas en que se especializa. |
+| `verificado` | `BOOLEAN` | SI | - | `true` | Insignia de tienda verificada. |
+| `politica_envio` | `TEXT` | SI | - | `'Despachos nacionales en 24-48 horas hábiles.'` | Política de envíos. |
+| `calificacion_promedio` | `NUMERIC(3,2)` | SI | - | `0.00` | Promedio de estrellas de la tienda. |
+| `total_resenas` | `INTEGER` | SI | - | `0` | Número de reseñas de la tienda. |
+| `total_ventas_metros` | `NUMERIC(12,2)` | SI | - | `0.00` | Metros vendidos acumulados. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la última modificación. |
+
+### 3.30. Tabla: `resenas_vendedor`
+
+Calificaciones de los clientes a una tienda (una por cliente y tienda). La crea `MigradorEsquemaMarketplace`.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `vendedor_id` | `INTEGER` | NO | **FK** | - | Tienda calificada. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `usuario_id` | `INTEGER` | NO | **FK** | - | Cliente que califica. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `pedido_id` | `INTEGER` | SI | **FK** | - | Pedido relacionado. Referencia a `pedidos(id)` (`ON DELETE SET NULL`). |
+| `calificacion` | `INTEGER` | NO | CHECK | - | Estrellas de 1 a 5. Regla: `calificacion >= 1 AND calificacion <= 5`. |
+| `comentario` | `TEXT` | NO | - | - | Texto de la reseña. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+Restricciones de tabla: `UNIQUE (vendedor_id, usuario_id)`.
+
+### 3.31. Tabla: `alertas_vendedor`
+
+Bandeja de alertas del vendedor: oportunidades VIP, competencia de precio, auditorías del administrador, stock bajo y reportes de mermas. La crea `MigradorEsquemaMarketplace`.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `vendedor_id` | `INTEGER` | NO | **FK** | - | Vendedor relacionado. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
+| `producto_id` | `INTEGER` | SI | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `tipo_alerta` | `VARCHAR(50)` | NO | - | - | Tipo (`demanda_vip`, `vip_recomendado`, `competencia_precio`, `auditoria_admin`, `stock_bajo`, `reporte_mermas`). |
+| `titulo` | `VARCHAR(200)` | NO | - | - | Título. |
+| `mensaje` | `TEXT` | NO | - | - | Texto del mensaje. |
+| `sugerencia_accion` | `VARCHAR(60)` | SI | - | - | Acción sugerida al vendedor. |
+| `descuento_sugerido` | `NUMERIC(5,2)` | SI | - | `0.00` | Descuento sugerido en %. |
+| `leida` | `BOOLEAN` | SI | - | `false` | Indica si el vendedor ya la leyó. |
+| `aplicada` | `BOOLEAN` | SI | - | `false` | Indica si el vendedor aplicó la sugerencia. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de creación. |
+
+### 3.32. Tabla: `auditoria_sistema`
+
+Bitácora de auditoría de acciones sensibles (quién, qué recurso, desde qué IP).
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `usuario_id` | `INTEGER` | SI | - | - | Usuario que actuó (sin llave foránea, para conservar el rastro). |
+| `rol` | `VARCHAR(50)` | SI | - | - | Rol del usuario al momento de la acción. |
+| `accion` | `VARCHAR(100)` | NO | - | - | Acción realizada. |
+| `recurso` | `VARCHAR(100)` | SI | - | - | Recurso afectado. |
+| `ip_origen` | `VARCHAR(45)` | SI | - | - | IP de origen. |
+| `detalles` | `TEXT` | SI | - | - | Detalle de la acción. |
+| `fecha_creacion` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la acción. |
 
 ---
 
 ## 4. Indices de Rendimiento y Optimizacion de Consultas
 
-Para cumplir con el requerimiento de tiempo de respuesta **$p95 \le 200\text{ ms}$** bajo alta concurrencia, la base de datos cuenta con los siguientes indices B-Tree estrategicos:
+Además de las llaves primarias y restricciones `UNIQUE`, el esquema define estos 22 índices (20 en `01_esquema_espanol.sql` para las tablas base y 2 sobre tablas del marketplace):
 
-```sql
--- Indice unico para busqueda inmediata de usuario por correo
-CREATE UNIQUE INDEX IF NOT EXISTS idx_usuarios_correo ON usuarios(correo);
+| Índice | Tabla | Columnas |
+| :--- | :--- | :--- |
+| `idx_pedidos_usuario_id` | `pedidos` | `usuario_id` |
+| `idx_items_pedido_pedido_id` | `items_pedido` | `pedido_id` |
+| `idx_items_carrito_usuario_id` | `items_carrito` | `usuario_id` |
+| `idx_resenas_producto_id` | `resenas` | `producto_id` |
+| `idx_productos_vendedor_id` | `productos` | `vendedor_id` |
+| `idx_imagenes_producto_producto_id` | `imagenes_producto` | `producto_id` |
+| `idx_pedidos_referencia_pago` | `pedidos` | `referencia_pago` |
+| `idx_eventos_wompi_referencia` | `eventos_pago_wompi` | `referencia_pago` |
+| `idx_direcciones_usuario_id` | `direcciones_usuario` | `usuario_id` |
+| `idx_rollos_textil_producto_id` | `rollos_textil` | `producto_id` |
+| `idx_productos_activo_id` | `productos` | `activo, id` |
+| `idx_productos_activo_vendedor` | `productos` | `activo, vendedor_id` |
+| `idx_productos_activo_destacado` | `productos` | `activo, destacado` |
+| `idx_imagenes_producto_prod_orden` | `imagenes_producto` | `producto_id, orden_visualizacion` |
+| `idx_pedidos_usuario_estado` | `pedidos` | `usuario_id, estado` |
+| `idx_rollos_textil_prod_estado_rem` | `rollos_textil` | `producto_id, estado, metraje_remanente` |
+| `idx_cupones_codigo_activo` | `cupones` | `codigo, activo` |
+| `idx_resenas_vendedor_id` | `resenas_vendedor` | `vendedor_id` |
+| `idx_alertas_vendedor_id` | `alertas_vendedor` | `vendedor_id, leida` |
+| `idx_auditoria_sistema_usuario` | `auditoria_sistema` | `usuario_id` |
+| `idx_auditoria_sistema_accion` | `auditoria_sistema` | `accion` |
+| `idx_auditoria_sistema_fecha` | `auditoria_sistema` | `fecha_creacion` |
 
--- Indice para filtrado de telas por categoria activa
-CREATE INDEX IF NOT EXISTS idx_productos_categoria_activo ON productos(categoria_id, activo);
-
--- Indice para ordenamiento de catalogo por precio
-CREATE INDEX IF NOT EXISTS idx_productos_precio ON productos(precio);
-
--- Indice para consultas de rollos disponibles por producto y lote de tintoreria
-CREATE INDEX IF NOT EXISTS idx_rollos_producto_lote ON rollos_textil(producto_id, lote_tintoreria, estado);
-
--- Indice para historial de pedidos por usuario
-CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_fecha ON pedidos(usuario_id, creado_en DESC);
-
--- Indice para busqueda de items de un pedido
-CREATE INDEX IF NOT EXISTS idx_items_pedido_pedido ON items_pedido(pedido_id);
-```
+> Los dos índices de `resenas_vendedor` y `alertas_vendedor` están en `01_esquema_espanol.sql` antes de que exista la tabla; por eso el script falla en una base vacía (ver sección 5).
 
 ---
 
 ## 5. Scripts de Inicializacion Oficiales
 
-Los scripts ejecutables de creacion de tablas, claves foraneas y datos iniciales de prueba con contrasenas encriptadas se encuentran ubicados en la carpeta raíz del repositorio:
-1. `BASE DE DATOS/01_esquema_espanol.sql`: Definicion del esquema DDL completo de todas las tablas y relaciones.
-2. `BASE DE DATOS/02_datos_iniciales.sql`: Carga de categorias, telas de prueba, usuarios con perfiles predeterminados y roles.
-3. `BASE DE DATOS/README.md`: Documento de especificacion tecnica del modelo relacional formal, vistas SQL y arquitectura MVC.
+1. `BASE DE DATOS/01_esquema_espanol.sql`: esquema DDL de 29 tablas, índices y datos base.
+2. `BASE DE DATOS/02_datos_iniciales.sql`: categorías, telas, usuarios de prueba, perfiles de tienda, reseñas, lotes y alertas.
+3. `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` (backend): al arrancar agregan columnas de pagos y crean `perfiles_vendedor`, `resenas_vendedor` y `alertas_vendedor`.
+4. `BASE DE DATOS/README.md`: modelo relacional formal y arquitectura MVC.
+
+> **Defecto abierto:** en una base vacía, `01_esquema_espanol.sql` se detiene en los índices de `resenas_vendedor` (la tabla aún no existe) y `02_datos_iniciales.sql` falla en `perfiles_vendedor`. Docker ejecuta los scripts con `ON_ERROR_STOP=1`, así que la base no se inicializa. Arreglo: copiar los tres `CREATE TABLE` del migrador al script SQL, antes de los índices. Procedimiento alterno en el documento 06.
 
 ---
 
@@ -522,14 +764,14 @@ flowchart TD
     subgraph MODELO ["3. CAPA MODELO (Model - Java Domain + JDBC DAOs)"]
         direction TB
         Domain["22 Entidades de Negocio y 8 Servicios<br/>(Producto, PerfilVendedor, Pedido, ServicioExclusividadVIP, ServicioCorteTextil)"]:::modelStyle
-        DAOs["15 DAOs y Migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
-        Hikari["Pool de Conexiones<br/>(HikariCP 20 Conexiones)"]:::modelStyle
+        DAOs["12 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
+        Hikari["Pool de conexiones propio<br/>(Conexion.java, 24 por defecto)"]:::modelStyle
         Domain --> DAOs
         DAOs --> Hikari
     end
 
     subgraph PERSISTENCIA ["4. CAPA DE BASE DE DATOS"]
-        Postgres[("PostgreSQL 17<br/>31 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
+        Postgres[("PostgreSQL 17<br/>32 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
     end
 
     %% Flujo ordenado de capas
@@ -587,74 +829,15 @@ El **Controlador** actúa como puente intermediario e inteligente entre la Vista
    * `ManejadorCarrito`: Gestiona las adiciones, actualizaciones y vaciado del carrito de compras.
    * `ManejadorSalud`: Expone `/health/live` y `/health/ready` para auditoría y observabilidad en Docker.
 
-### 6.6. Vistas de Base de Datos (SQL Views)
+### 6.6. Vistas de Base de Datos
 
-En PostgreSQL, las **Vistas** encapsulan consultas complejas de agregación y reportes, optimizando la interfaz entre el Modelo y el Controlador:
-
-#### Vista 1: Catálogo Consolidado de Telas con Imágenes
-```sql
-CREATE OR REPLACE VIEW vista_catalogo_telas AS
-SELECT 
-    p.id AS producto_id,
-    p.nombre AS nombre_tela,
-    c.nombre AS categoria,
-    p.precio,
-    p.stock AS metros_disponibles,
-    p.material,
-    p.ancho,
-    u.nombre AS vendedor,
-    (SELECT ip.url_imagen 
-     FROM imagenes_producto ip 
-     WHERE ip.producto_id = p.id 
-     ORDER BY ip.orden_visualizacion ASC LIMIT 1) AS imagen_principal,
-    COALESCE(AVG(r.calificacion), 5.0) AS calificacion_promedio,
-    COUNT(r.id) AS total_resenas
-FROM productos p
-JOIN categorias c ON p.categoria_id = c.id
-LEFT JOIN usuarios u ON p.vendedor_id = u.id
-LEFT JOIN resenas r ON p.id = r.producto_id
-WHERE p.activo = true AND p.estado_moderacion = 'approved'
-GROUP BY p.id, c.nombre, u.nombre;
-```
-
-#### Vista 2: Alertas de Stock Crítico de Inventario
-```sql
-CREATE OR REPLACE VIEW vista_alertas_stock_critico AS
-SELECT 
-    p.id AS producto_id,
-    p.nombre AS nombre_tela,
-    p.stock AS metros_actuales,
-    COALESCE(u.metros_minimos, 20.0) AS umbral_minimo,
-    CASE 
-        WHEN p.stock <= 0 THEN 'AGOTADO'
-        WHEN p.stock <= COALESCE(u.metros_minimos, 20.0) THEN 'CRITICO'
-        ELSE 'OPTIMO'
-    END AS estado_alerta
-FROM productos p
-LEFT JOIN umbrales_stock u ON p.nombre = u.tipo_tela OR p.material = u.tipo_tela
-WHERE p.activo = true;
-```
-
-#### Vista 3: Resumen de Ventas por Vendedor
-```sql
-CREATE OR REPLACE VIEW vista_ventas_vendedores AS
-SELECT 
-    u.id AS vendedor_id,
-    u.nombre AS vendedor_nombre,
-    u.correo AS vendedor_correo,
-    COUNT(DISTINCT p.id) AS total_pedidos,
-    COALESCE(SUM(ip.subtotal), 0.00) AS total_ventas,
-    COALESCE(SUM(ip.subtotal * (u.tasa_comision / 100.0)), 0.00) AS comisiones_acumuladas
-FROM usuarios u
-LEFT JOIN pedidos p ON p.vendedor_id = u.id AND p.estado NOT IN ('cancelled', 'refunded')
-LEFT JOIN items_pedido ip ON ip.pedido_id = p.id
-WHERE u.rol = 'vendedor'
-GROUP BY u.id, u.nombre, u.correo;
-```
+El esquema **no define vistas SQL** (`information_schema.views` está vacío). Los reportes se arman con consultas en los DAO y en el frontend.
 
 ### 6.7. Ciclo de Vida Transaccional MVC (Ejemplo: Compra y Descuento de Stock)
 
-A continuación se ilustra la interacción coordinada entre la Vista, el Controlador, el Modelo y la Base de Datos PostgreSQL:
+A continuación se ilustra la interacción coordinada entre la Vista, el Controlador, el Modelo y la Base de Datos PostgreSQL con el endpoint `POST /api/pedidos` (`PedidoDAO`).
+
+> **Nota:** el checkout de la tienda no usa este endpoint sino `POST /api/pagos/intencion` (`PagoWompiDAO`), que valida el stock sin descontarlo y no divide el pedido por vendedor. Ver el documento 12, «Realizar compra», y los defectos abiertos del documento 14.
 
 ```mermaid
 sequenceDiagram
@@ -682,8 +865,8 @@ sequenceDiagram
         Vista-->>Cliente: Notificación exitosa y factura generada
     else Stock insuficiente
         Modelo->>BD: ROLLBACK TRANSACTION
-        Modelo-->>Controlador: Excepción de Stock Insuficiente
-        Controlador-->>Vista: HTTP 400 Bad Request {"error": "Stock insuficiente"}
+        Modelo-->>Controlador: -1 (la excepción de stock se registra en el log)
+        Controlador-->>Vista: HTTP 500 {"error": "Error al crear el pedido"}
         Vista-->>Cliente: Alerta visual de metros no disponibles
     end
 ```
@@ -693,21 +876,5 @@ sequenceDiagram
 
 ## Anexo de Consultas Seguras en `PedidoDAO`: Proyección por Cliente y por Vendedor
 
-Para respaldar el control de acceso basado en roles (RBAC) desde la capa de datos relacional en PostgreSQL:
-
-- **Consulta por Cliente (`obtenerPedidosPorCliente(int idCliente)`):** filtra directamente sobre la tabla `pedidos` mediante `WHERE id_cliente = ? ORDER BY fecha_creacion DESC`, evitando transferir registros de terceros a la memoria de la JVM.
-- **Consulta por Vendedor (`obtenerPedidosPorVendedor(int idVendedor)` y `obtenerPedidoParaVendedor(int idPedido, int idVendedor)`):** verifica la existencia de líneas en `articulos_pedido ap INNER JOIN productos pr ON ap.id_producto = pr.id WHERE pr.id_vendedor = ?` y carga exclusivamente los artículos de ese vendedor, garantizando confidencialidad comercial entre distintos distribuidores del marketplace.
-
-### Tabla `notificaciones_sistema` (Centro de Notificaciones Operativas)
-
-Registra las alertas internas generadas por eventos de negocio (nuevos pedidos, cambios de estado logístico, tickets de soporte y alertas de stock) asociadas a cada usuario o globales:
-
-| Columna | Tipo SQL | Restricciones | Descripción |
-| :--- | :--- | :--- | :--- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Identificador único de la notificación. |
-| `usuario_id` | `INT` | `REFERENCES usuarios(id) ON DELETE CASCADE` | Usuario destinatario (`NULL` para avisos globales de rol). |
-| `tipo` | `VARCHAR(50)` | `DEFAULT 'sistema'` | Categoría del evento (`pedido`, `soporte`, `inventario`, `sistema`). |
-| `titulo` | `VARCHAR(200)` | `NOT NULL` | Encabezado resumido de la alerta. |
-| `mensaje` | `TEXT` | `NULL` | Detalle descriptivo del evento operativo. |
-| `leida` | `BOOLEAN` | `DEFAULT FALSE` | Estado de lectura en la bandeja del panel. |
-| `fecha_creacion` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Marca temporal de emisión de la alerta. |
+- **Por cliente (`obtenerPedidosPorUsuario(int idUsuario)`):** `WHERE o.usuario_id = ?`; cada cliente recibe solo sus pedidos.
+- **Por vendedor (`obtenerPedidosPorVendedor(int idVendedor)`):** `WHERE o.vendedor_id = ?`. Como el checkout actual crea un solo pedido con un solo `vendedor_id`, en un carrito con telas de varias tiendas solo una de ellas ve el pedido (defecto abierto del documento 14).

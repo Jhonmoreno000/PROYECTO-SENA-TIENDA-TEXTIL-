@@ -8,26 +8,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import infraestructura.configuracion.ConfiguracionWompi;
 
-/**
- * Servicio criptográfico para la pasarela de pagos Wompi (Bancolombia).
- * Calcula firmas de integridad SHA-256 para el Checkout Widget y verifica firmas de eventos Webhook.
- */
+// Servicio criptográfico para la pasarela de pagos Wompi (Bancolombia).
 public class ServicioCriptoWompi {
 
-    /**
-     * Constructor privado para evitar la instanciación directa de esta clase utilitaria.
-     */
+    // Constructor privado (clase utilitaria estatica).
     private ServicioCriptoWompi() {}
 
-    /**
-     * Genera el hash de integridad SHA-256 requerido por Wompi para iniciar el Widget de pago.
-     * Fórmula: `SHA256(referencia + montoCentavos + moneda + secretoIntegridad)`.
-     *
-     * @param referencia Referencia única del pedido (`String`, ej. `"DD-20261021-1234"`).
-     * @param montoCentavos Monto total expresado en centavos (`long`, ej. `5000000L` para $50.000 COP).
-     * @param moneda Código ISO de moneda (`String`, típicamente `"COP"`).
-     * @return Hash SHA-256 (`String`) en formato hexadecimal en minúsculas.
-     */
+    // Genera firma de integridad SHA-256 para widget Wompi.
     public static String generarFirmaIntegridad(String referencia, long montoCentavos, String moneda) {
         String secreto = ConfiguracionWompi.secretoIntegridad();
         if (secreto == null || secreto.isBlank()) {
@@ -41,12 +28,7 @@ public class ServicioCriptoWompi {
         return sha256(cadena);
     }
 
-    /**
-     * Valida la firma criptográfica (`checksum`) del evento recibido en el Webhook de Wompi.
-     *
-     * @param jsonWebhook Objeto JSON raíz ({@link JsonObject}) enviado por Wompi.
-     * @return `true` si el checksum calculado coincide con el recibido; `false` si es inválido.
-     */
+    // Valida checksum SHA-256 de eventos webhook Wompi.
     public static boolean validarFirmaWebhook(JsonObject jsonWebhook) {
         if (jsonWebhook == null || !jsonWebhook.has("signature") || !jsonWebhook.has("timestamp")) {
             return false;
@@ -90,13 +72,7 @@ public class ServicioCriptoWompi {
         );
     }
 
-    /**
-     * Extrae recursivamente el valor en texto de una propiedad JSON usando notación de punto (ej. `"transaction.id"`).
-     *
-     * @param raiz Objeto JSON contenedor ({@link JsonObject}) sobre el cual navegar.
-     * @param ruta Ruta de propiedades separada por puntos (`String`).
-     * @return Valor de la propiedad (`String`) o cadena vacía `""` si no existe.
-     */
+    // Extrae propiedad JSON anidada usando notacion de punto.
     private static String extraerValorPorRuta(JsonObject raiz, String ruta) {
         if (raiz == null || ruta == null || ruta.isBlank()) return "";
         String[] partes = ruta.split("\\.");
@@ -116,12 +92,7 @@ public class ServicioCriptoWompi {
         return "";
     }
 
-    /**
-     * Calcula el resumen SHA-256 de una cadena UTF-8 y lo retorna en hexadecimal en minúsculas.
-     *
-     * @param entrada Cadena de entrada (`String`) a procesar.
-     * @return Cadena hexadecimal (`String`) de 64 caracteres, o `""` si la entrada es nula.
-     */
+    // Calcula digest SHA-256 hexadecimal en minusculas.
     public static String sha256(String entrada) {
         if (entrada == null) return "";
         try {

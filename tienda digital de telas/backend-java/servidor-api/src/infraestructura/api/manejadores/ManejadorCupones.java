@@ -7,32 +7,24 @@ import infraestructura.persistencia.jdbc.CuponDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión de cupones promocionales de descuento.
- * Rutas base: `/api/coupons` y `/api/cupones`.
- */
+// Controlador HTTP para cupones promocionales (/api/cupones).
 public class ManejadorCupones extends ManejadorBase {
-    /** Objeto de acceso a datos para la tabla `cupones` (`CuponDAO`). */
     private final CuponDAO cuponDAO = new CuponDAO();
-    /** Serializador JSON (`Gson`). */
     private final Gson gson = new Gson();
 
-    /**
-     * Enruta las solicitudes `GET`, `POST`, `PUT` y `DELETE` para listar, crear o desactivar cupones.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Enruta GET, POST, PUT y DELETE de cupones.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
 
+        // GET /api/cupones: lista cupones registrados
         if ("GET".equalsIgnoreCase(metodo)) {
             List<Cupon> cupones = cuponDAO.obtenerTodosLosCupones();
             enviarRespuestaJson(intercambio, 200, gson.toJson(cupones));
 
+        // POST /api/cupones: crea cupon de descuento (admin)
         } else if ("POST".equalsIgnoreCase(metodo)) {
-            // Verificación de autorización: Solo el administrador puede crear cupones de descuento
+            // Requiere rol administrador para crear cupones.
             java.util.Optional<infraestructura.seguridad.TokenSesion.Identidad> identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty() || !identidad.get().esAdministrador()) {
                 enviarRespuestaJson(intercambio, 403, "{\"error\":\"Acceso restringido: Solo el administrador puede crear cupones de descuento\"}");
@@ -63,8 +55,9 @@ public class ManejadorCupones extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 500, "{\"error\":\"Error insertando cupón en base de datos\"}");
             }
 
+        // PUT|DELETE /api/cupones/{id}: activa o desactiva cupon (admin)
         } else if ("PUT".equalsIgnoreCase(metodo) || "DELETE".equalsIgnoreCase(metodo)) {
-            // Verificación de autorización: Solo el administrador puede activar o desactivar cupones
+            // Requiere rol administrador para activar o desactivar cupones.
             java.util.Optional<infraestructura.seguridad.TokenSesion.Identidad> identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty() || !identidad.get().esAdministrador()) {
                 enviarRespuestaJson(intercambio, 403, "{\"error\":\"Acceso restringido: Solo el administrador puede modificar el estado de cupones de descuento\"}");

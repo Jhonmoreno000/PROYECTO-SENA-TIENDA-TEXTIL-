@@ -2,12 +2,10 @@ package dominio.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-/**
- * Modelo de dominio para reseñas directas emitidas por clientes hacia un vendedor del marketplace.
- * Mapea a la tabla `resenas_vendedor` en PostgreSQL.
- */
+// Modelo de dominio de resena directa hacia vendedor (tabla resenas_vendedor).
 public class ResenaVendedor {
 
+    // Atributos
     @SerializedName("id")
     private int id;
 
@@ -32,8 +30,10 @@ public class ResenaVendedor {
     @SerializedName(value = "createdAt", alternate = {"fechaCreacion", "creadoEn"})
     private String fechaCreacion;
 
+    // Constructor por defecto.
     public ResenaVendedor() {}
 
+    // Accesores
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 

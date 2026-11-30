@@ -13,22 +13,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Suite de pruebas automatizadas de concurrencia multihilo, pasarela de pagos Wompi,
- * ciclo de vida de cupones y seguridad ofensiva (Anti-XSS y protección DoS).
- */
+// Suite de pruebas de concurrencia multihilo, pagos Wompi, pedidos y rate limit.
 public class PruebasConcurrenciaYPagos {
 
-    /** Contador de pruebas exitosas (`int`). */
     private static int pruebasExitosas = 0;
-    /** Contador de pruebas fallidas (`int`). */
     private static int pruebasFallidas = 0;
 
-    /**
-     * Punto de entrada principal que ejecuta las 11 pruebas de concurrencia, pagos y seguridad.
-     *
-     * @param args Argumentos de línea de comandos (`String[]`).
-     */
+    // Ejecuta las 11 pruebas de concurrencia, pagos Wompi y seguridad.
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS: CONCURRENCIA, PAGOS Y SEGURIDAD OFENSIVA    ");
@@ -302,12 +293,7 @@ public class PruebasConcurrenciaYPagos {
         }
     }
 
-    /**
-     * Ejecuta un caso de prueba individual contabilizando su éxito o fallo.
-     *
-     * @param nombrePrueba Nombre descriptivo de la prueba (`String`).
-     * @param accion       Acción ejecutable de la prueba (`AccionPrueba`).
-     */
+    // Ejecuta caso de prueba y contabiliza exito/fallo.
     private static void ejecutarPrueba(String nombrePrueba, AccionPrueba accion) {
         System.out.print("[TEST] " + nombrePrueba + " ... ");
         try {
@@ -322,16 +308,8 @@ public class PruebasConcurrenciaYPagos {
         }
     }
 
-    /**
-     * Interfaz funcional que representa un bloque de prueba ejecutable.
-     */
     @FunctionalInterface
     interface AccionPrueba {
-        /**
-         * Ejecuta el caso de prueba.
-         *
-         * @throws Exception Si ocurre un error durante la validación.
-         */
         void ejecutar() throws Exception;
     }
 }

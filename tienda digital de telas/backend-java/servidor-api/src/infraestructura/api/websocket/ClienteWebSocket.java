@@ -9,11 +9,7 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.function.Consumer;
 
-/**
- * Representa una conexión WebSocket individual cliente-servidor (RFC 6455).
- * Gestiona el handshake HTTP inicial, la lectura/desenmascaramiento de tramas (frames)
- * y el envío de tramas de texto de servidor a cliente.
- */
+// Conexion WebSocket RFC 6455 por socket cliente.
 public class ClienteWebSocket implements Runnable {
     private static final String GUID_WEBSOCKET = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -24,12 +20,14 @@ public class ClienteWebSocket implements Runnable {
     private volatile boolean autenticado = false;
     private OutputStream salida;
 
+    // Construye sesion WebSocket por socket cliente.
     public ClienteWebSocket(Socket socket, Consumer<String> alRecibirMensaje, Consumer<ClienteWebSocket> alCerrarConexion) {
         this.socket = socket;
         this.alRecibirMensaje = alRecibirMensaje;
         this.alCerrarConexion = alCerrarConexion;
     }
 
+    // Ejecuta handshake RFC 6455 y bucle de lectura de frames entrantes.
     @Override
     public void run() {
         try {
@@ -41,7 +39,7 @@ public class ClienteWebSocket implements Runnable {
                 return;
             }
 
-            // Bucle de lectura de tramas RFC 6455
+            // Bucle de lectura y desenmascarado de frames RFC 6455.
             while (activo && !socket.isClosed()) {
                 int primerByte = entrada.read();
                 if (primerByte == -1) {
@@ -101,16 +99,16 @@ public class ClienteWebSocket implements Runnable {
                     }
                 }
 
-                // Opcode 0x8: Close Frame
-                if (opcode == 0x8) {
+                // Opcode 0x8: cierre de conexion
+                if (opcode == 0x8) { 
                     cerrar();
                     break;
                 }
-                // Opcode 0x9: Ping -> Responder Pong (0xA)
+                // Opcode 0x9: responde Pong (0xA)
                 else if (opcode == 0x9) {
                     enviarPong(carga);
                 }
-                // Opcode 0x1: Texto
+                // Opcode 0x1: mensaje de texto UTF-8
                 else if (opcode == 0x1) {
                     String texto = new String(carga, StandardCharsets.UTF_8);
                     if (alRecibirMensaje != null) {
@@ -119,12 +117,13 @@ public class ClienteWebSocket implements Runnable {
                 }
             }
         } catch (Exception e) {
-            // Desconexión habitual del cliente o error de I/O
+            // Cierre esperado por desconexion o I/O
         } finally {
             cerrar();
         }
     }
 
+    // Valida cabecera Sec-WebSocket-Key y responde HTTP 101 Switching Protocols.
     private boolean realizarHandshake(InputStream entrada, OutputStream salida) throws Exception {
         ByteArrayOutputStream bufferPeticion = new ByteArrayOutputStream();
         byte[] buffer = new byte[1024];
@@ -202,6 +201,7 @@ public class ClienteWebSocket implements Runnable {
         return true;
     }
 
+    // Codifica y envia trama WebSocket de texto UTF-8 (FIN + Opcode 0x1).
     public synchronized void enviarTexto(String mensaje) {
         if (!activo || socket.isClosed() || salida == null) {
             return;
@@ -221,7 +221,7 @@ public class ClienteWebSocket implements Runnable {
             } else {
                 salida.write(127);
                 for (int i = 7; i >= 0; i--) {
-                    salida.write((int) ((len >> (8 * i)) & 0xFF));
+                    salida.write((len >> (8 * i)) & 0xFF);
                 }
             }
 
@@ -232,6 +232,7 @@ public class ClienteWebSocket implements Runnable {
         }
     }
 
+    // Responde trama de control Pong (0x8A).
     private synchronized void enviarPong(byte[] carga) {
         if (!activo || socket.isClosed() || salida == null) return;
         try {
@@ -242,6 +243,7 @@ public class ClienteWebSocket implements Runnable {
         } catch (Exception ignored) {}
     }
 
+    // Cierra socket cliente y notifica baja al servidor WebSocket.
     public void cerrar() {
         activo = false;
         try {
@@ -254,6 +256,7 @@ public class ClienteWebSocket implements Runnable {
         }
     }
 
+    // Retorna true si el socket cliente permanece abierto.
     public boolean estaActivo() {
         return activo && !socket.isClosed();
     }

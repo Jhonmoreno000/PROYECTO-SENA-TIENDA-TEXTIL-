@@ -120,7 +120,7 @@ export function LogoNequi({ className = 'h-6', darkBg = false }) {
                     Nequi
                 </span>
                 <span className={`text-[8px] font-bold uppercase tracking-wider ${darkBg ? 'text-pink-300' : 'text-[#FF0080]'}`}>
-                    • Bre-B QR
+                    • Bre-B
                 </span>
             </div>
         </div>

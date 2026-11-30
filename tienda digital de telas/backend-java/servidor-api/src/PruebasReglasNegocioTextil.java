@@ -7,25 +7,14 @@ import dominio.modelos.RolloTextil;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Suite de pruebas unitarias para las reglas de negocio textil de D&D Textil.
- * Verifica validación de metraje continuo vs rollos fragmentados, reclasificación de retazos
- * sub-metro y cálculo de tarifas escalonadas por volumen.
- */
+// Suite de pruebas de reglas de negocio textil (cortes, retazos y tarifas).
 public class PruebasReglasNegocioTextil {
 
-    /** Contador de casos de prueba exitosos (`int`). */
     private static int pruebasExitosas = 0;
-    /** Contador de casos de prueba fallidos (`int`). */
     private static int pruebasFallidas = 0;
-    /** Instancia del motor de reglas textiles bajo prueba (`ServicioCorteTextil`). */
     private static final ServicioCorteTextil motorTextil = new ServicioCorteTextil();
 
-    /**
-     * Punto de entrada principal que ejecuta las 14 pruebas de reglas de negocio textil.
-     *
-     * @param args Argumentos de línea de comandos (`String[]`).
-     */
+    // Ejecuta las 14 pruebas de reglas de negocio textil.
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS UNITARIAS: MOTOR TEXTIL Y CORTE (SENA ADSO)  ");
@@ -164,7 +153,6 @@ public class PruebasReglasNegocioTextil {
                 motorTextil.procesarCorteYRemanente(rollo, 5.5, 30000.0);
                 throw new AssertionError("Debió lanzarse IllegalStateException por sobrecorte.");
             } catch (IllegalStateException e) {
-                // Excepción esperada
             }
         });
 
@@ -236,14 +224,12 @@ public class PruebasReglasNegocioTextil {
                 motorTextil.calcularPrecioEscalonado(-500.0, 10.0);
                 throw new AssertionError("Debió rechazar precio negativo.");
             } catch (IllegalArgumentException e) {
-                // Correcto
             }
 
             try {
                 motorTextil.calcularPrecioEscalonado(30000.0, 0.0);
                 throw new AssertionError("Debió rechazar metraje cero.");
             } catch (IllegalArgumentException e) {
-                // Correcto
             }
         });
 
@@ -261,12 +247,7 @@ public class PruebasReglasNegocioTextil {
         }
     }
 
-    /**
-     * Ejecuta un caso de prueba individual contabilizando su éxito o fallo.
-     *
-     * @param nombre Nombre descriptivo del caso de prueba (`String`).
-     * @param accion Bloque ejecutable de la prueba (`AccionPrueba`).
-     */
+    // Ejecuta caso de prueba y contabiliza exito/fallo.
     private static void ejecutarPrueba(String nombre, AccionPrueba accion) {
         System.out.print("[TEST] " + nombre + " ... ");
         try {
@@ -279,16 +260,8 @@ public class PruebasReglasNegocioTextil {
         }
     }
 
-    /**
-     * Interfaz funcional que representa una acción de prueba que puede lanzar cualquier excepción o aserción.
-     */
     @FunctionalInterface
     interface AccionPrueba {
-        /**
-         * Ejecuta las validaciones del caso de prueba.
-         *
-         * @throws Throwable Si ocurre un error o falla una aserción.
-         */
         void ejecutar() throws Throwable;
     }
 }
