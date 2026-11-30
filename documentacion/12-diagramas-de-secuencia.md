@@ -111,14 +111,14 @@ sequenceDiagram
             end
         end
     end
-    Note over UI,SA: La autorización de datos (Ley 1581 de 2012) se pide en el formulario y el backend la exige;<br/>la fecha de aceptación no se guarda en la base de datos.
+    Note over UI,SA: La autorización de datos (Ley 1581 de 2012) se pide en el formulario y el backend la exige,<br/>la fecha de aceptación no se guarda en la base de datos.
 ```
 
 </details>
 
 ## 3. Realizar compra
 
-La compra usa `ManejadorPagosWompi` y `PagoWompiDAO`: el backend recalcula el total, valida el stock con `SELECT … FOR SHARE` (sin descontarlo) y crea el pedido `pending` con los datos de envío. El stock solo se descuenta cuando el pago se aprueba (`procesarTransaccionWompi`), y como hoy la confirmación falla, las compras no bajan el stock. El pago es simulado: ningún medio se conecta a una pasarela real. El proceso no exige sesión, y si no la hay `Payment.jsx` asigna el pedido al usuario con id 4.
+La compra usa `ManejadorPagosWompi` y `PagoWompiDAO`: el backend recalcula el total, valida el stock con `SELECT … FOR SHARE` (sin descontarlo) y crea el pedido `pending` con los datos de envío. El stock solo se descuenta cuando el pago se aprueba (`procesarTransaccionWompi`), y como hoy la confirmación falla, las compras no bajan el stock. El pago es simulado: ningún medio se conecta a una pasarela real. Solo un usuario con rol `cliente` puede comprar: `ProtectedRoute` (estricto) protege `/checkout`, `/pago` y `/confirmacion`, y `ManejadorPagosWompi` responde `401` sin token y `403` con otro rol. Aunque el carrito tenga telas de varias tiendas, se crea **un solo pedido** asignado al vendedor del último artículo, sin `grupo_checkout` ni comisión (revisado el 29/11/2026).
 
 ![3. Realizar compra](diagramas/sec_compra.png)
 
@@ -136,11 +136,12 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     U->>CAR: "Continuar a Envío y Pago"
-    CAR->>CHK: navega a /checkout
+    CAR->>CHK: navega a /checkout (ProtectedRoute: solo rol cliente)
     U->>CHK: datos de quien recibe y dirección
     CHK->>PAY: continúa a /pago
-    U->>PAY: elige tarjeta, PSE, Nequi / Bre-B o contraentrega
-    PAY->>MP: POST /api/pagos/intencion
+    U->>PAY: elige el medio de pago (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, tarjeta, PSE o contraentrega)
+    PAY->>MP: POST /api/pagos/intencion (Authorization: Bearer token)
+    MP->>MP: verifica token y rol cliente (401 / 403)
     MP->>DAO: crearIntencionPago(...)
     DAO->>DB: BEGIN
     loop por cada artículo
@@ -151,7 +152,7 @@ sequenceDiagram
         end
     end
     DAO->>DAO: valida cupón y calcula descuento, envío, IVA y total
-    DAO->>DB: INSERT pedidos ('pending') e items_pedido
+    DAO->>DB: INSERT un pedido ('pending', un solo vendedor_id) e items_pedido
     DAO->>DB: COMMIT
     MP-->>PAY: 200 {reference, amount}
     PAY->>PAY: aprueba el pago tras 0,8 s (simulado)
@@ -167,7 +168,7 @@ sequenceDiagram
         DAO->>DB: UPDATE productos SET stock = GREATEST(0, stock - metros)
     end
     PAY-->>U: /confirmacion?referencia=... (muestra "Pago Aprobado" en ambos casos)
-    Note over PAY,DAO: Pago simulado: no hay conexión con una pasarela real. Sin sesión, el pedido se asigna al usuario 4
+    Note over PAY,DAO: Pago simulado: no hay conexión con una pasarela real. Una compra con telas de varias tiendas crea un solo pedido
 ```
 
 </details>
@@ -204,7 +205,7 @@ sequenceDiagram
         MF->>DAO: obtenerArticulosFactura(N)
         DAO->>DB: SELECT … FROM items_pedido LEFT JOIN productos
         DAO-->>MF: artículos
-        MF->>MF: usa los montos guardados;<br/>si faltan: subtotal = Σ cantidad × precio,<br/>IVA = (subtotal − descuento) × 19 %
+        MF->>MF: usa los montos guardados,<br/>si faltan: subtotal = Σ cantidad × precio,<br/>IVA = (subtotal − descuento) × 19 %
         MF->>SF: generarFactura(N, cliente, artículos, subtotal, descuento, envío, IVA, total, método)
         SF->>SF: encabezado con CUFE, cliente, artículos,<br/>totales, valor en letras, marca de agua
         SF-->>MF: byte[] PDF
@@ -218,7 +219,7 @@ sequenceDiagram
 
 ## 5. Motor de corte textil
 
-Documenta las reglas de negocio de corte (retazo por debajo de 1 m con 40 % de descuento; tarifa mayorista desde 15 m con 15 %; rollo cerrado desde 50 m con 25 %). El servicio se usa desde `POST /api/inventario/corte`, que actualiza el rollo, registra la merma y sincroniza el stock del producto; ninguna pantalla llama todavía a ese endpoint.
+Documenta las reglas de negocio de corte (retazo por debajo de 1 m con 40 % de descuento; tarifa mayorista desde 15 m con 15 %; rollo cerrado desde 50 m con 25 %). El servicio se usa desde `POST /api/inventario/corte`, que actualiza el rollo, registra la merma y sincroniza el stock del producto. Desde el commit `5240f32` el endpoint exige el token del **vendedor dueño** del producto del rollo (`401` sin token, `403` para el administrador o para otro vendedor). Ninguna pantalla llama todavía a ese endpoint.
 
 ![5. Motor de corte textil](diagramas/sec_corte.png)
 
@@ -227,19 +228,21 @@ Documenta las reglas de negocio de corte (retazo por debajo de 1 m con 40 % de d
 ```mermaid
 sequenceDiagram
     autonumber
-    actor C as Cliente HTTP (sin pantalla aún)
+    actor C as Vendedor dueño (cliente HTTP, sin pantalla aún)
     participant MI as ManejadorInventario
     participant DAO as InventarioDAO
     participant S as ServicioCorteTextil
     participant R as RolloTextil
     participant DB as PostgreSQL
-    C->>MI: POST /api/inventario/corte {rollCode, meters, basePrice}
+    C->>MI: POST /api/inventario/corte {rollCode, meters, basePrice} + token
     MI->>DAO: obtenerRolloPorCodigoOId(rollCode)
     DAO->>DB: SELECT … FROM rollos_textil
     DAO-->>MI: RolloTextil
     alt rollo no existe
         MI-->>C: 404 {error}
-    else
+    else sin token, administrador u otro vendedor
+        MI-->>C: 401 / 403 (control antifraude)
+    else vendedor dueño
         opt basePrice ≤ 0
             MI->>DB: SELECT precio FROM productos (si no hay, 25 000)
         end

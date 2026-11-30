@@ -75,11 +75,10 @@ La plataforma cuenta con cuatro roles de usuario claramente diferenciados, con p
 
 | Rol de Usuario | Prefijo de Ruta | Vistas y Capacidades Autorizadas | Restricciones de Seguridad |
 | :--- | :--- | :--- | :--- |
-| **Cliente** | `/cliente/*` | Consulta de pedidos propios, seguimiento de envio (`/cliente/rastreo`), uso de la calculadora de metraje, lista de deseos y radicacion de tickets de garantia. | Bloqueado para ver pedidos ajenos, catalogar productos o acceder a paneles de gestion. |
-| **Vendedor** | `/vendedor/*` | Publicacion de telas, actualizacion de stock, visualizacion de sus propias ventas y recepcion de alertas de stock critico (< 5 metros). | Solo puede editar productos vinculados a su identificador de usuario (`vendedor_id`). |
-| **Vendedor (Marketplace)** | `/vendedor/*` | Edición en vivo de perfil de tienda tipo red social (`/vendedor/mi-tienda`), publicación de telas, precios y stock propios, alertas VIP/auditoría (`/vendedor/alertas`) y órdenes de corte. | Aislado a sus propios productos y sub-pedidos (`vendedor_id`). No puede comprar ni moderar otras tiendas. |
-| **Administrador (Gobierno)** | `/admin/*` | Auditoría antifraude en modo solo lectura de precios/lotes/mermas, moderación (`changes_requested`), envío real de alertas de stock y mermas, métricas, comisiones (10 %) y cupones. | Bloqueado para editar precios, stock, rollos, lotes o mermas de vendedores (`HTTP 403`) y bloqueado en checkout. |
-| **Administrador** | `/admin/*` | Moderacion de productos, suspension o reactivacion de usuarios, configuracion de umbrales criticos, creacion de cupones y metricas globales. | Acceso total con registro de auditoria inmutable en cada accion. |
+| **Visitante** | `/`, `/catalogo`, `/tiendas`, `/tienda/:id`, `/producto/:id`, `/carrito` | Catálogo, directorio y perfiles de tiendas, comparador, favoritos y carrito. | No puede pagar ni publicar reseñas de tiendas: el checkout lo envía a `/login`. |
+| **Cliente** | `/cliente/*` | Único rol que compra (`/checkout`, `/pago`, `/confirmacion`); pedidos propios, factura PDF, rastreo (`/cliente/pedidos/rastreo`), calculadora de metraje, lista de deseos, tickets y reseñas de telas y tiendas. | Bloqueado para ver pedidos ajenos y para entrar a los paneles de gestión. |
+| **Vendedor** | `/vendedor/*` | Perfil público de su tienda (`/vendedor/mi-tienda`), publicación de telas con precio, descuento y stock propios, alertas VIP y de auditoría (`/vendedor/alertas`), pedidos de su tienda y alertas de stock. | Solo opera sobre recursos con su `vendedor_id`. No puede comprar. |
+| **Administrador** | `/admin/*` (y las pantallas `/vendedor/*`) | Usuarios y roles, comisión por vendedor, moderación (`changes_requested` llega a `/vendedor/alertas`), auditoría de lotes y mermas en solo lectura, avisos de stock bajo y reportes de mermas, umbrales, cupones, contenido, analítica y configuración. | La API le responde `403` al cambiar precios, stock, lotes, rollos o mermas de un vendedor, y no puede comprar. |
 
 ---
 
@@ -158,17 +157,19 @@ flowchart TD
 - **Catalogo de Telas (`/catalogo`):** Scroll paginado optimizado sin lag, exclusividad VIP desbloqueada para clientes recurrentes, filtros por categoría/precio y distintivos de teoría del color 60-30-10.
 - **Detalle de Producto (`/producto/:id`):** Fotografía de alta resolución, ancho util, gramaje, cuidados textiles, calificación del vendedor, comparativa competitiva multi-vendedor (`GET /api/productos/{id}/competencia`) y selector de metraje.
 - **Carrito Multi-Vendedor (`/carrito`):** Agrupación de telas de distintas tiendas proveedoras, subtotales y aplicación de cupones.
-- **Proceso de Pago (`/checkout`, `/pago`, `/confirmacion`):** Protegido estrictamente con `<ProtectedRoute roles="cliente" strict={true}>`; divide automáticamente el carrito en sub-pedidos independientes (`grupo_checkout`) liquidando comisión admin (10 %) y ganancia neta por vendedor.
+- **Proceso de Pago (`/checkout`, `/pago`, `/confirmacion`):** Protegido estrictamente con `<ProtectedRoute roles="cliente" strict={true}>`. Usa `POST /api/pagos/intencion`, que hoy crea un solo pedido aunque el carrito tenga telas de varias tiendas (la división con comisión de `PedidoDAO` no se usa; ver el documento 14, BUG-MKT-02).
 - **Sobre Nosotros (`/nosotros`) y Contacto (`/contacto`):** Páginas institucionales y formulario de soporte/contacto conectado al backend.
 - **Acceso (`/login` y `/registro`):** Formularios validados con cuentas reales y soporte OAuth con Google/Microsoft.
 
 ### 4.2. Vistas Protegidas por Rol (58 Rutas Totales en `App.jsx`)
-- **Cliente (`/cliente/*`):** Panel personal con historial por sub-pedidos, descarga de facturas electrónicas en PDF (`/cliente/pedidos`), rastreo (`/cliente/pedidos/rastreo`), libreta de direcciones y calculadora textil (`/cliente/coleccion/calculadora`).
+- **Cliente (`/cliente/*`):** Panel personal con historial de pedidos, descarga de facturas electrónicas en PDF (`/cliente/pedidos`), rastreo (`/cliente/pedidos/rastreo`), libreta de direcciones y calculadora textil (`/cliente/coleccion/calculadora`).
 - **Vendedor (`/vendedor/*`):** Publicación de telas, precios propios, editor visual tipo red social (`/vendedor/mi-tienda`), bandeja real de alertas VIP/auditoría/mermas (`/vendedor/alertas`), gestión de stock (`/vendedor/stock`) y pedidos propios (`/vendedor/pedidos`).
 - **Administrador (`/admin/*`):** Moderación (`changes_requested` hacia `/vendedor/alertas`), auditoría antifraude en modo solo lectura sobre precios/lotes/mermas (`HTTP 403` ante mutación), envío de notificaciones reales de stock/mermas y analítica financiera alimentada 100 % desde PostgreSQL.
 
 ### 4.3. Teoría del Color (60-30-10), Glassmorphism y Política Cero Hardcoding
 1. **Psicología del Color 60-30-10:** 60 % fondos neutros suaves (`slate-50` / `slate-950` con glassmorphism constante), 30 % textos y superficies estructurales (`slate-800` / blanco translúcido con alto contraste WCAG AA) y 10 % acentos funcionales psicológicos (naranja cálido en CTAs de conversión, esmeralda en verificaciones y disponibilidad, ámbar en exclusividad VIP y alertas preventivas, rojo reservado para críticos).
+> **Estado actual:** la base de datos inicial guarda en `system_config` los colores violeta `#8B5CF6`, rosa `#EC4899` y ámbar `#F59E0B`, y `ContextoMetricas` los aplica sobre la escala naranja de `tailwind.config.js`; por eso la tienda se ve violeta. Ver la sección 06 del documento 17.
+
 2. **Eliminación Total de Datos Hardcodeados:** Todas las analíticas administrativas, comisiones, inventarios, calificaciones y alertas del frontend consumen directamente los endpoints REST respaldados por PostgreSQL.
 - **Administrador (`/admin/*`):** Panel integral de supervisión, auditoría de usuarios, aprobación de lotes textiles y configuración global.
 
@@ -176,38 +177,28 @@ flowchart TD
 
 ## 5. Motor y Formulas de la Calculadora de Metraje Inteligente
 
-Ubicada en `/cliente/coleccion/calculadora`, la **Calculadora de Metraje** asiste al confeccionista calculando la cantidad exacta de tela necesaria para un proyecto, incorporando un **margen de seguridad tecnico del diez por ciento (+10%)** para compensar encogimientos por lavado y desperdicios de corte de patron:
+Ubicada en `/cliente/coleccion/calculadora` (`ProjectCalculator.jsx`), la **Calculadora de Metraje** estima los metros de tela para seis proyectos. Las medidas se escriben en centímetros; $A$ es el ancho de la tela en metros (1,10 / 1,40 / 1,50 / 2,80 / 3,00) y $\lceil x \rceil$ redondea hacia arriba el número de paños. El margen de seguridad depende del proyecto:
 
 ### Formulas Matematicas Implementadas:
 
-1. **Cortinas Tradicionales:**
-   $$\text{Metros} = \left( \text{Alto de Ventana} + 0.30\text{ m (dobladillo)} \right) \times \left( \frac{\text{Ancho} \times 2.0\text{ (pliegues)}}{\text{Ancho Util de Tela}} \right) \times 1.10$$
+| Proyecto | Fórmula (resultado en metros) | Margen |
+| :--- | :--- | :---: |
+| Falda Circular | $r = \frac{\text{cintura}}{2\pi} + \text{largo}$; $D = 2r$; $\lceil D / 100A \rceil \times D/100 \times 1.10$ | 10 % |
+| Falda Recta | $\lceil (\text{cadera} + 10)/100A \rceil \times \text{largo}/100 \times 1.15$ | 15 % |
+| Cortinas | $\lceil (\text{ancho ventana}/100 \times f)/A \rceil \times (\text{alto} + 30)/100$, con fruncido $f$ = 1,5 / 2 / 3 | 30 cm de dobladillo, sin % |
+| Mantel | $(\text{largo} + 2\,\text{caída})/100 \times \lceil (\text{ancho} + 2\,\text{caída})/100A \rceil \times 1.10$ | 10 % |
+| Cojines | filas $= \lceil 2n / \lfloor A / ((\text{lado}+3)/100) \rfloor \rceil$; filas $\times (\text{lado}+3)/100 \times 1.10$ | 10 % |
+| Vestido Sencillo | $\lceil (\text{busto} + 20)/100A \rceil \times \text{largo}/100 \times 1.25$ | 25 % |
 
-2. **Vestido Largo / Enterizo:**
-   $$\text{Metros} = \left( \text{Largo de Prenda} + \text{Largo de Manga} + 0.25\text{ m} \right) \times 1.10$$
-
-3. **Falda Circular o Plisada:**
-   $$\text{Metros} = \left( 2 \times \text{Largo de Falda} + 0.40\text{ m} \right) \times 1.10$$
-
-4. **Manteles de Mesa:**
-   $$\text{Metros} = \left( \text{Largo de Mesa} + 2 \times \text{Caida Deseada (0.25 m a 0.35 m)} \right) \times 1.10$$
-
-5. **Cojines y Tapiceria:**
-   $$\text{Metros} = \left( \text{Cantidad de Cojines} \times 0.55\text{ m} \right) \times 1.10$$
+Si se escribe el precio por metro (opcional), la pantalla también estima el costo.
 
 ---
 
-## 6. Arquitectura del Cliente Movil (Android Wrapper)
+## 6. Arquitectura del Cliente Movil (Android con Capacitor)
 
-Ubicada en el modulo `TiendaTextilApp/`, la aplicacion movil ofrece una experiencia optimizada para dispositivos Android (telefonos y tabletas para clientes y vendedores en despacho):
+La carpeta `tienda digital de telas/android/` es un proyecto **Capacitor** (`capacitor.config.json`: `appId` `com.tiendatextil.app`, `appName` `D&DTextil`, `webDir` `dist`). No hay una app nativa aparte ni código Kotlin: `MainActivity.java` solo arranca el `BridgeActivity` de Capacitor, que muestra en un WebView la misma SPA compilada con `npm run build`.
 
-### 6.1. Componentes del Contenedor Nativo
-- **Lenguaje:** Kotlin 1.9+ sobre Android SDK 34 (Android 14) con compatibilidad hacia atras hasta Android 7.0 (API 24).
-- **Contenedor WebView Optimizado:** Emplea `androidx.webkit.WebViewAssetLoader` para servir el paquete estatico compilado de la SPA de React desde el almacenamiento interno del dispositivo (`assets/`), eliminando la latencia de descarga por red celular en la carga inicial de vistas.
-- **Configuracion de Red Segura:** Define un archivo de configuracion de seguridad de red (`network_security_config.xml`) que habilita el trafico HTTP en entornos de desarrollo local hacia la direccion IP del emulador Android (`10.0.2.2:8081`) o la IP de red local corporativa en dispositivos fisicos.
-- **Manejo del Ciclo de Vida y Navegacion:** Integra el evento de retroceso de hardware (`OnBackPressedDispatcher`) para permitir navegacion por historial en la aplicacion web antes de finalizar la actividad principal.
-
-
+Para generar el APK: `npm run build`, `npx cap sync android` y abrir la carpeta `android/` en Android Studio.
 
 ---
 
@@ -218,14 +209,10 @@ En la capa cliente (`tienda digital de telas/src`), la seguridad y privacidad en
 1. **Utilidad de Vigencia de Token (`src/utilidades/sesion.js`):**
    - Decodifica de forma segura la sección de carga Base64URL del token firmado para extraer la marca de expiración (`exp`) en milisegundos (`expiracionDeToken`, `tokenVigente`, `sesionVigente`).
 2. **Cierre Automático por Expiración (`ContextoAutenticacion.jsx`):**
-   - Al hidratar el usuario desde `localStorage` y durante la sesión activa, un temporizador reactivo (`setTimeout`) programa el cierre automático de sesión exactamente en el instante en que vence el token o cuando el backend responde con código `401` (evento global `ddtextil:sesion-expirada` emitido desde `clienteApi.js`).
+   - Al hidratar el usuario desde `localStorage` y durante la sesión activa, un temporizador reactivo (`setTimeout`) programa el cierre automático de sesión en el instante en que vence el token. El interceptor `utilidades/interceptorSesion.js` agrega la cabecera `Authorization: Bearer <token>` a todas las peticiones hacia la API propia.
 3. **Limpieza de Métricas entre Sesiones (`ContextoMetricas.jsx`):**
    - Cuando el usuario cierra sesión o cambia de cuenta, el contexto limpia de inmediato los arreglos de pedidos en memoria para evitar que datos de una sesión previa sean visibles por otro usuario en el mismo equipo.
 
-### Integración con Centro de Notificaciones (`/api/configuracion/notificaciones`)
+### Centro de Notificaciones del Panel
 
-| Método | Ruta | Autenticación | Descripción |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/configuracion/notificaciones?usuarioId={id}` | Sesión activa | Lista las últimas notificaciones del usuario y avisos globales ordenados por fecha descendente. |
-| `POST` | `/api/configuracion/notificaciones` | Sesión activa | Registra una nueva notificación operativa o marca todas como leídas (`accion: "marcar_todas_leidas"`). |
-| `PUT` | `/api/configuracion/notificaciones/{id}` | Sesión activa | Marca una notificación específica como leída (`leida = true`). |
+Las notificaciones del panel del administrador se leen con `GET /api/metricas/notificaciones` (tabla `notificaciones_sistema_erp`, sin validación de rol). No existe un endpoint para crear notificaciones o marcarlas como leídas en el backend. Las alertas de cada vendedor se manejan aparte con `GET/PUT /api/vendedor/alertas` (tabla `alertas_vendedor`).

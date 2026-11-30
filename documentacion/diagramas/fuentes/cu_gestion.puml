@@ -13,6 +13,8 @@ rectangle "D&D Textil" {
     usecase "Enviar producto a\nmoderación" as MODQ
     usecase "CU-16 Consultar alertas\nde stock" as CU16
     usecase "CU-17 Gestionar pedidos\nde mis productos" as CU17
+    usecase "CU-33 Editar el perfil\nde mi tienda" as CU33
+    usecase "CU-34 Atender alertas de\noportunidad y auditoría" as CU34
   }
   package "Usuarios y moderación" {
     usecase "CU-18 Gestionar usuarios\n(rol, suspensión)" as CU18
@@ -23,10 +25,10 @@ rectangle "D&D Textil" {
     usecase "CU-21 Gestionar catálogo\ncompleto" as CU21
     usecase "CU-22 Gestionar contenido\ndel inicio" as CU22
   }
-  package "Inventario" {
-    usecase "CU-23 Gestionar lotes\nde inventario" as CU23
-    usecase "CU-24 Registrar merma" as CU24
-    usecase "CU-25 Configurar umbrales\nde stock" as CU25
+  package "Inventario (auditoría)" {
+    usecase "CU-23 Auditar lotes\nde inventario" as CU23
+    usecase "CU-24 Auditar mermas\npor vendedor" as CU24
+    usecase "CU-25 Configurar umbrales\ny notificar stock bajo" as CU25
   }
   package "Ventas y soporte" {
     usecase "CU-26 Gestionar facturas" as CU26
@@ -43,6 +45,8 @@ rectangle "D&D Textil" {
 VE --> CU15
 VE --> CU16
 VE --> CU17
+VE --> CU33
+VE --> CU34
 CU15 ..> MODQ : <<include>>
 
 AD --> CU18
@@ -59,10 +63,13 @@ AD --> CU28
 AD --> CU29
 AD --> CU30
 CU26 ..> PDF : <<include>>
+CU25 ..> CU34 : <<alerta>>
+CU24 ..> CU34 : <<reporte>>
 
 legend right
-  El administrador hereda los casos del vendedor:
-  las rutas /vendedor/* aceptan los roles vendedor y admin.
+  Las pantallas /vendedor/* aceptan los roles vendedor y admin,
+  pero la API niega al administrador (403) los cambios de precio,
+  lotes, rollos y mermas: el administrador audita y modera.
   Ambos actores deben haber iniciado sesión (CU-04).
 endlegend
 @enduml

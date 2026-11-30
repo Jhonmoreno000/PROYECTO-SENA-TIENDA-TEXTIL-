@@ -16,6 +16,15 @@ public class SeccionesInicioDAO {
     // Constructor por defecto del DAO de secciones.
     public SeccionesInicioDAO() {}
 
+    // Devuelve secciones por defecto si la BD no responde.
+    private static List<SeccionInicio> obtenerSeccionesPorDefecto() {
+        List<SeccionInicio> lista = new ArrayList<>();
+        lista.add(new SeccionInicio("nuevas", "Nuevas Colecciones", "Descubre las telas más recientes que llegan a la tienda", true, 1));
+        lista.add(new SeccionInicio("exclusivas", "Telas Exclusivas", "Diseños únicos seleccionados para tus proyectos especiales", true, 2));
+        lista.add(new SeccionInicio("ofertas", "Ofertas Especiales", "Precios especiales en telas seleccionadas por tiempo limitado", true, 3));
+        return lista;
+    }
+
     // Lista todas las secciones de inicio.
     public List<SeccionInicio> obtenerTodasLasSecciones() {
         List<SeccionInicio> secciones = new ArrayList<>();
@@ -29,7 +38,10 @@ public class SeccionesInicioDAO {
                 secciones.add(mapearFila(rs));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("[SECCIONES] Error cargando secciones desde BD: " + e.getMessage());
+        }
+        if (secciones.isEmpty()) {
+            return obtenerSeccionesPorDefecto();
         }
         return secciones;
     }
@@ -47,7 +59,10 @@ public class SeccionesInicioDAO {
                 secciones.add(mapearFila(rs));
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("[SECCIONES] Error cargando secciones activas desde BD: " + e.getMessage());
+        }
+        if (secciones.isEmpty()) {
+            return obtenerSeccionesPorDefecto();
         }
         return secciones;
     }

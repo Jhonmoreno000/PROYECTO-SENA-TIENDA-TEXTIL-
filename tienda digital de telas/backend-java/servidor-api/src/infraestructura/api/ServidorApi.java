@@ -21,6 +21,7 @@ import infraestructura.api.manejadores.ManejadorPagosWompi;
 import infraestructura.api.manejadores.ManejadorPedidos;
 import infraestructura.api.manejadores.ManejadorProductos;
 import infraestructura.api.manejadores.ManejadorResenas;
+import infraestructura.api.manejadores.ManejadorRetazos;
 import infraestructura.api.manejadores.ManejadorSalud;
 import infraestructura.api.manejadores.ManejadorSeccionesInicio;
 import infraestructura.api.manejadores.ManejadorSoporte;
@@ -65,7 +66,12 @@ public class ServidorApi {
         ManejadorArchivosEstaticos manejadorArchivosEstaticos = new ManejadorArchivosEstaticos();
         ManejadorSalud manejadorSalud = new ManejadorSalud();
         ManejadorPagosWompi manejadorPagosWompi = new ManejadorPagosWompi();
+        ManejadorRetazos manejadorRetazos = new ManejadorRetazos();
         ManejadorTiendas manejadorTiendas = new ManejadorTiendas();
+
+        // Ejecuta migraciones idempotentes de pagos, retazos y marketplace
+        infraestructura.persistencia.jdbc.MigradorEsquemaPagos.ejecutar();
+        infraestructura.persistencia.jdbc.MigradorEsquemaMarketplace.ejecutar();
 
         // Registro de rutas REST (alias ES/EN)
         servidor.createContext("/health/live", manejadorSalud);
@@ -83,6 +89,10 @@ public class ServidorApi {
         // Productos
         servidor.createContext("/api/products", manejadorProductos);
         servidor.createContext("/api/productos", manejadorProductos);
+
+        // Retazos (Piezas unicas con descuento)
+        servidor.createContext("/api/retazos", manejadorRetazos);
+        servidor.createContext("/api/remnants", manejadorRetazos);
 
         // Reseñas
         servidor.createContext("/api/reviews", manejadorResenas);
