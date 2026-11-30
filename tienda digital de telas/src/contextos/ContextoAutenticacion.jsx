@@ -20,12 +20,12 @@
  *  - 'admin'   → administrador del sistema
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useNotificacion } from './ContextoNotificacion'; // Para mostrar mensajes de éxito o error
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { expiracionDeToken, sesionVigente } from '../utilidades/sesion';
 import { getApiUrl, RUTAS_API } from '../config';
-import LogoutLoader from '../componentes/common/LogoutLoader'; // Animación de carga al cerrar sesión
+// Animación de carga al cerrar sesión
 
 // Creamos el contexto que va a compartir los datos de sesión con toda la app
 const ContextoAutenticacion = createContext();
@@ -109,8 +109,8 @@ export function AuthProvider({ children }) {
                 const rawUser = datos.user || datos.usuario || {};
                 let normalizedRole = rawUser.role || rawUser.rol || 'cliente';
                 if (normalizedRole === 'administrador' || normalizedRole === 'admin') normalizedRole = 'admin';
-                else if (normalizedRole === 'vendedor' || normalizedRole === 'vendedor') normalizedRole = 'vendedor';
-                else if (normalizedRole === 'cliente' || normalizedRole === 'cliente') normalizedRole = 'cliente';
+                else if (normalizedRole === 'vendedor') normalizedRole = 'vendedor';
+                else normalizedRole = 'cliente';
 
                 const nombreUsuario = rawUser.name || rawUser.nombre || 'Usuario';
                 const loggedInUser = {
@@ -233,10 +233,13 @@ export function AuthProvider({ children }) {
                 const nombreUsuario = rawUser.name || rawUser.nombre || ssoData.nombre || 'Usuario';
                 const loggedInUser = {
                     ...rawUser,
+                    token: datos.token,
                     name: nombreUsuario,
                     nombre: nombreUsuario,
                     email: rawUser.email || rawUser.correo || ssoData.email,
                     correo: rawUser.email || rawUser.correo || ssoData.email,
+                    phone: rawUser.phone || rawUser.telefono || '',
+                    telefono: rawUser.telefono || rawUser.phone || '',
                     role: normalizedRole,
                     rol: normalizedRole
                 };
@@ -246,6 +249,9 @@ export function AuthProvider({ children }) {
 
                 try {
                     window.localStorage.setItem('authUser', JSON.stringify(loggedInUser));
+                    if (datos.token) {
+                        window.localStorage.setItem('token', datos.token);
+                    }
                 } catch (e) {
                     console.error('Error guardando en localStorage:', e);
                 }
@@ -260,33 +266,6 @@ export function AuthProvider({ children }) {
         } catch (error) {
             console.error('Error al iniciar sesión con SSO:', error);
             const isNetworkError = error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError');
-
-            // Si estamos en desarrollo o el backend local no responde, permitir sesión de desarrollo
-            if (isNetworkError || import.meta.env.DEV) {
-                const nombreUsuario = ssoData.nombre || ssoData.name || ('Usuario ' + (ssoData.proveedor || 'SSO'));
-                const loggedInUser = {
-                    id: 9999,
-                    sesionLocal: true,
-                    name: nombreUsuario,
-                    nombre: nombreUsuario,
-                    email: ssoData.email || ssoData.correo || 'usuario.sso@ddtextil.com',
-                    correo: ssoData.email || ssoData.correo || 'usuario.sso@ddtextil.com',
-                    role: 'cliente',
-                    rol: 'cliente',
-                    proveedor: ssoData.proveedor
-                };
-
-                try {
-                    window.localStorage.setItem('authUser', JSON.stringify(loggedInUser));
-                } catch (e) {
-                    console.error('Error guardando en localStorage:', e);
-                }
-
-                setUser(loggedInUser);
-                showNotification('success', `¡Bienvenido ${loggedInUser.name}! (Conectado con ${ssoData.proveedor || 'SSO'})`);
-                return { success: true, user: loggedInUser };
-            }
-
             const msg = isNetworkError
                 ? 'No se puede conectar con el servidor. Verifica que el backend esté corriendo.'
                 : 'Error al conectar con el servidor';

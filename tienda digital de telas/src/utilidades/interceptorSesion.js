@@ -7,6 +7,8 @@
  * sobrescribir una cabecera Authorization que el componente ya haya definido explícitamente.
  */
 
+import API_BASE_URL from '../config';
+
 const CLAVE_SESION = 'authUser';
 
 /**
@@ -35,7 +37,15 @@ export function esRutaApiPropia(url) {
         const destino = new URL(url, window.location.origin);
         const mismoOrigen = destino.origin === window.location.origin;
         const backendLocal = /^(localhost|127\.0\.0\.1)$/.test(destino.hostname) && destino.port === '8081';
-        return (mismoOrigen || backendLocal) && destino.pathname.startsWith('/api/');
+        let apiExterna = false;
+        if (API_BASE_URL) {
+            try {
+                apiExterna = destino.origin === new URL(API_BASE_URL, window.location.origin).origin;
+            } catch {
+                apiExterna = false;
+            }
+        }
+        return (mismoOrigen || backendLocal || apiExterna) && destino.pathname.startsWith('/api/');
     } catch {
         return false;
     }
