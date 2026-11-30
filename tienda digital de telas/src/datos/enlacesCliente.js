@@ -25,9 +25,8 @@ const enlacesCliente = [
     {
         label: 'Ayuda',
         icon: LifeBuoy,
-        badge: 1,
         children: [
-            { label: 'Mis Tickets', path: '/cliente/soporte/tickets', badge: 1 },
+            { label: 'Mis Tickets', path: '/cliente/soporte/tickets' },
             { label: 'Reportar Problema', path: '/cliente/soporte/nuevo' },
         ]
     },

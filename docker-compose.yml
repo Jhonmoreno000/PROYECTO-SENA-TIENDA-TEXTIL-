@@ -36,8 +36,8 @@ services:
       # Dentro de Docker la base de datos siempre es el servicio "db" (no localhost).
       # Por eso no se lee DB_URL del .env, que apunta a localhost para desarrollo local.
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-tienda_digital_textiles_db}
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-mysecretpassword}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
       # Puerto interno fijo: el mapeo de puertos y el healthcheck usan 8081.
       # Para exponerlo en otro puerto del host cambia solo BACKEND_PORT.
       PORT: 8081

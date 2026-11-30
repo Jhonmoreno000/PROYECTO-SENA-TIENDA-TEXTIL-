@@ -103,6 +103,19 @@
     @apply bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/85 dark:border-white/15 shadow-sm;
   }
 
+  /* Modal nativo <dialog>: contención de scroll y backdrop glassmórfico */
+  dialog.modal-pasarela-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.modal-pasarela-dialog::backdrop {
+    background-color: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
   .product-card-opt {
     content-visibility: auto;
     contain-intrinsic-size: 0 440px;

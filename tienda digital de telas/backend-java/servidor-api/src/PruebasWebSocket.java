@@ -1,24 +1,19 @@
-import infraestructura.api.websocket.ClienteWebSocket;
 import infraestructura.api.websocket.MensajeWebSocket;
 import infraestructura.api.websocket.ServidorWebSocket;
 import com.google.gson.Gson;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Map;
 
-/**
- * Suite de pruebas automatizadas para el protocolo y servidor WebSocket (RFC 6455) de D&D Textil.
- * Valida el handshake criptográfico, serialización de mensajes y transmisión en tiempo real.
- */
+// Suite de pruebas para protocolo y servidor WebSocket (RFC 6455).
 public class PruebasWebSocket {
     private static int pruebasExitosas = 0;
     private static int pruebasFallidas = 0;
     private static final Gson gson = new Gson();
 
+    // Ejecuta las 4 pruebas de handshake, eventos y ciclo WebSocket.
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS DE WEBSOCKET EN TIEMPO REAL (RFC 6455 SENA) ");
@@ -30,7 +25,6 @@ public class PruebasWebSocket {
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
             byte[] hash = digest.digest((testKey + guid).getBytes(StandardCharsets.UTF_8));
             String acceptCalculado = Base64.getEncoder().encodeToString(hash);
-            // El valor esperado oficial del RFC 6455 sección 4.2.2 para esta clave de prueba
             String acceptEsperado = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
             if (!acceptEsperado.equals(acceptCalculado)) {
                 throw new AssertionError("Fallo de handshake RFC 6455. Esperado: " + acceptEsperado + " pero fue: " + acceptCalculado);
@@ -72,7 +66,7 @@ public class PruebasWebSocket {
             if (ServidorWebSocket.obtenerConexionesActivas() != 0) {
                 throw new AssertionError("Inicialmente debe tener 0 conexiones activas");
             }
-            // Transmisión sin clientes conectados debe degradar defensivamente sin excepciones
+            // Broadcast sin clientes debe degradar sin excepciones
             ServidorWebSocket.transmitirStock(99, 50.0);
             ServidorWebSocket.transmitirPedido(88, "enviado");
             ServidorWebSocket.transmitirNotificacion("Alerta", "Mensaje de prueba", "info");
@@ -88,6 +82,7 @@ public class PruebasWebSocket {
         }
     }
 
+    // Ejecuta caso de prueba y contabiliza exito o fallo.
     private static void ejecutarPrueba(String nombre, CasoPrueba caso) {
         try {
             caso.ejecutar();

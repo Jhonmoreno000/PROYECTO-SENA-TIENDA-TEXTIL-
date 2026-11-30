@@ -9,17 +9,10 @@ import infraestructura.persistencia.jdbc.CarruselDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión de las diapositivas del carrusel de la página principal.
- */
+// Controlador HTTP CRUD para diapositivas del carrusel (/api/carrusel).
 public class ManejadorCarrusel extends ManejadorBase {
 
-    /**
-     * Enruta las peticiones `GET`, `POST`, `PUT` y `DELETE` sobre `/api/carrusel` y `/api/carousel`.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // Enruta GET, POST, PUT y DELETE de diapositivas.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
@@ -40,14 +33,7 @@ public class ManejadorCarrusel extends ManejadorBase {
         }
     }
 
-    /**
-     * Lista las diapositivas activas o la totalidad de diapositivas si la ruta termina en `/all` o `/todos`.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `CarruselDAO`.
-     * @param gson        Serializador JSON (`Gson`).
-     * @throws Exception Si falla la respuesta HTTP.
-     */
+    // GET /api/carrusel[/todos]: lista diapositivas activas o todas.
     private void manejarGet(HttpExchange intercambio, CarruselDAO dao, Gson gson) throws Exception {
         List<DiapositivaCarrusel> diapositivas;
         String ruta = intercambio.getRequestURI().getPath();
@@ -59,13 +45,7 @@ public class ManejadorCarrusel extends ManejadorBase {
         enviarRespuestaJson(intercambio, 200, gson.toJson(diapositivas));
     }
 
-    /**
-     * Crea una nueva diapositiva en PostgreSQL y devuelve su identificador generado.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param dao         Instancia de `CarruselDAO`.
-     * @throws Exception Si falla la lectura o escritura HTTP.
-     */
+    // POST /api/carrusel: crea diapositiva (solo admin).
     private void manejarPost(HttpExchange intercambio, CarruselDAO dao) throws Exception {
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
@@ -104,14 +84,7 @@ public class ManejadorCarrusel extends ManejadorBase {
                 exito ? "{\"success\":true,\"id\":" + diapositiva.getId() + "}" : "{\"error\":\"No se pudo guardar la diapositiva\"}");
     }
 
-    /**
-     * Actualiza selectivamente los datos de una diapositiva existente por su identificador en la ruta.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `CarruselDAO`.
-     * @throws Exception Si falla el procesamiento HTTP.
-     */
+    // PUT /api/carrusel/{id}: actualiza diapositiva (solo admin).
     private void manejarPut(HttpExchange intercambio, String ruta, CarruselDAO dao) throws Exception {
         if (!ruta.matches("^/api/(carousel|carrusel)/\\d+$")) {
             enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ruta no encontrada\"}");
@@ -135,14 +108,7 @@ public class ManejadorCarrusel extends ManejadorBase {
         enviarRespuestaJson(intercambio, exito ? 200 : 500, exito ? "{\"success\":true}" : "{\"error\":\"No se pudo actualizar\"}");
     }
 
-    /**
-     * Elimina una diapositiva del carrusel por su identificador en la ruta.
-     *
-     * @param intercambio Contexto HTTP (`HttpExchange`).
-     * @param ruta        Ruta URI solicitada (`String`).
-     * @param dao         Instancia de `CarruselDAO`.
-     * @throws Exception Si falla la respuesta HTTP.
-     */
+    // DELETE /api/carrusel/{id}: elimina diapositiva (solo admin).
     private void manejarDelete(HttpExchange intercambio, String ruta, CarruselDAO dao) throws Exception {
         if (!ruta.matches("^/api/(carousel|carrusel)/\\d+$")) {
             enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ruta no encontrada\"}");

@@ -14,11 +14,7 @@ import java.util.List;
 import dominio.modelos.Producto;
 import infraestructura.configuracion.Conexion;
 
-/**
- * Objeto de acceso a datos (DAO) para la entidad `Producto`.
- * Gestiona todas las operaciones CRUD, moderación y multimedia sobre las tablas
- * `productos`, `categorias` e `imagenes_producto` en PostgreSQL.
- */
+// DAO JDBC de productos, categorias, imagenes Base64, competencia y moderacion.
 public class ProductoDAO {
 
     private static final String SELECT_PRODUCTO_COMPLETO =
@@ -36,6 +32,7 @@ public class ProductoDAO {
     private static final String GROUP_BY_PRODUCTO_COMPLETO =
             "GROUP BY p.id, c.nombre, u.nombre, pv.nombre_tienda, pv.url_avatar, pv.calificacion_promedio, pv.total_resenas ";
 
+    // Construye producto semilla de respaldo si PostgreSQL no responde.
     private static Producto crearProductoSemilla(String id, String nombre, String categoria, double precio,
                                                 String vendedor, String desc, String material, String ancho,
                                                 String peso, String cuidado, double stock, boolean destacado,
@@ -63,6 +60,7 @@ public class ProductoDAO {
         return p;
     }
 
+    // Devuelve catalogo semilla de respaldo cuando la BD esta offline.
     private static List<Producto> obtenerProductosSemilla() {
         List<Producto> lista = new ArrayList<>();
         lista.add(crearProductoSemilla("1", "Algodón Premium", "Algodon", 25000, "Carlos Pérez", "Tela de algodón 100% natural, ideal para camisas y blusas.", "Algodón 100%", "1.50m", "150g/m2", "Lavar en frío", 100, true, true, false, false, "/uploads/product_12_1775767112691.jpg"));
@@ -76,26 +74,17 @@ public class ProductoDAO {
         return lista;
     }
 
-    /**
-     * Recupera un producto activo por su identificador único.
-     *
-     * @param idProducto Identificador numérico del producto (`int`).
-     * @return Instancia de `Producto` o `null` si no existe o está inactivo.
-     */
+    // Busca producto activo por ID.
     public Producto obtenerProductoPorId(int idProducto) {
         return obtenerProductoPorId(idProducto, false);
     }
 
-    /**
-     * Recupera un producto para auditoría administrativa incluso si fue suspendido (`activo = false`).
-     *
-     * @param idProducto Identificador numérico del producto (`int`).
-     * @return Instancia de `Producto` o `null` si no existe.
-     */
+    // Busca producto por ID incluyendo inactivos (auditoria/vendedor).
     public Producto obtenerProductoPorIdParaAuditoria(int idProducto) {
         return obtenerProductoPorId(idProducto, true);
     }
 
+    // Consulta producto por ID con filtro de vigencia.
     private Producto obtenerProductoPorId(int idProducto, boolean incluirInactivos) {
         String filtroActivo = incluirInactivos ? "" : " AND p.activo = true ";
         String consulta = SELECT_PRODUCTO_COMPLETO +
@@ -121,21 +110,12 @@ public class ProductoDAO {
         return null;
     }
 
-    /**
-     * Recupera todos los productos activos del catálogo.
-     *
-     * @return Lista de objetos `Producto` activos.
-     */
+    // Lista productos activos del catalogo.
     public List<Producto> obtenerTodosLosProductos() {
         return obtenerTodosLosProductos(false);
     }
 
-    /**
-     * Recupera los productos del catálogo; si `incluirInactivos` es `true`, incluye suspendidos para auditoría.
-     *
-     * @param incluirInactivos Indica si se incluyen registros con `activo = false` (`boolean`).
-     * @return Lista de objetos `Producto`.
-     */
+    // Lista productos del catalogo (con filtro opcional de inactivos).
     public List<Producto> obtenerTodosLosProductos(boolean incluirInactivos) {
         List<Producto> productos = new ArrayList<>();
         String whereClause = incluirInactivos ? "" : "WHERE p.activo = true ";
@@ -161,12 +141,7 @@ public class ProductoDAO {
         return productos;
     }
 
-    /**
-     * Recupera los productos activos pertenecientes a un vendedor específico.
-     *
-     * @param idVendedor Identificador único del vendedor (`int`).
-     * @return Lista de productos activos del vendedor.
-     */
+    // Lista catalogo activo de un vendedor.
     public List<Producto> obtenerProductosPorVendedor(int idVendedor) {
         List<Producto> productos = new ArrayList<>();
 
@@ -190,9 +165,7 @@ public class ProductoDAO {
         return productos;
     }
 
-    /**
-     * Obtiene ofertas competitivas de otros vendedores dentro de la misma categoría textil.
-     */
+    // Lista ofertas de competidores en la misma categoria.
     public List<Producto> obtenerCompetenciaProducto(int idProducto, boolean incluirExclusivos) {
         List<Producto> competidores = new ArrayList<>();
         String filtroExclusivo = incluirExclusivos ? "" : "AND COALESCE(p.es_exclusivo, false) = false ";
@@ -221,9 +194,7 @@ public class ProductoDAO {
         return competidores;
     }
 
-    /**
-     * Consulta paginada y filtrada en base de datos para soportar grandes volúmenes sin lag en el cliente.
-     */
+    // Consulta paginada y filtrada SQL de catalogo.
     public List<Producto> obtenerProductosPaginados(
             int pagina, int limite, String categoria, String busqueda, String orden, Integer idVendedor, boolean incluirExclusivos) {
         List<Producto> productos = new ArrayList<>();
@@ -281,13 +252,7 @@ public class ProductoDAO {
         return productos;
     }
 
-    /**
-     * Obtiene las URLs de las imágenes asociadas a un producto ordenadas por visualización.
-     *
-     * @param conexion   Conexión JDBC activa (`Connection`).
-     * @param idProducto Identificador del producto (`int`).
-     * @return Lista de rutas o URLs de imagen (`List<String>`).
-     */
+    // Lista URLs de imagenes de un producto.
     private List<String> obtenerImagenesProducto(Connection conexion, int idProducto) {
         List<String> imagenes = new ArrayList<>();
         String consulta = "SELECT url_imagen FROM imagenes_producto WHERE producto_id = ? ORDER BY orden_visualizacion ASC";
@@ -306,13 +271,7 @@ public class ProductoDAO {
         return imagenes;
     }
 
-    /**
-     * Guarda una imagen codificada en Base64 en disco tras validar sus magic bytes y actualiza PostgreSQL.
-     *
-     * @param idProducto  Identificador del producto (`int`).
-     * @param datosBase64 Cadena en formato Base64 o Data URI (`String`).
-     * @return Ruta pública `/uploads/...` de la imagen guardada o `null` si el formato es inválido.
-     */
+    // Decodifica imagen Base64, valida magic bytes, guarda archivo y actualiza BD.
     public String guardarImagenProducto(int idProducto, String datosBase64) {
         try {
             String base64 = datosBase64;
@@ -328,6 +287,7 @@ public class ProductoDAO {
                     extension = "gif";
             }
 
+            // Decodifica Base64, valida magic bytes y persiste en disco
             byte[] bytesImagen = Base64.getDecoder().decode(base64.trim());
             if (!esImagenValida(bytesImagen)) {
                 System.err.println("[SEGURIDAD] Archivo rechazado: los magic bytes no corresponden a una imagen válida.");
@@ -381,12 +341,7 @@ public class ProductoDAO {
         }
     }
 
-    /**
-     * Valida que los bytes decodificados correspondan a cabeceras binarias reales de PNG, JPEG, GIF o WebP.
-     *
-     * @param bytes Arreglo de bytes del archivo (`byte[]`).
-     * @return `true` si la firma binaria es válida; `false` en caso contrario.
-     */
+    // Valida firma binaria (magic bytes) PNG/JPEG/WEBP/GIF.
     private boolean esImagenValida(byte[] bytes) {
         if (bytes == null || bytes.length < 12) return false;
         boolean esPng = (bytes[0] & 0xFF) == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
@@ -397,14 +352,7 @@ public class ProductoDAO {
         return esPng || esJpg || esGif || esWebp;
     }
 
-    /**
-     * Actualiza directamente el precio unitario y existencias de un producto.
-     *
-     * @param idProducto  Identificador del producto (`int`).
-     * @param precio      Nuevo precio por metro (`double`).
-     * @param existencias Nueva cantidad disponible en stock (`double`).
-     * @return `true` si se actualizó el producto; `false` en caso de error.
-     */
+    // Actualiza precio y stock decimal de un producto.
     public boolean actualizarProducto(int idProducto, double precio, double existencias) {
         String consulta = "UPDATE productos SET precio = ?, stock = ?, actualizado_en = NOW() WHERE id = ?";
         try (Connection conexion = Conexion.obtenerConexion();
@@ -420,24 +368,12 @@ public class ProductoDAO {
         }
     }
 
-    /**
-     * Sobrecarga de conveniencia que acepta existencias enteras delegando al método decimal.
-     *
-     * @param idProducto  Identificador del producto (`int`).
-     * @param precio      Nuevo precio por metro (`double`).
-     * @param existencias Cantidad entera en stock (`int`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Sobrecarga entera: actualiza precio y stock.
     public boolean actualizarProducto(int idProducto, double precio, int existencias) {
         return actualizarProducto(idProducto, precio, (double) existencias);
     }
 
-    /**
-     * Recupera los productos activos pertenecientes a una sección promocional ('nuevas', 'exclusivas', 'ofertas').
-     *
-     * @param seccion Clave de la sección (`String`).
-     * @return Lista de objetos `Producto` de la sección solicitada.
-     */
+    // Lista productos activos filtrados por seccion promocional.
     public List<Producto> obtenerProductosPorSeccion(String seccion) {
         List<Producto> productos = new ArrayList<>();
 
@@ -469,11 +405,7 @@ public class ProductoDAO {
         return productos;
     }
 
-    /**
-     * Recupera los productos que se encuentran en estado pendiente de moderación administrativa.
-     *
-     * @return Lista de productos con `estado_moderacion = 'pending'`.
-     */
+    // Lista productos en cola de moderacion (pending/changes_requested).
     public List<Producto> obtenerProductosPendientes() {
         List<Producto> productos = new ArrayList<>();
 
@@ -496,18 +428,10 @@ public class ProductoDAO {
         return productos;
     }
 
-    /**
-     * Actualiza el estado de moderación y visibilidad de un producto.
-     *
-     * @param idProducto Identificador del producto (`int`).
-     * @param estado     Nuevo estado de moderación (`approved`, `rejected`, `changes_requested`, `pending`).
-     * @param motivo     Justificación o comentario de moderación (`String`).
-     * @return `true` si se actualizó el registro; `false` en caso contrario.
-     */
+    // Actualiza estado de moderacion, notas y visibilidad.
     public boolean actualizarEstadoModeracion(int idProducto, String estado, String motivo) {
         String estadoNorm = normalizarEstado(estado);
-        // Solo la suspensión definitiva ('rejected') oculta el producto del catálogo activo;
-        // 'changes_requested' y 'pending' mantienen activo=true para que el vendedor pueda corregirlo y verlo.
+        // Solo rejected desactiva el producto; changes_requested mantiene visibilidad.
         boolean activo = !"rejected".equalsIgnoreCase(estadoNorm);
         String consulta = "UPDATE productos SET estado_moderacion = ?, motivo_rechazo = ?, activo = ?, actualizado_en = NOW() WHERE id = ?";
         try (Connection conexion = Conexion.obtenerConexion();
@@ -524,6 +448,7 @@ public class ProductoDAO {
         }
     }
 
+    // Normaliza estado de moderacion al codigo canonico.
     private String normalizarEstado(String estado) {
         if (estado == null) return "pending";
         return switch (estado.trim().toLowerCase()) {
@@ -534,12 +459,7 @@ public class ProductoDAO {
         };
     }
 
-    /**
-     * Inserta un nuevo producto en PostgreSQL, asigna su ID autogenerado y registra sus imágenes iniciales.
-     *
-     * @param producto Entidad `Producto` con los datos a persistir.
-     * @return `true` si el producto fue insertado exitosamente; `false` en caso contrario.
-     */
+    // Inserta producto nuevo e imagenes asociadas.
     public boolean agregarProducto(Producto producto) {
         try (Connection conexion = Conexion.obtenerConexion()) {
             int idCategoria = resolverOCrearCategoria(conexion, producto.getCategoria());
@@ -607,14 +527,7 @@ public class ProductoDAO {
         }
     }
 
-    /**
-     * Actualiza un producto de forma selectiva delegando al método con control explícito de banderas.
-     *
-     * @param id              Identificador del producto (`int`).
-     * @param actualizaciones Objeto `Producto` con los campos a modificar.
-     * @param destacado       Valor opcional para la bandera `destacado` (`Boolean`).
-     * @return `true` si el producto fue modificado; `false` en caso contrario.
-     */
+    // Actualiza producto delegando control de banderas.
     public boolean actualizarProducto(int id, Producto actualizaciones, Boolean destacado) {
         Double stockExplicito = actualizaciones.getExistencias() >= 0 ? actualizaciones.getExistencias() : null;
         return actualizarProductoSelectivo(
@@ -628,18 +541,7 @@ public class ProductoDAO {
         );
     }
 
-    /**
-     * Actualiza selectivamente los campos no nulos de un producto sin sobrescribir banderas omitidas.
-     *
-     * @param id               Identificador del producto (`int`).
-     * @param actualizaciones  Objeto `Producto` con los campos de texto y precio (`Producto`).
-     * @param destacado        Bandera opcional de producto destacado (`Boolean`).
-     * @param esNuevaColeccion Bandera opcional de nueva colección (`Boolean`).
-     * @param esExclusivo      Bandera opcional de producto exclusivo (`Boolean`).
-     * @param esOferta         Bandera opcional de producto en oferta (`Boolean`).
-     * @param stockExplicito   Cantidad explícita de stock si fue enviada en el payload (`Double`).
-     * @return `true` si se actualizó el registro en PostgreSQL; `false` en caso contrario.
-     */
+    // Actualiza selectivamente campos no nulos de un producto.
     public boolean actualizarProductoSelectivo(
             int id,
             Producto actualizaciones,
@@ -651,6 +553,7 @@ public class ProductoDAO {
         return actualizarProductoSelectivo(id, actualizaciones, destacado, esNuevaColeccion, esExclusivo, esOferta, stockExplicito, null);
     }
 
+    // Actualiza selectivamente campos de producto (sobrecarga stock entero).
     public boolean actualizarProductoSelectivo(
             int id,
             Producto actualizaciones,
@@ -733,9 +636,7 @@ public class ProductoDAO {
         }
     }
 
-    /**
-     * Sobrecarga de compatibilidad para actualizarProductoSelectivo con stock entero.
-     */
+    // Actualiza selectivamente campos de producto (sobrecarga stock entero).
     public boolean actualizarProductoSelectivo(
             int id,
             Producto actualizaciones,
@@ -755,12 +656,7 @@ public class ProductoDAO {
         );
     }
 
-    /**
-     * Desactiva lógicamente un producto del catálogo (`activo = false`).
-     *
-     * @param id Identificador del producto a desactivar (`int`).
-     * @return `true` si se desactivó el producto; `false` en caso contrario.
-     */
+    // Desactiva producto (borrado logico activo = false).
     public boolean eliminarProducto(int id) {
         String consulta = "UPDATE productos SET activo = false, actualizado_en = NOW() WHERE id = ?";
         try (Connection conexion = Conexion.obtenerConexion();
@@ -774,14 +670,7 @@ public class ProductoDAO {
         }
     }
 
-    /**
-     * Construye una entidad `Producto` completa a partir de la fila actual del `ResultSet`.
-     *
-     * @param conexion  Conexión JDBC activa para consultar las imágenes (`Connection`).
-     * @param resultado Conjunto de resultados posicionado (`ResultSet`).
-     * @return Instancia de `Producto` poblada.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea ResultSet completo a Producto.
     private Producto mapearProducto(Connection conexion, ResultSet resultado) throws SQLException {
         Producto producto = new Producto();
         int idProducto = resultado.getInt("id");
@@ -851,13 +740,7 @@ public class ProductoDAO {
         return producto;
     }
 
-    /**
-     * Obtiene el identificador de una categoría por su nombre o la crea en PostgreSQL si no existe.
-     *
-     * @param conexion        Conexión JDBC activa (`Connection`).
-     * @param nombreCategoria Nombre de la categoría (`String`).
-     * @return Identificador numérico de la categoría (`int`).
-     */
+    // Busca o crea categoria por nombre y retorna su ID.
     private int resolverOCrearCategoria(Connection conexion, String nombreCategoria) {
         if (nombreCategoria != null && !nombreCategoria.isBlank()) {
             String buscarSql = "SELECT id FROM categorias WHERE LOWER(nombre) = LOWER(?) LIMIT 1";

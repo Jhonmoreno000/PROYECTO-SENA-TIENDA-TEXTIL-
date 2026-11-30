@@ -9,29 +9,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Gestor centralizado de variables de configuración y entorno para D&D Textil.
- * Prioridad de resolución:
- * 1. Variables de entorno del sistema operativo / contenedor (Docker / Kubernetes / Producción).
- * 2. Archivo ".env" local ubicado en la raíz del proyecto o directorios padre (Desarrollo local).
- * 3. Valor por defecto parametrizado.
- */
+// Lector de variables de entorno con respaldo en archivo .env.
 public final class ConfiguracionEntorno {
 
-    /** Mapa en memoria (`Map<String, String>`) con los pares clave-valor cargados desde el archivo `.env`. */
     private static final Map<String, String> VALORES_ARCHIVO = cargarArchivoEnv();
 
-    /**
-     * Constructor privado para evitar la instanciación de esta clase utilitaria.
-     */
+    // Constructor privado (utilidad de entorno).
     private ConfiguracionEntorno() {}
 
-    /**
-     * Devuelve el primer valor no vacío entre las claves indicadas, o `null` si ninguna existe.
-     *
-     * @param claves Arreglo variable de claves (`String...`) a consultar en orden de prioridad.
-     * @return Valor encontrado (`String`) recortado, o `null`.
-     */
+    // Busca primer valor no vacio en env de sistema o .env.
     public static String obtener(String... claves) {
         if (claves == null) {
             return null;
@@ -51,36 +37,18 @@ public final class ConfiguracionEntorno {
         return null;
     }
 
-    /**
-     * Busca secuencialmente entre varias claves de entorno y retorna el primer valor definido, o `null`.
-     * Evita la ambigüedad de sobrecarga con {@link #obtener(String, String)} cuando se pasan dos claves.
-     *
-     * @param claves Claves candidatas (`String...`) a evaluar en orden de prioridad.
-     * @return Primer valor no vacío (`String`) o `null` si ninguna clave está configurada.
-     */
+    // Busca secuencialmente lista de claves de entorno con fallback.
     public static String obtenerPrimera(String... claves) {
         return obtener(claves);
     }
 
-    /**
-     * Devuelve el valor de la clave especificada o el valor por defecto si no está definida.
-     *
-     * @param clave Clave de entorno (`String`) a consultar.
-     * @param valorPorDefecto Valor predeterminado (`String`) de respaldo.
-     * @return Valor configurado o `valorPorDefecto`.
-     */
+    // Retorna variable de entorno como String con default.
     public static String obtener(String clave, String valorPorDefecto) {
         String val = obtener(new String[]{clave});
         return (val != null && !val.isBlank()) ? val : valorPorDefecto;
     }
 
-    /**
-     * Devuelve el valor numérico entero asociado a una clave, o el valor por defecto.
-     *
-     * @param clave Clave de entorno (`String`).
-     * @param valorPorDefecto Entero (`int`) de respaldo ante ausencia o error de formato.
-     * @return Entero parseado (`int`) o `valorPorDefecto`.
-     */
+    // Retorna variable de entorno parseada como int.
     public static int obtenerEntero(String clave, int valorPorDefecto) {
         String val = obtener(new String[]{clave});
         if (val == null || val.isBlank()) {
@@ -93,13 +61,7 @@ public final class ConfiguracionEntorno {
         }
     }
 
-    /**
-     * Devuelve el valor booleano asociado a una clave, o el valor por defecto.
-     *
-     * @param clave Clave de entorno (`String`).
-     * @param valorPorDefecto Booleano (`boolean`) de respaldo ante ausencia.
-     * @return Booleano parseado (`boolean`) o `valorPorDefecto`.
-     */
+    // Retorna variable de entorno parseada como boolean.
     public static boolean obtenerBooleano(String clave, boolean valorPorDefecto) {
         String val = obtener(new String[]{clave});
         if (val == null || val.isBlank()) {
@@ -108,11 +70,7 @@ public final class ConfiguracionEntorno {
         return Boolean.parseBoolean(val.trim());
     }
 
-    /**
-     * Carga y analiza el archivo `.env` más cercano ignorando comentarios y comillas envolventes.
-     *
-     * @return Mapa (`Map<String, String>`) con las variables de entorno definidas en disco.
-     */
+    // Parsea archivo .env local en orden de precedencia.
     private static Map<String, String> cargarArchivoEnv() {
         Map<String, String> valores = new HashMap<>();
         Path[] posiblesRutas = {

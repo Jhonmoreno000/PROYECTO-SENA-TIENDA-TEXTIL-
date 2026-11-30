@@ -8,18 +8,10 @@ import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.time.Instant;
 
-/**
- * Controlador de endpoints de salud (`Health Checks`) para monitoreo de infraestructura y base de datos.
- * Expone `/health/live`, `/health/ready` y `/api/health`.
- */
+// Controlador de health checks (/health y /health/live).
 public class ManejadorSalud extends ManejadorBase {
 
-    /**
-     * Procesa las solicitudes `GET` de verificación de actividad de la JVM y conectividad con PostgreSQL.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error inesperado al serializar la respuesta.
-     */
+    // GET /health[/live]: reporta liveness JVM, conectividad PostgreSQL y pool.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         if (!"GET".equalsIgnoreCase(intercambio.getRequestMethod())) {
@@ -33,6 +25,7 @@ public class ManejadorSalud extends ManejadorBase {
         long memoriaLibreMb = Runtime.getRuntime().freeMemory() / (1024 * 1024);
         long memoriaUsadaMb = memoriaTotalMb - memoriaLibreMb;
 
+        // GET /health/live: probe ligero de liveness JVM
         if (ruta.endsWith("/live")) {
             JsonObject memObj = new JsonObject();
             memObj.addProperty("used_mb", memoriaUsadaMb);
@@ -52,6 +45,7 @@ public class ManejadorSalud extends ManejadorBase {
         boolean baseDatosOperativa = false;
         String detalleErrorBd = null;
         try (Connection conexion = Conexion.obtenerConexion()) {
+            // GET /health[/ready]: verifica PostgreSQL y metricas del pool
             if (conexion != null && conexion.isValid(2)) {
                 baseDatosOperativa = true;
             } else {

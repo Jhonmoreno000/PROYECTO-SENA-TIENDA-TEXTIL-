@@ -20,22 +20,13 @@ import dominio.modelos.UmbralStock;
 import dominio.modelos.VentaDiaria;
 import dominio.modelos.VentaRegion;
 
-/**
- * DAO para el inventario de lotes, rollos textiles físicos, eventos de merma,
- * umbrales de alerta, banner global y métricas analíticas ERP en PostgreSQL.
- */
+// DAO JDBC de inventario: lotes, rollos_textil, mermas, umbrales, banner y analitica.
 public class InventarioDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de inventario y analítica.
-     */
+    // Constructor por defecto del DAO de inventario.
     public InventarioDAO() {}
 
-    /**
-     * Recupera todos los lotes de inventario registrados uniendo información de producto y categoría.
-     *
-     * @return Lista (`List<LoteInventario>`) ordenada por identificador ascendente.
-     */
+    // Lista lotes de inventario con producto y categoria.
     public List<LoteInventario> obtenerTodosLosLotes() {
         List<LoteInventario> lista = new ArrayList<>();
         String consulta = "SELECT l.id, l.producto_id, l.numero_lote, l.metros_recibidos, l.metros_actuales, " +
@@ -105,15 +96,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Descuenta metraje de forma exacta (BigDecimal) dentro de una transaccion activa:
-     * 1) Si existen rollos fisicos en `rollos_textil`, aplica algoritmo Best-Fit con bloqueo FOR UPDATE,
-     *    reclasifica automaticamente remanentes < 1.00m como retazos en la tabla `retazos` y sincroniza `productos.stock`.
-     * 2) Si el producto aun no tiene rollos fisicos registrados, descuenta `productos.stock` con precision exacta
-     *    y si el remanente cae entre 0.01m y 0.99m lo convierte en retazo y deja stock continuo en 0.
-     *
-     * @return ID del rollo cortado o null si se descontó de stock global sin rollos.
-     */
+    // Descuenta metraje con BigDecimal y Best-Fit FOR UPDATE reclasificando remanentes < 1m.
     public Integer descontarStockConRollos(Connection con, int idProducto, java.math.BigDecimal metrosSolicitados, java.math.BigDecimal precioPorMetro) throws SQLException {
         java.math.BigDecimal metrosDec = metrosSolicitados.setScale(2, java.math.RoundingMode.HALF_UP);
         if (metrosDec.compareTo(java.math.BigDecimal.ZERO) <= 0) {
@@ -210,9 +193,7 @@ public class InventarioDAO {
         return null;
     }
 
-    /**
-     * Valida en tiempo real la disponibilidad de una lista hibrida de articulos (telas por metro y retazos unicos).
-     */
+    // Valida en tiempo real disponibilidad de telas por metro y retazos unicos.
     public Map<String, Object> validarDisponibilidadArticulos(List<Map<String, Object>> articulos) {
         Map<String, Object> resultado = new LinkedHashMap<>();
         List<String> errores = new ArrayList<>();
@@ -327,10 +308,7 @@ public class InventarioDAO {
         return resultado;
     }
 
-    /**
-     * Registra un nuevo lote de inventario vinculándolo con el producto correspondiente y su costo real.
-     * @return `true` si el lote fue insertado exitosamente; `false` en caso de error.
-     */
+    // Inserta lote de inventario calculando costo desde ultimo lote o ERP.
     public boolean agregarLote(LoteInventario b) {
         String consulta = "INSERT INTO lotes_inventario (producto_id, numero_lote, metros_recibidos, metros_actuales, costo_por_metro, proveedor, estado, notas) " +
                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
@@ -351,7 +329,6 @@ public class InventarioDAO {
             }
 
             if ((costoUnitario == null || costoUnitario <= 0) && idProducto != null && idProducto > 0) {
-                // 1. Intentar obtener el costo del último lote registrado para este producto
                 String sqlCostoLote = "SELECT costo_por_metro FROM lotes_inventario WHERE producto_id = ? AND costo_por_metro > 0 ORDER BY id DESC LIMIT 1";
                 try (PreparedStatement pstC = con.prepareStatement(sqlCostoLote)) {
                     pstC.setInt(1, idProducto);
@@ -361,7 +338,7 @@ public class InventarioDAO {
                         }
                     }
                 }
-                // 2. Si no hay lotes previos, consultar inventario_telas_erp
+                // Fallback: consulta costo por metro en inventario_telas_erp
                 if (costoUnitario == null || costoUnitario <= 0) {
                     String sqlErp = "SELECT it.costo_por_metro FROM inventario_telas_erp it JOIN productos p ON LOWER(it.nombre_tela) = LOWER(p.nombre) WHERE p.id = ? LIMIT 1";
                     try (PreparedStatement pstE = con.prepareStatement(sqlErp)) {
@@ -418,14 +395,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Actualiza el metraje disponible y el estado operativo de un lote existente.
-     *
-     * @param idLote Identificador numérico o número de lote (`String`).
-     * @param metrosActuales Nuevo metraje disponible (`double`).
-     * @param estado Nuevo estado del lote (`String`).
-     * @return `true` si se actualizó al menos un lote; `false` en caso contrario.
-     */
+    // Actualiza metraje disponible y estado de un lote.
     public boolean actualizarLote(String idLote, double metrosActuales, String estado) {
         String consulta = "UPDATE lotes_inventario SET metros_actuales = ?, estado = ? WHERE id = ? OR numero_lote = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -443,11 +413,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Recupera todos los rollos físicos registrados en la tabla `rollos_textil`.
-     *
-     * @return Lista (`List<RolloTextil>`) de rollos físicos con el nombre del producto.
-     */
+    // Lista todos los rollos fisicos de rollos_textil.
     public List<RolloTextil> obtenerTodosLosRollos() {
         List<RolloTextil> rollos = new ArrayList<>();
         String sql = "SELECT r.*, p.nombre AS nombre_producto " +
@@ -466,12 +432,7 @@ public class InventarioDAO {
         return rollos;
     }
 
-    /**
-     * Recupera los rollos físicos asociados a un producto específico.
-     *
-     * @param idProducto Identificador único del producto (`int`).
-     * @return Lista (`List<RolloTextil>`) de rollos del producto.
-     */
+    // Lista rollos disponibles/retazos de un producto.
     public List<RolloTextil> obtenerRollosPorProducto(int idProducto) {
         List<RolloTextil> rollos = new ArrayList<>();
         String sql = "SELECT r.*, p.nombre AS nombre_producto " +
@@ -493,12 +454,7 @@ public class InventarioDAO {
         return rollos;
     }
 
-    /**
-     * Busca un rollo textil en la base de datos por su código (`ROL-001`) o por su identificador numérico.
-     *
-     * @param codigoOId Código alfanumérico o ID del rollo (`String`).
-     * @return Instancia de {@link RolloTextil} encontrada, o el primer rollo disponible si no se especifica.
-     */
+    // Busca rollo por codigo (ROL-*) o por ID numerico.
     public RolloTextil obtenerRolloPorCodigoOId(String codigoOId) {
         String sqlEspecifico = "SELECT r.*, p.nombre AS nombre_producto " +
                                "FROM rollos_textil r " +
@@ -535,15 +491,10 @@ public class InventarioDAO {
         return null;
     }
 
-    /**
-     * Persiste el resultado de un corte sobre un rollo textil y registra el evento de merma si se generó retazo.
-     *
-     * @param rollo Rollo textil actualizado ({@link RolloTextil}).
-     * @param mermaOpcional Evento de merma por retazo sub-metro ({@link EventoMerma}) o `null`.
-     * @return `true` si la actualización transaccional fue exitosa; `false` en caso de error.
-     */
+    // Persiste corte de rollo (transaccional), evento_merma y sincroniza stock.
     public boolean actualizarRolloDespuesDeCorte(RolloTextil rollo, EventoMerma mermaOpcional) {
         if (rollo == null) return false;
+        // Actualiza remanente de rollo, registra merma y recalcula stock
         String sqlRollo = "UPDATE rollos_textil SET metraje_remanente = ?, estado = ?, actualizado_en = NOW() WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion()) {
             con.setAutoCommit(false);
@@ -568,7 +519,7 @@ public class InventarioDAO {
                             null
                     );
                 }
-                // Sincronizar productos.stock con SUM(metraje_remanente) de rollos disponibles vendibles (>= 1.00m)
+                // Recalcula productos.stock con rollos disponibles vendibles (>= 1.00m)
                 String sqlSyncStock = "UPDATE productos SET stock = (SELECT COALESCE(SUM(metraje_remanente), 0) FROM rollos_textil WHERE producto_id = ? AND estado = 'disponible' AND metraje_remanente >= 1.00), actualizado_en = NOW() WHERE id = ?";
                 try (PreparedStatement pstStock = con.prepareStatement(sqlSyncStock)) {
                     pstStock.setInt(1, rollo.getProductoId());
@@ -588,12 +539,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Registra un nuevo rollo textil físico en `rollos_textil` y sincroniza el stock del producto en PostgreSQL.
-     *
-     * @param rollo Entidad {@link RolloTextil} con los datos del rollo ingresado.
-     * @return `true` si se insertó y sincronizó correctamente; `false` en caso contrario.
-     */
+    // Inserta rollo fisico y sincroniza stock total del producto.
     public boolean agregarRollo(RolloTextil rollo) {
         if (rollo == null || rollo.getProductoId() <= 0) return false;
         String sql = "INSERT INTO rollos_textil (producto_id, codigo_rollo, metraje_inicial, metraje_remanente, lote_tintoreria, estado, ubicacion_bodega) " +
@@ -622,7 +568,7 @@ public class InventarioDAO {
                         }
                     }
                 }
-                // Sincronizar productos.stock
+                // Recalcula stock en productos
                 String sqlSync = "UPDATE productos SET stock = (SELECT COALESCE(SUM(metraje_remanente), 0) FROM rollos_textil WHERE producto_id = ? AND estado = 'disponible'), actualizado_en = NOW() WHERE id = ?";
                 try (PreparedStatement pstSync = con.prepareStatement(sqlSync)) {
                     pstSync.setInt(1, rollo.getProductoId());
@@ -642,13 +588,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Convierte una fila del {@link ResultSet} en un objeto {@link RolloTextil}.
-     *
-     * @param rs Conjunto de resultados posicionado en la fila actual ({@link ResultSet}).
-     * @return Objeto {@link RolloTextil} poblado.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea ResultSet a RolloTextil.
     private RolloTextil mapearRollo(ResultSet rs) throws SQLException {
         RolloTextil r = new RolloTextil();
         r.setId(rs.getInt("id"));
@@ -663,11 +603,7 @@ public class InventarioDAO {
         return r;
     }
 
-    /**
-     * Recupera todos los eventos de merma registrados con los datos reales de lote y responsable.
-     *
-     * @return Lista (`List<EventoMerma>`) ordenada del evento más reciente al más antiguo.
-     */
+    // Lista eventos de merma con trazabilidad de lote y responsable.
     public List<EventoMerma> obtenerTodosLosEventosMerma() {
         List<EventoMerma> lista = new ArrayList<>();
         String consulta = "SELECT e.*, u.nombre AS usuario_nombre, " +
@@ -728,9 +664,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Obtiene el identificador del vendedor propietario de un lote (vía `productos.vendedor_id`).
-     */
+    // Consulta vendedor propietario de un lote.
     public Integer obtenerIdVendedorDeLote(String idLote) {
         if (idLote == null || idLote.isBlank()) return null;
         int idNum = -1;
@@ -751,9 +685,7 @@ public class InventarioDAO {
         return null;
     }
 
-    /**
-     * Obtiene el identificador del vendedor propietario de un producto o rollo.
-     */
+    // Consulta vendedor propietario de un producto o rollo.
     public Integer obtenerIdVendedorDeProducto(int idProducto) {
         if (idProducto <= 0) return null;
         String sql = "SELECT vendedor_id FROM productos WHERE id = ? LIMIT 1";
@@ -769,9 +701,7 @@ public class InventarioDAO {
         return null;
     }
 
-    /**
-     * Calcula las métricas reales de mermas de un vendedor directamente en PostgreSQL para auditoría y envío de reporte.
-     */
+    // Agrega metricas reales de mermas por vendedor (auditoria).
     public Map<String, Object> obtenerResumenMermasPorVendedor(int idVendedor) {
         Map<String, Object> resumen = new LinkedHashMap<>();
         if (idVendedor <= 0) return resumen;
@@ -834,12 +764,7 @@ public class InventarioDAO {
         return resumen;
     }
 
-    /**
-     * Registra un nuevo evento de merma calculando su impacto económico real desde el lote o producto en PostgreSQL.
-     *
-     * @param w Entidad {@link EventoMerma} a registrar.
-     * @return `true` si se registró exitosamente; `false` en caso de error.
-     */
+    // Registra evento de merma y descuenta metraje del lote.
     public boolean agregarEventoMerma(EventoMerma w) {
         try (Connection con = Conexion.obtenerConexion()) {
             con.setAutoCommit(false);
@@ -858,14 +783,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Inserta un evento de merma usando una conexión activa y descuenta el metraje del lote correspondiente.
-     *
-     * @param con Conexión JDBC activa ({@link Connection}).
-     * @param w Entidad {@link EventoMerma} a insertar.
-     * @return `true` si se insertó el registro.
-     * @throws SQLException Si ocurre un error SQL durante el proceso.
-     */
+    // Inserta evento de merma en transaccion activa y actualiza lote.
     private boolean agregarEventoMermaEnConexion(Connection con, EventoMerma w) throws SQLException {
         Integer idProducto = w.getIdProducto();
         Double costoMetro = null;
@@ -950,11 +868,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Recupera todos los umbrales de alerta de stock configurados.
-     *
-     * @return Lista (`List<UmbralStock>`) ordenada por identificador.
-     */
+    // Lista umbrales de stock minimo.
     public List<UmbralStock> obtenerTodosLosUmbrales() {
         List<UmbralStock> lista = new ArrayList<>();
         String consulta = "SELECT * FROM umbrales_stock ORDER BY id";
@@ -975,13 +889,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Actualiza o inserta el metraje mínimo de alerta para un tipo de tela.
-     *
-     * @param tipoTela Nombre o categoría de la tela (`String`).
-     * @param metrosMinimos Cantidad mínima en metros (`double`).
-     * @return `true` si se actualizó o insertó el umbral; `false` en caso de error.
-     */
+    // Actualiza umbral minimo de stock por categoria/tela.
     public boolean actualizarUmbral(String tipoTela, double metrosMinimos) {
         String consulta = "INSERT INTO umbrales_stock (tipo_tela, metros_minimos, alerta_activa) VALUES (?, ?, true) " +
                           "ON CONFLICT (tipo_tela) DO UPDATE SET metros_minimos = EXCLUDED.metros_minimos";
@@ -996,11 +904,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Recupera el historial de ventas diarias de los últimos 30 días.
-     *
-     * @return Lista (`List<VentaDiaria>`) ordenada por fecha descendente.
-     */
+    // Lista serie de ventas diarias (ultimos 30 dias).
     public List<VentaDiaria> obtenerVentasDiarias() {
         List<VentaDiaria> lista = new ArrayList<>();
         String consulta = "SELECT * FROM ventas_diarias ORDER BY fecha_venta DESC LIMIT 30";
@@ -1026,11 +930,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Recupera la configuración del banner global informativo.
-     *
-     * @return Instancia de {@link BannerGlobal} o `null` si no existe.
-     */
+    // Consulta configuracion del banner global.
     public BannerGlobal obtenerBanner() {
         String consulta = "SELECT * FROM banner_global ORDER BY id LIMIT 1";
         try (Connection con = Conexion.obtenerConexion();
@@ -1053,14 +953,7 @@ public class InventarioDAO {
         return null;
     }
 
-    /**
-     * Actualiza o crea el registro del banner global de la tienda.
-     *
-     * @param habilitado Indica si el banner debe mostrarse (`boolean`).
-     * @param mensaje Texto del banner (`String`).
-     * @param tipoBanner Estilo visual (`String`).
-     * @return `true` si se guardó correctamente; `false` en caso de error.
-     */
+    // Actualiza o crea registro de banner_global.
     public boolean actualizarBanner(boolean habilitado, String mensaje, String tipoBanner) {
         String consulta = "UPDATE banner_global SET activo = ?, mensaje = ?, tipo_banner = ?, actualizado_en = NOW() WHERE id = (SELECT id FROM banner_global ORDER BY id LIMIT 1)";
         try (Connection con = Conexion.obtenerConexion();
@@ -1085,11 +978,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Recupera el consolidado de ventas por región leyendo los totales reales desde `ventas_region` y `pedidos`.
-     *
-     * @return Lista (`List<VentaRegion>`) ordenada por monto de ventas descendente.
-     */
+    // Lista ventas consolidadas por region desde ventas_region.
     public List<VentaRegion> obtenerVentasPorRegion() {
         List<VentaRegion> lista = new ArrayList<>();
         String consulta = "SELECT vr.id, vr.region, vr.capital, vr.ventas_totales, vr.pedidos_totales, vr.porcentaje, " +
@@ -1118,11 +1007,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Recupera los 20 eventos más recientes registrados en la bitácora de actividad.
-     *
-     * @return Lista (`List<ActividadReciente>`) ordenada por fecha descendente.
-     */
+    // Lista ultimos 20 eventos de actividad_reciente.
     public List<ActividadReciente> obtenerActividadReciente() {
         List<ActividadReciente> lista = new ArrayList<>();
         String consulta = "SELECT * FROM actividad_reciente ORDER BY creado_en DESC LIMIT 20";
@@ -1148,12 +1033,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Registra un nuevo evento en la tabla `actividad_reciente`.
-     *
-     * @param a Entidad {@link ActividadReciente} a insertar.
-     * @return `true` si se insertó correctamente; `false` en caso de error.
-     */
+    // Inserta evento en actividad_reciente.
     public boolean agregarActividad(ActividadReciente a) {
         String consulta = "INSERT INTO actividad_reciente (tipo, usuario_id, nombre_usuario, accion) VALUES (?, ?, ?, ?)";
         try (Connection con = Conexion.obtenerConexion();
@@ -1169,11 +1049,7 @@ public class InventarioDAO {
         }
     }
 
-    /**
-     * Recupera las métricas históricas de ventas reales vs objetivo del módulo ERP.
-     *
-     * @return Lista (`List<Map<String, Object>>`) de registros diarios ERP.
-     */
+    // Lista metricas de ventas ERP (objetivo vs real).
     public List<Map<String, Object>> obtenerMetricasVentasErp() {
         List<Map<String, Object>> lista = new ArrayList<>();
         String consulta = "SELECT fecha_registro, ventas_reales, ventas_objetivo, margen_ganancia FROM metricas_ventas_erp ORDER BY fecha_registro ASC LIMIT 30";
@@ -1194,11 +1070,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Recupera las notificaciones operativas del sistema ERP.
-     *
-     * @return Lista (`List<Map<String, Object>>`) de notificaciones recientes.
-     */
+    // Lista notificaciones operativas ERP.
     public List<Map<String, Object>> obtenerNotificacionesErp() {
         List<Map<String, Object>> lista = new ArrayList<>();
         String consulta = "SELECT id, tipo, titulo, mensaje, leido, creado_en FROM notificaciones_sistema_erp ORDER BY creado_en DESC LIMIT 20";
@@ -1223,11 +1095,7 @@ public class InventarioDAO {
         return lista;
     }
 
-    /**
-     * Recupera el inventario consolidado de telas del módulo ERP.
-     *
-     * @return Lista (`List<Map<String, Object>>`) de referencias textiles ERP.
-     */
+    // Lista inventario consolidado de telas ERP.
     public List<Map<String, Object>> obtenerInventarioTelasErp() {
         List<Map<String, Object>> lista = new ArrayList<>();
         String consulta = "SELECT id, sku, nombre_tela, categoria, proveedor, metros_actuales, metros_minimos, costo_por_metro, fecha_ultima_reposicion FROM inventario_telas_erp ORDER BY nombre_tela ASC";
@@ -1256,5 +1124,50 @@ public class InventarioDAO {
             e.printStackTrace();
         }
         return lista;
+    }
+
+    // Lista los registros recientes de la tabla auditoria_sistema.
+    public List<Map<String, Object>> obtenerAuditoriaSistema() {
+        List<Map<String, Object>> lista = new ArrayList<>();
+        String sql = "SELECT a.id, a.usuario_id, u.nombre AS nombre_usuario, a.rol, a.accion, " +
+                "a.recurso, a.ip_origen, a.detalles, a.fecha_creacion " +
+                "FROM auditoria_sistema a " +
+                "LEFT JOIN usuarios u ON u.id = a.usuario_id " +
+                "ORDER BY a.fecha_creacion DESC, a.id DESC LIMIT 100";
+        try (Connection con = Conexion.obtenerConexion();
+             PreparedStatement pst = con.prepareStatement(sql);
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> fila = new LinkedHashMap<>();
+                fila.put("id", rs.getInt("id"));
+                fila.put("userId", rs.getInt("usuario_id"));
+                fila.put("userName", rs.getString("nombre_usuario") != null ? rs.getString("nombre_usuario") : "Sistema");
+                fila.put("role", rs.getString("rol"));
+                fila.put("action", rs.getString("accion"));
+                fila.put("resource", rs.getString("recurso"));
+                fila.put("ip", rs.getString("ip_origen"));
+                fila.put("details", rs.getString("detalles"));
+                fila.put("createdAt", rs.getTimestamp("fecha_creacion") != null ? rs.getTimestamp("fecha_creacion").toString() : "");
+                lista.add(fila);
+            }
+        } catch (SQLException e) {
+            System.err.println("[AUDITORIA] Error consultando auditoria_sistema: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    // Inserta un registro forense en la tabla auditoria_sistema.
+    public void registrarAuditoriaSistema(int idUsuario, String rol, String accion, String recurso, String detalles) {
+        String sql = "INSERT INTO auditoria_sistema (usuario_id, rol, accion, recurso, ip_origen, detalles) " +
+                "VALUES (?, ?, ?, ?, '127.0.0.1', ?)";
+        try (Connection con = Conexion.obtenerConexion();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+            if (idUsuario > 0) pst.setInt(1, idUsuario); else pst.setNull(1, Types.INTEGER);
+            pst.setString(2, rol != null ? rol : "sistema");
+            pst.setString(3, accion);
+            pst.setString(4, recurso);
+            pst.setString(5, detalles);
+            pst.executeUpdate();
+        } catch (SQLException ignored) {}
     }
 }

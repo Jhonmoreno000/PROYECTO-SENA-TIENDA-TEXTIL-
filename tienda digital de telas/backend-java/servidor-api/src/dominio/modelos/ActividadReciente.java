@@ -2,46 +2,37 @@ package dominio.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-/**
- * Modelo que representa una actividad reciente en el sistema.
- * Mapea a la tabla "recent_activities" en PostgreSQL.
- */
+// Modelo que representa una actividad reciente en el sistema.
 public class ActividadReciente {
-    /** Identificador único de la actividad. */
+    // Atributos
     @SerializedName(value = "id", alternate = {"idActividad"})
     private int id;
 
-    /** Tipo de actividad: "sale", "registration", "order", "ticket", etc. */
     @SerializedName(value = "type", alternate = {"tipo"})
     private String tipo;
 
-    /** ID del usuario que realizó la actividad. */
     @SerializedName(value = "userId", alternate = {"idUsuario"})
     private int idUsuario;
 
-    /** Nombre del usuario para visualización. */
     @SerializedName(value = "userName", alternate = {"nombreUsuario"})
     private String nombreUsuario;
 
-    /** Descripción de la acción realizada. */
     @SerializedName(value = "action", alternate = {"accion"})
     private String accion;
 
-    /** Monto asociado a la actividad (si aplica). */
     @SerializedName(value = "amount", alternate = {"monto"})
     private Double monto;
 
-    /** Fecha y hora en que ocurrió la actividad. */
     @SerializedName(value = "createdAt", alternate = {"fechaCreacion"})
     private String fechaCreacion;
 
-    /** Ícono representativo en la interfaz. */
     @SerializedName(value = "icon", alternate = {"icono"})
     private String icono;
 
-    /** Constructor vacío. */
+    // Constructor por defecto.
     public ActividadReciente() {}
 
+    // Accesores
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 

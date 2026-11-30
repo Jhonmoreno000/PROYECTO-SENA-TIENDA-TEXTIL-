@@ -9,27 +9,18 @@ import infraestructura.persistencia.jdbc.CarritoDAO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Controlador HTTP para la gestión del carrito de compras persistente en PostgreSQL.
- * Soporta metrajes decimales fraccionados y operaciones de consulta, adición, edición y vaciado.
- */
+// Controlador HTTP para carrito persistente (/api/carrito).
 public class ManejadorCarrito extends ManejadorBase {
-    /** Objeto de acceso a datos del carrito (`CarritoDAO`). */
     private final CarritoDAO carritoDAO = new CarritoDAO();
-    /** Serializador JSON (`Gson`). */
     private final Gson gson = new Gson();
 
-    /**
-     * Enruta y procesa las peticiones `GET`, `POST`, `PUT` y `DELETE` sobre `/api/carrito` y `/api/cart`.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error procesando la petición.
-     */
+    // GET/POST/PUT/DELETE /api/carrito: gestiona items y vaciado por usuario.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String ruta = intercambio.getRequestURI().getPath();
         String metodo = intercambio.getRequestMethod();
 
+        // GET /api/carrito: lista items del carrito por usuario
         if ("GET".equals(metodo)) {
             int idUsuario = obtenerParametroConsultaEntero(intercambio, "userId", -1);
             if (idUsuario <= 0) {
@@ -43,6 +34,7 @@ public class ManejadorCarrito extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 400, "{\"error\":\"Falta el parámetro userId / idUsuario válido\"}");
             }
 
+        // POST /api/carrito: agrega producto o suma metraje
         } else if ("POST".equals(metodo)) {
             String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
             JsonObject objetoJson;
@@ -88,6 +80,7 @@ public class ManejadorCarrito extends ManejadorBase {
             boolean exito = carritoDAO.agregarAlCarrito(idUsuario, idProducto, aplicacion.servicios.ServicioCorteTextil.redondear2(cantidad).doubleValue());
             enviarRespuestaJson(intercambio, exito ? 200 : 500, "{\"success\":" + exito + "}");
 
+        // PUT /api/carrito/{id}: actualiza cantidad del item
         } else if ("PUT".equals(metodo)) {
             int idItem = extraerIdRuta(ruta);
 
@@ -117,6 +110,7 @@ public class ManejadorCarrito extends ManejadorBase {
             boolean exito = carritoDAO.actualizarCantidad(idItem, cantidad);
             enviarRespuestaJson(intercambio, exito ? 200 : 500, "{\"success\":" + exito + "}");
 
+        // DELETE /api/carrito/{id} | /vaciar/{id}: elimina item o vacia
         } else if ("DELETE".equals(metodo)) {
             int identificador = extraerIdRuta(ruta);
 

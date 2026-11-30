@@ -2,13 +2,10 @@ package dominio.modelos;
 
 import com.google.gson.annotations.SerializedName;
 
-/**
- * Modelo de dominio para alertas inteligentes dirigidas a vendedores del marketplace
- * (oportunidades de clientes frecuentes VIP, sugerencias de descuento competitivo, métricas de rotación).
- * Mapea a la tabla `alertas_vendedor` en PostgreSQL.
- */
+// Modelo de dominio para alertas inteligentes dirigidas a vendedores del marketplace.
 public class AlertaVendedor {
 
+    // Atributos
     @SerializedName("id")
     private int id;
 
@@ -45,8 +42,10 @@ public class AlertaVendedor {
     @SerializedName(value = "createdAt", alternate = {"creadoEn"})
     private String fechaCreacion;
 
+    // Constructor por defecto.
     public AlertaVendedor() {}
 
+    // Accesores
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 

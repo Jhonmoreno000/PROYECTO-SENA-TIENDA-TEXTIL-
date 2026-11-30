@@ -18,25 +18,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Suite de pruebas automatizadas de contrato de interfaz de API (API Contract Testing).
- * Valida la conformidad de los modelos JSON, servicios de documentos PDF/SVG y sincronización
- * de contratos entre el frontend React y el backend Java.
- */
+// Suite de pruebas de contrato JSON de API y generacion de facturas PDF.
 public class PruebasContratoApi {
 
-    /** Contador de casos de prueba exitosos (`int`). */
     private static int pruebasExitosas = 0;
-    /** Contador de casos de prueba fallidos (`int`). */
     private static int pruebasFallidas = 0;
-    /** Instancia de Gson para serialización y deserialización (`Gson`). */
     private static final Gson gson = new Gson();
 
-    /**
-     * Punto de entrada principal que ejecuta las pruebas de contrato de API y generación de documentos.
-     *
-     * @param args Argumentos de línea de comandos (`String[]`).
-     */
+    // Ejecuta bateria de pruebas de contrato JSON y factura PDF.
     public static void main(String[] args) {
         System.out.println("=================================================================");
         System.out.println("   SUITE DE PRUEBAS DE CONTRATO DE API REST (OPENAPI v3.0 SENA)  ");
@@ -299,25 +288,12 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad de tipo texto primitivo.
-     *
-     * @param obj       Objeto JSON a evaluar (`JsonObject`).
-     * @param clave     Nombre de la propiedad (`String`).
-     * @param requerida `true` si la propiedad es obligatoria (`boolean`).
-     */
+    // Verifica propiedad String en JsonObject.
     private static void validarPropiedadString(JsonObject obj, String clave, boolean requerida) {
         validarPropiedadString(obj, clave, null, requerida);
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad de tipo texto bajo cualquiera de dos claves.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave1    Clave primaria (`String`).
-     * @param clave2    Clave alternativa (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica propiedad String bajo alias primarios/secundarios.
     private static void validarPropiedadString(JsonObject obj, String clave1, String clave2, boolean requerida) {
         String clavePresente = obj.has(clave1) ? clave1 : (clave2 != null && obj.has(clave2) ? clave2 : null);
         if (requerida && clavePresente == null) {
@@ -328,25 +304,12 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad numérica.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave     Nombre de la propiedad (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica propiedad numerica en JsonObject.
     private static void validarPropiedadNumero(JsonObject obj, String clave, boolean requerida) {
         validarPropiedadNumero(obj, clave, null, requerida);
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad numérica bajo cualquiera de dos claves.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave1    Clave primaria (`String`).
-     * @param clave2    Clave alternativa (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica propiedad numerica bajo alias.
     private static void validarPropiedadNumero(JsonObject obj, String clave1, String clave2, boolean requerida) {
         String clavePresente = obj.has(clave1) ? clave1 : (clave2 != null && obj.has(clave2) ? clave2 : null);
         if (requerida && clavePresente == null) {
@@ -357,25 +320,12 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad booleana.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave     Nombre de la propiedad (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica propiedad booleana en JsonObject.
     private static void validarPropiedadBooleano(JsonObject obj, String clave, boolean requerida) {
         validarPropiedadBooleano(obj, clave, null, requerida);
     }
 
-    /**
-     * Valida que un objeto JSON contenga una propiedad booleana bajo cualquiera de dos claves.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave1    Clave primaria (`String`).
-     * @param clave2    Clave alternativa (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica propiedad booleana bajo alias.
     private static void validarPropiedadBooleano(JsonObject obj, String clave1, String clave2, boolean requerida) {
         String clavePresente = obj.has(clave1) ? clave1 : (clave2 != null && obj.has(clave2) ? clave2 : null);
         if (requerida && clavePresente == null) {
@@ -386,25 +336,12 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Valida que un objeto JSON contenga un arreglo JSON.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave     Nombre de la propiedad (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica JsonArray en JsonObject.
     private static void validarPropiedadArray(JsonObject obj, String clave, boolean requerida) {
         validarPropiedadArray(obj, clave, null, requerida);
     }
 
-    /**
-     * Valida que un objeto JSON contenga un arreglo JSON bajo cualquiera de dos claves.
-     *
-     * @param obj       Objeto JSON (`JsonObject`).
-     * @param clave1    Clave primaria (`String`).
-     * @param clave2    Clave alternativa (`String`).
-     * @param requerida `true` si es obligatoria (`boolean`).
-     */
+    // Verifica JsonArray bajo alias.
     private static void validarPropiedadArray(JsonObject obj, String clave1, String clave2, boolean requerida) {
         String clavePresente = obj.has(clave1) ? clave1 : (clave2 != null && obj.has(clave2) ? clave2 : null);
         if (requerida && clavePresente == null) {
@@ -415,12 +352,7 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Ejecuta un caso de prueba individual contabilizando su éxito o fallo.
-     *
-     * @param nombrePrueba Nombre descriptivo de la prueba (`String`).
-     * @param accion       Acción ejecutable de la prueba (`AccionPrueba`).
-     */
+    // Ejecuta caso de prueba y contabiliza exito/fallo.
     private static void ejecutarPrueba(String nombrePrueba, AccionPrueba accion) {
         System.out.print("[TEST] " + nombrePrueba + " ... ");
         try {
@@ -435,16 +367,8 @@ public class PruebasContratoApi {
         }
     }
 
-    /**
-     * Interfaz funcional que representa un bloque de prueba ejecutable.
-     */
     @FunctionalInterface
     interface AccionPrueba {
-        /**
-         * Ejecuta el caso de prueba.
-         *
-         * @throws Exception Si ocurre un error durante la validación.
-         */
         void ejecutar() throws Exception;
     }
 }

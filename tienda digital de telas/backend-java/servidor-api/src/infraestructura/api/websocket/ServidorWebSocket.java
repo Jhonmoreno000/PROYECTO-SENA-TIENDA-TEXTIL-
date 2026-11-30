@@ -11,11 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Servidor WebSocket en tiempo real para D&D Textil (RFC 6455).
- * Permite la sincronización en vivo de inventario textil, nuevos pedidos,
- * cambios de ofertas y notificaciones del sistema sin requerir recargas de página.
- */
+// Servidor WebSocket RFC 6455 para broadcast de stock, pedidos y alertas.
 public class ServidorWebSocket {
     private static final Gson gson = new Gson();
     private static final List<ClienteWebSocket> clientes = new CopyOnWriteArrayList<>();
@@ -24,11 +20,7 @@ public class ServidorWebSocket {
     private static volatile boolean enEjecucion = false;
     private static int puertoActivo = 8082;
 
-    /**
-     * Inicia el servidor WebSocket en un hilo en segundo plano.
-     *
-     * @param puerto Puerto TCP en el que escuchará el socket (por defecto 8082).
-     */
+    // Inicia ServerSocket WebSocket en hilo demonio.
     public static synchronized void iniciar(int puerto) {
         if (enEjecucion) {
             return;
@@ -53,7 +45,7 @@ public class ServidorWebSocket {
                         clientes.add(cliente);
                         poolConexiones.execute(cliente);
 
-                        // Enviar confirmación de bienvenida en tiempo real
+                        // Envia evento CONECTADO de bienvenida.
                         cliente.enviarTexto(gson.toJson(new MensajeWebSocket("CONECTADO", Map.of(
                                 "mensaje", "Conexión en vivo con D&D Textil activa",
                                 "puerto", puertoActivo
@@ -75,22 +67,14 @@ public class ServidorWebSocket {
         hiloServidor.start();
     }
 
-    /**
-     * Procesa mensajes enviados por clientes conectados (por ejemplo, suscripciones o pings).
-     */
+    // Despacha mensajes entrantes de clientes WebSocket.
     private static void procesarMensajeEntrante(String mensaje) {
-        // Por seguridad, se puede procesar pings o suscripciones a canales específicos
         if ("ping".equalsIgnoreCase(mensaje.trim())) {
             transmitir("PONG", Map.of("hora", System.currentTimeMillis()));
         }
     }
 
-    /**
-     * Emite un evento en tiempo real a todos los navegadores y clientes conectados.
-     *
-     * @param tipo  Nombre del evento (ej: "STOCK_ACTUALIZADO", "NUEVO_PEDIDO").
-     * @param datos Contenido o carga útil del evento.
-     */
+    // Difunde evento JSON a todos los clientes activos.
     public static void transmitir(String tipo, Object datos) {
         if (!enEjecucion || clientes.isEmpty()) {
             return;
@@ -105,9 +89,7 @@ public class ServidorWebSocket {
         }
     }
 
-    /**
-     * Transmite una actualización de inventario textil.
-     */
+    // Broadcast STOCK_ACTUALIZADO.
     public static void transmitirStock(int idProducto, Double stock) {
         transmitir("STOCK_ACTUALIZADO", Map.of(
                 "idProducto", idProducto,
@@ -115,9 +97,7 @@ public class ServidorWebSocket {
         ));
     }
 
-    /**
-     * Transmite una actualización de pedido a clientes y panel logístico.
-     */
+    // Broadcast PEDIDO_ACTUALIZADO.
     public static void transmitirPedido(int idPedido, String estado) {
         transmitir("PEDIDO_ACTUALIZADO", Map.of(
                 "idPedido", idPedido,
@@ -125,9 +105,7 @@ public class ServidorWebSocket {
         ));
     }
 
-    /**
-     * Transmite una alerta global o notificación en tiempo real.
-     */
+    // Broadcast NOTIFICACION global.
     public static void transmitirNotificacion(String titulo, String mensaje, String tipoAlerta) {
         transmitir("NOTIFICACION", Map.of(
                 "titulo", titulo,
@@ -136,20 +114,17 @@ public class ServidorWebSocket {
         ));
     }
 
-    /**
-     * Retorna el número de clientes conectados actualmente.
-     */
+    // Retorna conteo de clientes conectados.
     public static int obtenerConexionesActivas() {
         return clientes.size();
     }
 
+    // Retorna copia de clientes activos conectados.
     public static List<ClienteWebSocket> obtenerClientes() {
         return Collections.unmodifiableList(clientes);
     }
 
-    /**
-     * Detiene el servidor y cierra todas las conexiones abiertas.
-     */
+    // Detiene servidor y cierra sockets activos.
     public static synchronized void detener() {
         enEjecucion = false;
         for (ClienteWebSocket cliente : clientes) {

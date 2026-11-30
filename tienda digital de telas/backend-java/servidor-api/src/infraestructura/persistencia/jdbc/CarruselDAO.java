@@ -11,17 +11,13 @@ import java.util.List;
 import infraestructura.configuracion.Conexion;
 import dominio.modelos.DiapositivaCarrusel;
 
-/**
- * DAO para las diapositivas del carrusel de inicio.
- * Opera sobre la tabla `diapositivas_carrusel` en PostgreSQL.
- */
+// DAO para las diapositivas del carrusel de inicio.
 public class CarruselDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de carrusel.
-     */
+    // Constructor por defecto del DAO de carrusel.
     public CarruselDAO() {}
 
+    // Devuelve diapositivas por defecto si la BD no responde.
     private static List<DiapositivaCarrusel> obtenerDiapositivasPorDefecto() {
         List<DiapositivaCarrusel> lista = new ArrayList<>();
         lista.add(new DiapositivaCarrusel("Nueva Colección 2026", "Tendencias exclusivas en telas premium", "/images/carousel-nueva-coleccion.webp", "Ver Más", "nuevas", true, 1));
@@ -30,11 +26,7 @@ public class CarruselDAO {
         return lista;
     }
 
-    /**
-     * Recupera las diapositivas activas ordenadas por su posición ascendente.
-     *
-     * @return Lista (`List<DiapositivaCarrusel>`) de diapositivas activas.
-     */
+    // Lista diapositivas activas por orden.
     public List<DiapositivaCarrusel> obtenerDiapositivasActivas() {
         List<DiapositivaCarrusel> diapositivas = new ArrayList<>();
         String consulta = "SELECT * FROM diapositivas_carrusel WHERE activo = true ORDER BY orden ASC, id ASC";
@@ -55,11 +47,7 @@ public class CarruselDAO {
         return diapositivas;
     }
 
-    /**
-     * Recupera todas las diapositivas registradas (activas e inactivas).
-     *
-     * @return Lista (`List<DiapositivaCarrusel>`) completa de diapositivas.
-     */
+    // Lista todas las diapositivas del carrusel.
     public List<DiapositivaCarrusel> obtenerTodasLasDiapositivas() {
         List<DiapositivaCarrusel> diapositivas = new ArrayList<>();
         String consulta = "SELECT * FROM diapositivas_carrusel ORDER BY orden ASC, id ASC";
@@ -80,12 +68,7 @@ public class CarruselDAO {
         return diapositivas;
     }
 
-    /**
-     * Inserta una nueva diapositiva en la base de datos y asigna el identificador generado al objeto.
-     *
-     * @param diapositiva Entidad {@link DiapositivaCarrusel} a insertar.
-     * @return `true` si la inserción fue exitosa; `false` en caso de error.
-     */
+    // Inserta diapositiva y asigna ID generado.
     public boolean agregarDiapositiva(DiapositivaCarrusel diapositiva) {
         String consulta = "INSERT INTO diapositivas_carrusel (titulo, subtitulo, imagen, cta, clave_seccion, activo, orden) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -114,14 +97,7 @@ public class CarruselDAO {
         }
     }
 
-    /**
-     * Actualiza selectivamente los campos de una diapositiva existente.
-     *
-     * @param id Identificador único de la diapositiva (`int`).
-     * @param diapositiva Datos actualizados ({@link DiapositivaCarrusel}).
-     * @param activo Nuevo estado activo explícito (`Boolean`) o `null` para conservar el actual.
-     * @return `true` si se actualizó la fila; `false` en caso contrario.
-     */
+    // Actualiza selectivamente campos de diapositiva.
     public boolean actualizarDiapositiva(int id, DiapositivaCarrusel diapositiva, Boolean activo) {
         String consulta = "UPDATE diapositivas_carrusel SET " +
                 "titulo = COALESCE(?, titulo), " +
@@ -149,12 +125,7 @@ public class CarruselDAO {
         }
     }
 
-    /**
-     * Elimina una diapositiva por su identificador.
-     *
-     * @param id Identificador único de la diapositiva (`int`).
-     * @return `true` si fue eliminada; `false` en caso contrario.
-     */
+    // Elimina diapositiva por ID.
     public boolean eliminarDiapositiva(int id) {
         String consulta = "DELETE FROM diapositivas_carrusel WHERE id = ?";
         try (Connection con = Conexion.obtenerConexion();
@@ -167,13 +138,7 @@ public class CarruselDAO {
         }
     }
 
-    /**
-     * Convierte la fila actual de un {@link ResultSet} en un objeto {@link DiapositivaCarrusel}.
-     *
-     * @param rs Conjunto de resultados posicionado en la fila actual ({@link ResultSet}).
-     * @return Instancia mapeada de {@link DiapositivaCarrusel}.
-     * @throws SQLException Si ocurre un error leyendo las columnas.
-     */
+    // Mapea ResultSet a DiapositivaCarrusel.
     private DiapositivaCarrusel mapearFila(ResultSet rs) throws SQLException {
         DiapositivaCarrusel slide = new DiapositivaCarrusel();
         slide.setId(rs.getInt("id"));

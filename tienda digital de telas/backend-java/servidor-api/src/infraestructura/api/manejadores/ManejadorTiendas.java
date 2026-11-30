@@ -16,14 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Controlador HTTP para el ecosistema Marketplace Multi-Vendedor:
- * - Perfiles públicos de tienda tipo Facebook (`/api/tiendas`, `/api/stores`)
- * - Edición del perfil de tienda por el vendedor (`/api/tiendas/mi-perfil`)
- * - Reseñas hacia vendedores (`/api/tiendas/{id}/resenas`)
- * - Alertas inteligentes de oportunidad para vendedores (`/api/vendedor/alertas`)
- * - Elegibilidad VIP de clientes frecuentes (`/api/clientes/elegibilidad-vip`)
- */
+// Controlador HTTP de tiendas marketplace, resenas de vendedor, alertas y VIP.
 public class ManejadorTiendas extends ManejadorBase {
 
     private final TiendaVendedorDAO tiendaDAO = new TiendaVendedorDAO();
@@ -31,13 +24,14 @@ public class ManejadorTiendas extends ManejadorBase {
     private final ServicioExclusividadVIP servicioVIP = new ServicioExclusividadVIP();
     private final Gson gson = new Gson();
 
+    // Despacha endpoints de tiendas, resenas, perfil propio, alertas y elegibilidad VIP.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
         String rutaNorm = (ruta.length() > 1 && ruta.endsWith("/")) ? ruta.substring(0, ruta.length() - 1) : ruta;
 
-        // 1. Elegibilidad VIP de clientes frecuentes
+        // GET /api/clientes/elegibilidad-vip: verifica criterio VIP del cliente.
         if (rutaNorm.equals("/api/clientes/elegibilidad-vip") || rutaNorm.equals("/api/clients/vip-eligibility")) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {
@@ -50,26 +44,26 @@ public class ManejadorTiendas extends ManejadorBase {
             return;
         }
 
-        // 2. Alertas inteligentes de oportunidad para el vendedor
+        // GET/PUT /api/vendedor/alertas: alertas de mercado y auditoria del vendedor.
         if (rutaNorm.startsWith("/api/vendedor/alertas") || rutaNorm.startsWith("/api/seller/alerts")) {
             manejarAlertasVendedor(intercambio, metodo, rutaNorm);
             return;
         }
 
-        // 3. Reseñas hacia un vendedor específico: /api/tiendas/{id}/resenas
+        // GET/POST /api/tiendas/{id}/resenas: consulta o publica resena de tienda.
         if (rutaNorm.matches("^/api/(tiendas|stores)/\\d+/(resenas|reviews)$")) {
             int idVendedor = extraerIdTienda(rutaNorm);
             manejarResenasTienda(intercambio, metodo, idVendedor);
             return;
         }
 
-        // 4. Edición de perfil propio de tienda: PUT /api/tiendas/mi-perfil
+        // GET/PUT /api/tiendas/mi-perfil: edicion del perfil de tienda del vendedor.
         if (rutaNorm.equals("/api/tiendas/mi-perfil") || rutaNorm.equals("/api/stores/my-profile") || rutaNorm.equals("/api/tiendas/perfil")) {
             manejarPerfilPropio(intercambio, metodo);
             return;
         }
 
-        // 5. Consulta de tienda específica: GET /api/tiendas/{id}
+        // GET /api/tiendas/{id}: perfil publico y catalogo del vendedor.
         if (rutaNorm.matches("^/api/(tiendas|stores)/\\d+$") && "GET".equalsIgnoreCase(metodo)) {
             int idVendedor = extraerIdTienda(rutaNorm);
             var identidad = obtenerIdentidad(intercambio);
@@ -102,7 +96,7 @@ public class ManejadorTiendas extends ManejadorBase {
             return;
         }
 
-        // 6. Listado público de todas las tiendas del marketplace: GET /api/tiendas
+        // GET /api/tiendas: listado publico de tiendas activas.
         if ((rutaNorm.equals("/api/tiendas") || rutaNorm.equals("/api/stores")) && "GET".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             boolean incluirExclusivos = identidad.isPresent() && (
@@ -117,6 +111,7 @@ public class ManejadorTiendas extends ManejadorBase {
         enviarRespuestaJson(intercambio, 404, "{\"error\":\"Ruta de marketplace no encontrada\"}");
     }
 
+    // Consulta o actualiza el perfil de tienda del vendedor autenticado.
     private void manejarPerfilPropio(HttpExchange intercambio, String metodo) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -152,6 +147,7 @@ public class ManejadorTiendas extends ManejadorBase {
         enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
     }
 
+    // Lista o registra resenas directas de clientes hacia una tienda.
     private void manejarResenasTienda(HttpExchange intercambio, String metodo, int idVendedor) throws Exception {
         if ("GET".equalsIgnoreCase(metodo)) {
             List<ResenaVendedor> resenas = tiendaDAO.obtenerResenasVendedor(idVendedor);
@@ -193,6 +189,7 @@ public class ManejadorTiendas extends ManejadorBase {
         enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
     }
 
+    // Consulta alertas del vendedor o las marca como leidas/aplicadas.
     private void manejarAlertasVendedor(HttpExchange intercambio, String metodo, String rutaNorm) throws Exception {
         var identidad = obtenerIdentidad(intercambio);
         if (identidad.isEmpty()) {
@@ -238,6 +235,7 @@ public class ManejadorTiendas extends ManejadorBase {
         enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
     }
 
+    // Extrae ID numerico del vendedor desde la URI.
     private int extraerIdTienda(String ruta) {
         for (String segmento : ruta.split("/")) {
             if (segmento.matches("^\\d+$")) {

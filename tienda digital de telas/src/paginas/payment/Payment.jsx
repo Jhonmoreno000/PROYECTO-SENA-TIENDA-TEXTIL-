@@ -25,7 +25,6 @@ import CardPreview from './CardPreview';
 import FormularioPago from './FormularioPago';
 import PSEForm from './PSEForm';
 import ModalPasarelaInteractiva from './ModalPasarelaInteractiva';
-import CodigoQRTextil from './CodigoQRTextil';
 import { LogoPasarelaPorId } from './LogosPasarelas';
 import { useCarrito } from '../../contextos/ContextoCarrito';
 import { useNotificacion } from '../../contextos/ContextoNotificacion';
@@ -38,7 +37,6 @@ gsap.registerPlugin(useGSAP);
 
 const TELEFONO_TIENDA = '3027058951';
 const TELEFONO_TIENDA_FORMATO = '302 705 8951';
-const CORREO_TIENDA = 'dydtextil222medellin@gmail.com';
 
 function Payment() {
     const navigate = useNavigate();
@@ -300,7 +298,7 @@ function Payment() {
         {
             id: 'nequi',
             titulo: 'Nequi / Daviplata / Bre-B',
-            subtitulo: `Transferencia QR • ${TELEFONO_TIENDA_FORMATO}`,
+            subtitulo: `Transferencia directa • ${TELEFONO_TIENDA_FORMATO}`,
             badge: '0% Comisión',
             badgeClass: 'bg-purple-950/80 text-purple-200 border-purple-400/30',
             icon: Smartphone,
@@ -580,28 +578,7 @@ function Payment() {
                                         <LogoPasarelaPorId gateway="nequi" className="h-8" />
                                     </div>
 
-                                    <div className="py-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                                        {/* Subtarjeta QR con Glassmorfismo Oscuro */}
-                                        <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-slate-950/85 dark:bg-slate-950/90 text-white shadow-xl border border-white/10 backdrop-blur-xl">
-                                            <span className="text-[11px] font-bold uppercase tracking-widest text-slate-300 mb-3.5">
-                                                Escanea con Nequi o tu Banco
-                                            </span>
-                                            
-                                            {/* Componente QR con fallback SVG anti-roturas */}
-                                            <CodigoQRTextil
-                                                telefono={TELEFONO_TIENDA}
-                                                monto={total}
-                                                nombreComercio="D&D Textil Medellín"
-                                            />
-
-                                            <p className="text-xs font-bold mt-3 text-white">
-                                                D&amp;D Textil Medellín
-                                            </p>
-                                            <p className="text-[11px] text-slate-400 mt-0.5">
-                                                {CORREO_TIENDA}
-                                            </p>
-                                        </div>
-
+                                    <div className="py-6">
                                         <div className="space-y-4">
                                             {/* Caja de número Nequi y Copiar */}
                                             <div className="p-5 rounded-2xl bg-white/80 dark:bg-slate-800/70 backdrop-blur-md border border-slate-200/90 dark:border-white/10 shadow-xs">

@@ -19,42 +19,46 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Controlador HTTP para la gestión de pedidos (órdenes de compra).
- * Rutas base: `/api/orders` y `/api/pedidos`.
- */
+// Controlador HTTP para ciclo de vida de pedidos (/api/pedidos).
 public class ManejadorPedidos extends ManejadorBase {
-    /** Objeto de acceso a datos de pedidos (`PedidoDAO`). */
     private final PedidoDAO pedidoDAO;
-    /** Serializador JSON (`Gson`). */
     private final Gson gson;
-    /** Servicio de envío de notificaciones logísticas por correo (`ServicioNotificacionesEmail`). */
     private final ServicioNotificacionesEmail servicioNotificaciones;
 
-    /**
-     * Inicializa el controlador de pedidos con su DAO y servicio de notificaciones.
-     */
+    // Inicializa PedidoDAO y ServicioNotificacionesEmail.
     public ManejadorPedidos() {
         this.pedidoDAO = new PedidoDAO();
         this.gson = new Gson();
         this.servicioNotificaciones = new ServicioNotificacionesEmail();
     }
 
-    /**
-     * Procesa las peticiones `GET`, `POST` y `PUT` para consultar, crear o actualizar el estado de pedidos.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error durante el procesamiento.
-     */
+    // GET/POST/PUT /api/pedidos: consulta por rol, crea checkout y actualiza estado.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
+        // GET /api/pedidos[/{id}]: consulta por rol (cliente/vendedor/admin)
         if ("GET".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {
                 enviarRespuestaJson(intercambio, 401, "{\"error\":\"Autenticación requerida\"}");
+                return;
+            }
+
+            if (ruta.matches("^/api/(orders|pedidos)/\\d+/(seguimiento|tracking)/?$")) {
+                // GET /api/pedidos/{id}/seguimiento: bitacora real de eventos del pedido
+                int idPedido = extraerIdRuta(ruta);
+                Pedido pedido = pedidoDAO.obtenerPedidoPorId(idPedido);
+                if (pedido == null) {
+                    enviarRespuestaJson(intercambio, 404, "{\"error\":\"Pedido no encontrado\"}");
+                    return;
+                }
+                if (!puedeVerPedido(identidad.get(), pedido)) {
+                    enviarRespuestaJson(intercambio, 403, "{\"error\":\"Acceso denegado: no autorizado para consultar este pedido\"}");
+                    return;
+                }
+                enviarRespuestaJson(intercambio, 200, gson.toJson(pedido.getEventosSeguimiento()));
                 return;
             }
 
@@ -91,6 +95,7 @@ public class ManejadorPedidos extends ManejadorBase {
             }
             enviarRespuestaJson(intercambio, 200, gson.toJson(pedidos));
 
+        // POST /api/pedidos: crea orden o sub-pedidos (solo rol cliente)
         } else if ("POST".equalsIgnoreCase(metodo)) {
             var identidadCompra = obtenerIdentidad(intercambio);
             if (identidadCompra.isEmpty()) {
@@ -207,6 +212,7 @@ public class ManejadorPedidos extends ManejadorBase {
                 enviarRespuestaJson(intercambio, 500, "{\"error\":\"Error al crear el pedido\"}");
             }
 
+        // PUT /api/pedidos/{id}/estado: actualiza estado, guia y WebSocket
         } else if ("PUT".equalsIgnoreCase(metodo)) {
             var identidad = obtenerIdentidad(intercambio);
             if (identidad.isEmpty()) {
@@ -234,7 +240,9 @@ public class ManejadorPedidos extends ManejadorBase {
             }
 
             String estado = extraerCampoTexto(objetoJson, "status", "estado");
+            String transportadora = extraerCampoTexto(objetoJson, "carrier", "transportadora", "courier");
             String numeroGuia = extraerCampoTexto(objetoJson, "trackingNumber", "numeroGuia");
+            String codigoRollo = extraerCampoTexto(objetoJson, "rollCode", "codigoRollo");
             String notas = extraerCampoTexto(objetoJson, "notes", "notas");
 
             java.util.Set<String> estadosValidos = java.util.Set.of(
@@ -247,7 +255,11 @@ public class ManejadorPedidos extends ManejadorBase {
             }
 
             String estadoNorm = estado.trim().toLowerCase();
-            boolean exito = pedidoDAO.actualizarPedido(idPedido, estadoNorm, numeroGuia, notas);
+            String responsable = obtenerNombreUsuario(identidad.get().idUsuario());
+            boolean exito = pedidoDAO.actualizarPedido(
+                    idPedido, estadoNorm, transportadora, numeroGuia, notas,
+                    codigoRollo, responsable, identidad.get().idUsuario(), identidad.get().rol()
+            );
 
             if (exito) {
                 infraestructura.api.websocket.ServidorWebSocket.transmitirPedido(idPedido, estadoNorm);
@@ -261,11 +273,13 @@ public class ManejadorPedidos extends ManejadorBase {
                         if ("cutting".equals(estadoNorm) || "en corte".equals(estadoNorm)) {
                             servicioNotificaciones.enviarNotificacionEnCorte(correo, nombre, idPedido, nombreTela, metros);
                         } else if ("shipped".equals(estadoNorm) || "enviado".equals(estadoNorm)) {
+                            String empTransporte = transportadora != null ? transportadora
+                                    : (pedidoActual.getTransportadora() != null ? pedidoActual.getTransportadora() : "Transportadora Aliada");
                             servicioNotificaciones.enviarNotificacionDespacho(
                                     correo,
                                     nombre,
                                     idPedido,
-                                    "Transportadora Aliada",
+                                    empTransporte,
                                     numeroGuia != null ? numeroGuia : (pedidoActual.getNumeroGuia() != null ? pedidoActual.getNumeroGuia() : "GUIA-" + idPedido)
                             );
                         }
@@ -279,28 +293,14 @@ public class ManejadorPedidos extends ManejadorBase {
         }
     }
 
-    /**
-     * Busca y retorna el primer campo de texto no vacío entre múltiples alias de claves JSON.
-     *
-     * @param json   Objeto JSON a inspeccionar (`JsonObject`).
-     * @param claves Lista de nombres de propiedad candidatos (`String...`).
-     * @return Valor de texto recortado o `null` si ninguno existe.
-     */
-    /**
-     * Determina si una identidad autenticada tiene permiso para consultar un pedido específico.
-     * Un administrador ve cualquier pedido; un vendedor solo sus líneas de productos;
-     * cualquier otro rol solo los que realizó como cliente.
-     *
-     * @param identidad Identidad verificada en la sesión (`TokenSesion.Identidad`).
-     * @param pedido    Entidad de pedido a evaluar (`Pedido`).
-     * @return `true` si está autorizado; `false` en caso contrario.
-     */
+    // Valida si cliente, vendedor propietario o admin pueden ver el pedido.
     public static boolean puedeVerPedido(TokenSesion.Identidad identidad, Pedido pedido) {
         if (identidad.esAdministrador()) return true;
         if (identidad.esVendedor()) return pedido.getIdVendedor() == identidad.idUsuario();
         return pedido.getIdCliente() == identidad.idUsuario();
     }
 
+    // Retorna primer valor String no vacio entre alias JSON.
     private String extraerCampoTexto(JsonObject json, String... claves) {
         for (String clave : claves) {
             if (json.has(clave) && !json.get(clave).isJsonNull()) {

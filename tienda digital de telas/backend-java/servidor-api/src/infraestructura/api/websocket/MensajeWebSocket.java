@@ -1,14 +1,12 @@
 package infraestructura.api.websocket;
 
-/**
- * Modelo de datos para mensajes y eventos transmitidos en tiempo real
- * a través del canal WebSocket en D&D Textil.
- */
+// DTO serializable para eventos WebSocket (tipo + timestamp + datos).
 public class MensajeWebSocket {
     private final String tipo;
     private final long marcaTiempo;
     private final Object datos;
 
+    // Construye evento JSON con marca temporal UTC.
     public MensajeWebSocket(String tipo, Object datos) {
         this.tipo = tipo;
         this.marcaTiempo = System.currentTimeMillis();

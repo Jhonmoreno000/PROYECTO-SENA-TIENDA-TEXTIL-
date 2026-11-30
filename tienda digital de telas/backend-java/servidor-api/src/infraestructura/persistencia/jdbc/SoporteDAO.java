@@ -13,22 +13,13 @@ import infraestructura.configuracion.Conexion;
 import dominio.modelos.ReporteError;
 import dominio.modelos.TicketSoporte;
 
-/**
- * DAO para el módulo de soporte al cliente y reportes de errores o novedades.
- * Opera sobre las tablas `tickets_soporte` y `reportes_errores` en PostgreSQL.
- */
+// DAO para el módulo de soporte al cliente y reportes de errores o novedades.
 public class SoporteDAO {
 
-    /**
-     * Construye una nueva instancia del DAO de soporte.
-     */
+    // Constructor por defecto del DAO de soporte.
     public SoporteDAO() {}
 
-    /**
-     * Recupera todos los tickets de soporte uniendo información del usuario solicitante.
-     *
-     * @return Lista (`List<TicketSoporte>`) ordenada del más reciente al más antiguo.
-     */
+    // Lista tickets de soporte con datos del solicitante.
     public List<TicketSoporte> obtenerTodosLosTickets() {
         List<TicketSoporte> lista = new ArrayList<>();
         String consulta = "SELECT t.*, u.nombre AS u_nombre, u.correo AS u_correo " +
@@ -80,12 +71,7 @@ public class SoporteDAO {
         return lista;
     }
 
-    /**
-     * Inserta un nuevo ticket de soporte en la base de datos y asigna el identificador generado.
-     *
-     * @param t Entidad {@link TicketSoporte} a registrar.
-     * @return `true` si fue insertado exitosamente; `false` en caso de error.
-     */
+    // Inserta ticket de soporte y asigna ID.
     public boolean agregarTicket(TicketSoporte t) {
         String consulta = "INSERT INTO tickets_soporte (usuario_id, pedido_id, nombre_usuario, correo_usuario, categoria, asunto, descripcion, estado, prioridad, asignado_a) " +
                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -134,26 +120,12 @@ public class SoporteDAO {
         }
     }
 
-    /**
-     * Actualiza el estado de un ticket de soporte.
-     *
-     * @param idTicket Identificador del ticket (`int`).
-     * @param estado Nuevo estado (`String`).
-     * @return `true` si se actualizó el ticket; `false` en caso contrario.
-     */
+    // Actualiza estado de ticket.
     public boolean actualizarEstadoTicket(int idTicket, String estado) {
         return actualizarTicket(idTicket, estado, null, null);
     }
 
-    /**
-     * Actualiza estado, prioridad y agente asignado de un ticket de soporte de forma selectiva.
-     *
-     * @param idTicket Identificador del ticket (`int`).
-     * @param estado Nuevo estado (`String`) o `null` para mantener el actual.
-     * @param prioridad Nueva prioridad (`String`) o `null` para mantener la actual.
-     * @param asignadoA Identificador del usuario asignado (`Integer`) o `null`.
-     * @return `true` si se actualizó el registro; `false` en caso de error.
-     */
+    // Actualiza selectivamente estado, prioridad y asignado de ticket.
     public boolean actualizarTicket(int idTicket, String estado, String prioridad, Integer asignadoA) {
         boolean resuelto = "resolved".equalsIgnoreCase(estado) || "resuelto".equalsIgnoreCase(estado) || "closed".equalsIgnoreCase(estado);
         String consulta = "UPDATE tickets_soporte SET " +
@@ -176,11 +148,7 @@ public class SoporteDAO {
         }
     }
 
-    /**
-     * Recupera todos los reportes de errores o novedades registrados en la plataforma.
-     *
-     * @return Lista (`List<ReporteError>`) ordenada por identificador descendente.
-     */
+    // Lista reportes de errores ordenados por fecha.
     public List<ReporteError> obtenerTodosLosReportesError() {
         List<ReporteError> lista = new ArrayList<>();
         String consulta = "SELECT r.*, u.nombre AS u_nombre, u.correo AS u_correo, p.nombre AS p_nombre " +
@@ -241,12 +209,7 @@ public class SoporteDAO {
         return lista;
     }
 
-    /**
-     * Inserta un nuevo reporte de error o novedad en la base de datos y asigna su identificador generado.
-     *
-     * @param reporte Entidad {@link ReporteError} a almacenar.
-     * @return `true` si se insertó correctamente; `false` en caso de error.
-     */
+    // Inserta reporte de error y asigna ID.
     public boolean agregarReporteError(ReporteError reporte) {
         String consulta = "INSERT INTO reportes_errores (vendedor_id, nombre_vendedor, correo_reportante, titulo, area, severidad, producto_id, nombre_producto, descripcion, pasos, estado, prioridad, asignado_a) " +
                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -287,26 +250,12 @@ public class SoporteDAO {
         }
     }
 
-    /**
-     * Actualiza el estado de un reporte de error.
-     *
-     * @param idReporte Identificador del reporte (`int`).
-     * @param estado Nuevo estado (`String`).
-     * @return `true` si se actualizó el reporte; `false` en caso contrario.
-     */
+    // Actualiza estado de reporte.
     public boolean actualizarEstadoReporteError(int idReporte, String estado) {
         return actualizarReporteError(idReporte, estado, null, null);
     }
 
-    /**
-     * Actualiza estado, prioridad y técnico asignado de un reporte de error de forma selectiva.
-     *
-     * @param idReporte Identificador del reporte (`int`).
-     * @param estado Nuevo estado (`String`) o `null`.
-     * @param prioridad Nueva prioridad (`String`) o `null`.
-     * @param asignadoA Identificador del responsable asignado (`Integer`) o `null`.
-     * @return `true` si se actualizó el registro; `false` en caso de error.
-     */
+    // Actualiza selectivamente estado, prioridad y asignado de reporte.
     public boolean actualizarReporteError(int idReporte, String estado, String prioridad, Integer asignadoA) {
         boolean resuelto = "resolved".equalsIgnoreCase(estado) || "resuelto".equalsIgnoreCase(estado)
                 || "fixed".equalsIgnoreCase(estado) || "closed".equalsIgnoreCase(estado);

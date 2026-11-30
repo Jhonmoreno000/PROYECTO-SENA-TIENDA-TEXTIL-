@@ -6,24 +6,17 @@ import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 
-/**
- * Controlador para servir archivos estáticos (imágenes de productos, facturas, recursos)
- * almacenados en el directorio local `uploads` con protección contra ataques de Path Traversal.
- */
+// Controlador HTTP para servir estaticos de /uploads con proteccion Path Traversal.
 public class ManejadorArchivosEstaticos extends ManejadorBase {
 
-    /**
-     * Resuelve de forma segura la ruta solicitada bajo `/uploads` y transmite el archivo binario con su tipo MIME.
-     *
-     * @param intercambio Contexto de la petición HTTP (`HttpExchange`).
-     * @throws Exception Si ocurre un error de entrada/salida al leer o transmitir el archivo.
-     */
+    // GET /uploads/*: valida ruta canonica segura y envia bytes con MIME.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
         String rutaUri = intercambio.getRequestURI().getPath();
         String rutaArchivo = rutaUri.startsWith("/") ? rutaUri.substring(1) : rutaUri;
         File archivo = new File(rutaArchivo);
 
+        // Valida ruta canonica contra Path Traversal.
         File directorioSubidas = new File("uploads").getCanonicalFile();
         File archivoCanonico = archivo.getCanonicalFile();
         java.nio.file.Path rutaDirectorioSubidas = directorioSubidas.toPath().normalize();
@@ -38,6 +31,7 @@ public class ManejadorArchivosEstaticos extends ManejadorBase {
             return;
         }
 
+        // Resuelve tipo MIME y responde HEAD si aplica.
         String tipoMime = Files.probeContentType(archivoCanonico.toPath());
         if (tipoMime == null) {
             tipoMime = "application/octet-stream";
@@ -53,6 +47,7 @@ public class ManejadorArchivosEstaticos extends ManejadorBase {
 
         intercambio.sendResponseHeaders(200, archivoCanonico.length());
 
+        // Transmite archivo binario en bloques de 8 KB.
         try (OutputStream flujoSalida = intercambio.getResponseBody();
              FileInputStream flujoArchivo = new FileInputStream(archivoCanonico)) {
             byte[] bufer = new byte[8192];
