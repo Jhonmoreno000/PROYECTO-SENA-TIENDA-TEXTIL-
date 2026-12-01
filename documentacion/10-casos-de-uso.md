@@ -2,7 +2,7 @@
 
 > Construido a partir de las rutas de `src/App.jsx`, los menús de cada panel, las llamadas a la API del frontend (`src/contextos/ContextoMetricas.jsx`, `ContextoAutenticacion.jsx`, `ContextoProducto.jsx` y las páginas) y los manejadores del backend. La columna **Estado** indica qué tanto del caso funciona de verdad hoy, para que el documento describa el sistema real y sirva también como lista de pendientes.
 
-> **Actualización del 29/11/2026 (commit `5240f32`):** se agregaron los casos del marketplace multi-vendedor (CU-31 a CU-36), CU-06 ahora exige sesión con rol `cliente` y los casos de inventario del administrador (CU-23 a CU-25) pasaron a ser de auditoría. Los estados se comprobaron ejecutando la aplicación. Los requisitos vigentes están en `Matriz_de_requerimientos_v3.xlsx` (71 requisitos funcionales).
+> **Actualización del 30/11/2026 (commit `d5175f2`):** se revisaron de nuevo la compra y la factura con la aplicación en ejecución. **Actualización del 29/11/2026 (commit `5240f32`):** se agregaron los casos del marketplace multi-vendedor (CU-31 a CU-36), CU-06 ahora exige sesión con rol `cliente` y los casos de inventario del administrador (CU-23 a CU-25) pasaron a ser de auditoría. Los estados se comprobaron ejecutando la aplicación. Los requisitos vigentes están en `Matriz_de_requerimientos_v3.xlsx` (75 requisitos funcionales desde el 30/11/2026).
 
 ## 1. Actores
 
@@ -33,9 +33,9 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 | CU-02 | Consultar ficha de tela | Visitante | `/producto/:id` | `GET /api/productos`, `GET /api/resenas` | Completo |
 | CU-03 | Registrarse | Visitante | `/registro` | `POST /api/registro` | Parcial: se exige la autorización de datos, pero no se guarda la fecha de aceptación |
 | CU-04 | Iniciar sesión | Visitante | `/login` | `POST /api/iniciar-sesion`, `POST /api/autenticacion/sso` | Completo: token firmado, bloqueo tras 5 intentos e inicio con Google o Microsoft |
-| CU-05 | Gestionar carrito | Visitante | `/carrito` | ninguna (existe `/api/carrito`, pero no se usa) | Solo navegador |
-| CU-06 | Realizar compra | Cliente | `/checkout`, `/pago`, `/confirmacion` | `POST /api/pagos/intencion`, `POST /api/pagos/confirmar` | Parcial: exige sesión con rol `cliente`; el pago es simulado, la confirmación falla (el pedido queda `pending` y el stock no se descuenta) y una compra con telas de varias tiendas crea un solo pedido |
-| CU-07 | Consultar pedidos y rastrear envío | Cliente | `/cliente/pedidos`, `/cliente/pedidos/rastreo` | `GET /api/pedidos`, `GET /api/facturas/{id}` | Completo |
+| CU-05 | Gestionar carrito | Visitante | `/carrito` | `GET/POST /api/carrito` (solo con sesión de cliente) | Parcial: el visitante lo guarda en el navegador; al iniciar sesión como cliente se sincroniza con `/api/carrito` |
+| CU-06 | Realizar compra | Cliente | `/checkout`, `/pago`, `/confirmacion` | `POST /api/pagos/intencion`, `POST /api/pagos/confirmar` | Parcial: exige sesión con rol `cliente`; la pantalla de pago es simulada, la confirmación falla (el pedido queda `pending` y el stock no se descuenta) y una compra con telas de varias tiendas crea un solo pedido |
+| CU-07 | Consultar pedidos y rastrear envío | Cliente | `/cliente/pedidos`, `/cliente/pedidos/rastreo`, `/cliente/seguimiento` | `GET /api/pedidos`, `GET /api/facturas/{id}` | Completo |
 | CU-08 | Calificar tela (reseña) | Cliente | `/producto/:id` | `POST /api/resenas` | Completo |
 | CU-09 | Gestionar soporte (tickets) | Cliente | `/cliente/soporte/nuevo`, `/cliente/soporte/tickets` | `POST /api/soporte/tickets` | Completo: admite pedidos en cualquier estado y hasta 5 fotos |
 | CU-10 | Gestionar lista de deseos | Visitante, Cliente | `/favoritos`, `/cliente/coleccion` | ninguna | Solo navegador (se conserva por usuario, no pasa a otro equipo) |
@@ -45,7 +45,7 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 | CU-14 | Reportar un fallo de la plataforma | Visitante | `/reportar-fallo` | `POST /api/soporte/errores` | Parcial: la pantalla no tiene enlace |
 | CU-15 | Gestionar mis productos | Vendedor | `/vendedor`, `/vendedor/productos` | `GET/POST/PUT/DELETE /api/productos` | Completo: el vendedor crea, edita y desactiva sus productos |
 | CU-16 | Consultar alertas de stock | Vendedor | `/vendedor/stock` | `GET /api/inventario/umbrales` | Completo |
-| CU-17 | Gestionar pedidos de mis productos | Vendedor | `/vendedor/pedidos` | `PUT /api/pedidos/{id}/estado` | Completo |
+| CU-17 | Gestionar pedidos de mis productos | Vendedor | `/vendedor/pedidos` | `PUT /api/pedidos/{id}/estado` | Completo: corte, empaque con etiqueta QR y despacho con transportadora y guía; cada paso queda en `eventos_seguimiento_pedido` |
 | CU-18 | Gestionar usuarios | Administrador | `/admin/usuarios`, `/admin/clientes` | `PUT /api/usuarios/{id}/rol` y estado | Completo |
 | CU-19 | Moderar productos | Administrador | `/admin/moderacion/aprobacion` | `GET /api/productos/pendientes`, `PUT /api/productos/{id}/moderar` | Parcial: los pendientes ya se ven en el catálogo |
 | CU-20 | Evaluar rendimiento de vendedores | Administrador | `/admin/vendedores`, `/admin/moderacion/vendedores` | `PUT /api/usuarios/{id}` | Completo: la comisión y la suspensión se guardan en la API |
@@ -54,7 +54,7 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 | CU-23 | Auditar lotes de inventario | Administrador | `/admin/inventario/lotes`, `/admin/inventario/historial` | `GET /api/inventario/lotes`, `POST /api/inventario/notificar-stock` | Completo: solo lectura; los cambios de lotes los hace el vendedor propietario por la API (`POST/PUT /api/inventario/lotes`), sin pantalla propia |
 | CU-24 | Auditar mermas por vendedor | Administrador | `/admin/inventario/merma` | `GET /api/inventario/mermas`, `POST /api/inventario/enviar-reporte-mermas` | Completo: solo lectura y envío del reporte al vendedor; registrar merma (`POST /api/inventario/mermas`) es del vendedor propietario |
 | CU-25 | Configurar umbrales y notificar stock bajo | Administrador | `/admin/inventario/alertas` | `PUT /api/inventario/umbrales`, `POST /api/inventario/notificar-stock` | Completo |
-| CU-26 | Gestionar facturas | Administrador | `/admin/facturas` | `GET /api/facturas`, `GET /api/facturas/{id}` | Parcial: lee los pedidos en español mediante `PedidoDAO`, pero la API no pide token: cualquiera descarga el PDF de cualquier pedido |
+| CU-26 | Gestionar facturas | Administrador | `/admin/facturas` | `GET /api/facturas`, `GET /api/facturas/{id}` | Parcial: exige sesión y el listado es solo del administrador, pero cualquier vendedor descarga la factura de cualquier pedido |
 | CU-27 | Crear cupones | Administrador | `/admin/soporte/cupones` | `POST /api/cupones`, `PUT /api/cupones/{id}` | Completo |
 | CU-28 | Atender tickets y reportes de fallo | Administrador | `/admin/soporte/tickets` | `PUT /api/soporte/tickets/{id}`, `PUT /api/soporte/errores/{id}` | Parcial: la asignación no se guarda |
 | CU-29 | Consultar analítica y reportes | Administrador | `/admin`, `/admin/analytics/*`, `/admin/reportes`, `/admin/actividad` | `GET /api/metricas/*`, `/api/actividad` | Completo |
@@ -64,7 +64,11 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 | CU-33 | Editar el perfil de mi tienda | Vendedor | `/vendedor/mi-tienda` | `PUT /api/tiendas/mi-perfil` | Completo |
 | CU-34 | Atender alertas de oportunidad y auditoría | Vendedor | `/vendedor/alertas` | `GET /api/vendedor/alertas`, `PUT /api/vendedor/alertas/{id}` | Completo: recibe sugerencias VIP/promociones y los avisos de stock bajo y mermas que envía el administrador |
 | CU-35 | Comparar telas competidoras | Visitante | `/producto/:id` | `GET /api/productos/{id}/competencia` | Completo: muestra telas similares de otras tiendas con «Más Vendido» y descuento propio |
-| CU-36 | Acceder a telas VIP exclusivas | Cliente | `/catalogo`, `/producto/:id` | `GET /api/clientes/elegibilidad-vip` | Parcial: solo cuentan pedidos pagados (3 o más pedidos, o 50 m o más); como la confirmación del pago falla, hoy ninguna cuenta llega a VIP |
+| CU-36 | Acceder a telas VIP exclusivas | Cliente | `/catalogo`, `/producto/:id` | `GET /api/clientes/elegibilidad-vip` | Parcial: solo cuentan pedidos pagados (3 o más pedidos, o 50 m o más); las cuentas de prueba tienen 2 pedidos pagados y las compras nuevas quedan pendientes, así que ninguna cuenta llega a VIP |
+| CU-37 | Comprar retazos | Visitante, Cliente | `/retazos`, `/`, `/carrito` | `GET /api/retazos` | Completo: catálogo y carrito; la compra sigue el flujo de CU-06 (los retazos se bloquean con `FOR UPDATE` al crear el pedido) |
+| CU-38 | Gestionar bodega, rollos y corte | Vendedor | `/vendedor/bodega`, `/vendedor/corte` | `POST /api/inventario/rollos`, `/lotes`, `/mermas`, `/corte`, `GET /api/inventario/etiqueta` | Completo: solo el vendedor dueño; el corte valida pieza continua y pasa a retazo el sobrante de menos de 1 m |
+| CU-39 | Atender reclamos de clientes | Vendedor | `/vendedor/reclamos` | `GET /api/soporte/tickets`, `PUT /api/soporte/tickets/{id}` | Parcial: la pantalla existe, pero el backend devuelve una lista vacía al vendedor y el `PUT` de tickets responde 403 («solo administradores»), así que «Marcar Resuelto» no se guarda (probado el 30/11/2026) |
+| CU-40 | Seguir pedidos del marketplace | Administrador | `/admin/pedidos` | `GET /api/pedidos`, `GET /api/auditoria` | Parcial: la comisión que muestra se calcula sobre el total (el pedido no la guarda) |
 
 ## 4. Especificación de los casos principales
 
@@ -152,18 +156,19 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 4. En `/pago` (`Payment.jsx`) elige el medio de pago y llena el formulario.
 5. El sistema envía `POST /api/pagos/intencion` con el token del cliente, los artículos, los datos de envío y el cupón.
 6. El backend comprueba el rol `cliente`, recalcula el total con los precios de la base de datos, valida que haya stock (`SELECT … FOR SHARE`, sin descontarlo), crea **un** pedido en estado `pending` y devuelve la referencia.
-7. Tras 0,8 segundos el navegador da el pago por aprobado y envía `POST /api/pagos/confirmar` con el estado `APPROVED` (o `pending` si eligió contraentrega). Al aprobarse, el backend debería marcar el pedido `paid` y descontar el stock con `GREATEST(0, stock − metros)`.
+7. La pasarela simulada (`ModalPasarelaInteractiva`) da el pago por aprobado y el navegador envía `POST /api/pagos/confirmar` con la referencia, el medio y un ID de transacción. Para Wompi, el backend debería verificar ese ID en la API de Wompi (referencia y monto) antes de marcar el pedido `paid`; contraentrega, transferencia, Nequi, Daviplata y Bre-B quedan `pending`. El stock se descuenta cuando el pago queda aprobado (por esta confirmación o por el webhook de Wompi).
 8. El sistema vacía el carrito y muestra `/confirmacion` con la referencia.
 
 **Flujos alternos**
 - 1a. Sin sesión: `ProtectedRoute` lleva a `/login` y, tras iniciar sesión, devuelve al checkout. Con sesión de vendedor o administrador, la pantalla bloquea la compra y la API responde `403`.
 - 5a. La intención falla (producto sin stock o error del servidor): la pantalla muestra el error y no se crea el pedido.
-- 7a. **Comportamiento actual (defecto, verificado el 29/11/2026):** el backend rechaza la confirmación con `400` «Rechazado por seguridad PCI-DSS», porque la referencia `DD-<13 dígitos>-XXXX` coincide con el patrón de número de tarjeta de `ServicioAutenticacion.contieneDatosTarjetaSensibles`. El frontend no revisa la respuesta y muestra igual la confirmación; el pedido queda `pending`.
+- 7a. **Comportamiento actual (defecto, verificado el 30/11/2026):** el backend rechaza la confirmación con `400` «Rechazado por seguridad PCI-DSS», porque la referencia `DD-<13 dígitos>-XXXX` coincide con el patrón de número de tarjeta de `ServicioAutenticacion.contieneDatosTarjetaSensibles`. El frontend no revisa la respuesta y muestra igual la confirmación; el pedido queda `pending`.
+- 7b. Aunque el filtro PCI se corrija, la pasarela simulada genera IDs `TX-…` que el backend no puede verificar en Wompi y responde `400` o `402`. El pedido solo pasa a `paid` si llega el webhook de Wompi.
 
 **Postcondición:** hay un registro en `pedidos` con los datos de envío y sus `items_pedido`. Por el defecto del paso 7a, hoy el pedido queda con `estado = pending`, `estado_pago = pending` y `metodo_pago = 'wompi'`, sin importar el medio elegido, y el stock no se descuenta.
 
 **Observaciones:**
-- El pago es simulado: ningún medio se conecta a una pasarela real y `/api/pagos/confirmar` acepta el estado que envía el navegador.
+- La pantalla de pago es simulada: no abre el widget real de Wompi. El backend, en cambio, ya no acepta el estado que envía el navegador.
 - **Un solo pedido por compra.** Si el carrito tiene telas de varias tiendas, `POST /api/pagos/intencion` crea un único pedido con un solo `vendedor_id`, sin `grupo_checkout` y con comisión 0 (prueba: telas de los vendedores 2 y 3 quedaron en un pedido asignado al vendedor 3). La división por vendedor con comisión existe en `PedidoDAO` (`POST /api/pedidos`), pero ninguna pantalla la usa.
 - `GET /api/pagos/estado?referencia=…` responde `404` por un error SQL en `PagoWompiDAO.consultarPedidoPorReferencia`.
 - No hay un proceso que libere el stock de un pedido que se queda en `pending`.
@@ -220,11 +225,11 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 
 **Flujo alterno:** 2a. El pedido no existe: respuesta 404.
 
-**Observación:** el listado, la cabecera y los artículos se leen de `pedidos`, `items_pedido` y `productos` mediante `PedidoDAO`. El manejador no pide token ni comprueba que el pedido pertenezca a quien lo descarga: `GET /api/facturas/1` sin sesión responde `200` con el PDF (verificado el 29/11/2026).
+**Observación:** el listado, la cabecera y los artículos se leen de `pedidos`, `items_pedido` y `productos` mediante `PedidoDAO`. Desde el 30/11/2026 el manejador exige token: sin sesión responde `401`, el listado es solo para el administrador y un cliente solo descarga sus propias facturas (`403` con las de otro). Falta limitar al vendedor: cualquier cuenta de vendedor descarga la factura de cualquier pedido (BUG-SEC-05).
 
 ## 5. Relación con los requisitos
 
-La hoja «Trazabilidad» de `Matriz_de_requerimientos_v3.xlsx` usa los códigos CU-01 a CU-30 de este documento; los casos del marketplace (CU-31 a CU-36) se relacionan con RF-70 a RF-74 para cruzar casos de uso y requisitos.
+La hoja «Trazabilidad» de `Matriz_de_requerimientos_v3.xlsx` usa los códigos CU-01 a CU-40 de este documento (CU-31 a CU-40 en las columnas AX a BG desde el 30/11/2026). CU-37 y CU-38 se cruzan con los requisitos nuevos RF-75 a RF-78 (retazos, rollos con etiqueta QR, corte Best-Fit e hitos de despacho). CU-39 y CU-40 aún no tienen requisito: los reclamos del vendedor no guardan el cambio de estado y el seguimiento global depende de `GET /api/auditoria`, que es público (SEC-08).
 
 
 ---

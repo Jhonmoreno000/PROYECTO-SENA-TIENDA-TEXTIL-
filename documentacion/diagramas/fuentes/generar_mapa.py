@@ -1,4 +1,4 @@
-npm run dev# Uso: python3 generar_mapa.py "tienda digital de telas/src" documentacion/diagramas
+# Uso: python3 generar_mapa.py "tienda digital de telas/src" documentacion/diagramas
 # Requiere Graphviz (dot). Genera mapa_navegacion.png y mapa_navegacion.svg a partir de
 # src/App.jsx (rutas) y src/datos/enlaces*.js (menús laterales de cada rol).
 import re, sys, html, subprocess, pathlib
@@ -77,20 +77,23 @@ cuerpo = []
 cuerpo.append('subgraph cluster_pub { label=<<B>Sitio público</B>>; fontcolor="#4b5563"; fontsize=14; labeljust=l; '
               'style="rounded,filled"; fillcolor="#eef0f3"; color="#4b5563"; margin=14;')
 for r, n, raiz in [('/', 'Inicio', True), ('/catalogo', 'Catálogo', False), ('/producto/:id', 'Detalle de tela', False),
-                   ('/carrito', 'Carrito', False), ('/favoritos', 'Favoritos', False), ('/nosotros', 'Nosotros', False),
+                   ('/carrito', 'Carrito', False), ('/favoritos', 'Favoritos', False), ('/retazos', 'Retazos', False),
+                   ('/tiendas', 'Tiendas', False), ('/tienda/:id', 'Perfil de tienda', False), ('/nosotros', 'Nosotros', False),
                    ('/contacto', 'Contacto', False), ('/login', 'Iniciar sesión', False), ('/registro', 'Registro', False)]:
     cuerpo.append(nodo(r, n, PUB, raiz=raiz))
 cuerpo.append(nodo('/reportar-fallo', 'Reportar fallo', PUB, sin_enlace=True))
 cuerpo.append(nodo('/wishlist', 'Favoritos (alias)', PUB, sin_enlace=True))
 cuerpo.append(nodo('*', 'Página no encontrada', PUB, sin_enlace=True, nota='cualquier ruta inexistente'))
 cuerpo.append('}')
-cuerpo.append('subgraph cluster_buy { label=<<B>Proceso de compra</B><FONT COLOR="#8e3b7a"> · no exige sesión</FONT>>; fontcolor="#8e3b7a"; '
+cuerpo.append('subgraph cluster_buy { label=<<B>Proceso de compra</B><FONT COLOR="#8e3b7a"> · solo con sesión de cliente</FONT>>; fontcolor="#8e3b7a"; '
               'fontsize=14; labeljust=l; style="rounded,filled"; fillcolor="#f6eaf3"; color="#8e3b7a"; margin=14;')
-for r, n in [('/checkout', 'Datos de envío'), ('/pago', 'Pago (tarjeta, PSE, Nequi o contraentrega)'), ('/confirmacion', 'Confirmación del pedido')]:
+for r, n in [('/checkout', 'Datos de envío'), ('/pago', 'Pago (Wompi, PSE, Nequi, Bre-B o contraentrega)'), ('/confirmacion', 'Confirmación del pedido')]:
     cuerpo.append(nodo(r, n, '#8e3b7a'))
 cuerpo.append('}')
 for a, b, etq, extra in [('/', '/catalogo', 'menú', ''), ('/', '/carrito', 'ícono carrito', ''), ('/', '/favoritos', 'ícono favoritos', ''),
-                         ('/', '/contacto', 'menú', ''), ('/', '/nosotros', 'menú', ''), ('/', '/login', 'Ingresar', ''),
+                         ('/', '/contacto', 'menú', ''), ('/', '/nosotros', 'menú', ''), ('/', '/login', 'Ingresar', ''), ('/', '/retazos', 'menú', ''), ('/', '/tiendas', 'menú', ''),
+                         ('/tiendas', '/tienda/:id', 'ver tienda', ''), ('/producto/:id', '/tienda/:id', 'ver vendedor', ''),
+                         ('/retazos', '/carrito', 'agregar', ''),
                          ('/catalogo', '/producto/:id', 'ver tela', ''), ('/producto/:id', '/carrito', 'agregar', ''),
                          ('/login', '/registro', 'crear cuenta', ''), ('/registro', '/', 'cuenta creada', ', style=dashed'),
                          ('/carrito', '/checkout', 'Continuar a Envío y Pago', ', color="#8e3b7a", penwidth=1.4'),
@@ -101,8 +104,10 @@ cuerpo.append(f'r_404 -> {nid("/")} [label="volver al inicio", style=dashed];')
 
 for clave, titulo, color, fondo, archivo, sin, etq in [
         ('cliente', 'Panel del cliente', '#2f7d45', '#e8f3ea', 'enlacesCliente.js',
-         [('/cliente/perfil', 'Perfil (duplicado)', None), ('/cliente/favoritos', 'Favoritos (alias)', None)], 'rol cliente'),
-        ('vendedor', 'Panel del vendedor (también admin)', '#a8641a', '#fbf1e3', 'enlacesVendedor.js', [], 'rol vendedor'),
+         [('/cliente/perfil', 'Perfil (duplicado)', None), ('/cliente/favoritos', 'Favoritos (alias)', None),
+          ('/cliente/seguimiento', 'Rastreo de pedido', 'enlace desde Reclamos del vendedor')], 'rol cliente'),
+        ('vendedor', 'Panel del vendedor (también admin)', '#a8641a', '#fbf1e3', 'enlacesVendedor.js',
+         [('/vendedor/corte', 'Mesa de corte', 'alias de /vendedor/bodega')], 'rol vendedor'),
         ('admin', 'Panel del administrador', '#3b5ba9', '#e8eef9', 'enlacesAdmin.js',
          [('/admin/actividad', 'Actividad reciente', None)], 'rol admin')]:
     g, raiz = panel(clave, titulo, color, fondo, archivo, sin)

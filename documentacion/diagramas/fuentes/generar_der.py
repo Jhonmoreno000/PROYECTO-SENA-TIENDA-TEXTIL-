@@ -1,8 +1,9 @@
 # Uso: python3 generar_der.py "BASE DE DATOS/01_esquema_espanol.sql" documentacion/diagramas \
-#        "tienda digital de telas/backend-java/servidor-api/src/infraestructura/persistencia/jdbc/MigradorEsquemaMarketplace.java"
+#        "BASE DE DATOS/03_migracion_retazos_y_precision.sql"
+# Los archivos extra pueden ser .sql (CREATE TABLE y ALTER TABLE ... ADD/ALTER COLUMN) o migradores .java.
 # Requiere Graphviz (dot) y Pillow. Genera der_simple y der_completo (PNG y SVG).
-"""Genera der_simple y der_completo (Graphviz) a partir de 01_esquema_espanol.sql y de las tablas
-que crea MigradorEsquemaMarketplace al arrancar el backend (perfiles_vendedor, resenas_vendedor, alertas_vendedor)."""
+"""Genera der_simple y der_completo (Graphviz) a partir de 01_esquema_espanol.sql y de los scripts o
+migradores que completan el esquema (por ejemplo 03_migracion_retazos_y_precision.sql, que crea retazos)."""
 import re, sys, html, subprocess, pathlib, tempfile
 
 SQL = sys.argv[1]
@@ -11,10 +12,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 MOD = {  # módulo: (oscuro, claro, tablas)
     'Usuarios y acceso': ('#3b5ba9', '#e8eef9', ['usuarios', 'direcciones_usuario', 'actividad_reciente', 'auditoria_sistema']),
-    'Marketplace (migrador)': ('#b4452f', '#fbece8', ['perfiles_vendedor', 'resenas_vendedor', 'alertas_vendedor']),
+    'Marketplace': ('#b4452f', '#fbece8', ['perfiles_vendedor', 'resenas_vendedor', 'alertas_vendedor']),
     'Catálogo': ('#2f7d45', '#eaf5ec', ['categorias', 'productos', 'imagenes_producto', 'resenas']),
-    'Inventario': ('#a8641a', '#fbf1e3', ['lotes_inventario', 'rollos_textil', 'eventos_merma', 'umbrales_stock', 'inventario_telas_erp']),
-    'Ventas': ('#8e3b7a', '#f6eaf3', ['items_carrito', 'pedidos', 'items_pedido', 'cupones', 'categorias_cupon', 'eventos_pago_wompi']),
+    'Inventario': ('#a8641a', '#fbf1e3', ['lotes_inventario', 'rollos_textil', 'retazos', 'eventos_merma', 'umbrales_stock', 'inventario_telas_erp']),
+    'Ventas': ('#8e3b7a', '#f6eaf3', ['items_carrito', 'pedidos', 'items_pedido', 'eventos_seguimiento_pedido', 'cupones', 'categorias_cupon', 'eventos_pago_wompi']),
     'Soporte': ('#555555', '#efefef', ['tickets_soporte', 'reportes_errores']),
     'Contenido del inicio y configuración': ('#21757c', '#e6f4f5', ['secciones_inicio', 'diapositivas_carrusel', 'banner_global', 'configuracion_sistema']),
     'Analítica (ERP)': ('#6b5a2e', '#f3efe6', ['metricas_ventas_erp', 'ventas_diarias', 'ventas_region', 'notificaciones_sistema_erp']),
@@ -38,6 +39,9 @@ ETIQUETA = {
     ('perfiles_vendedor', 'vendedor_id'): 'tiene perfil', ('resenas_vendedor', 'vendedor_id'): 'recibe reseña',
     ('resenas_vendedor', 'usuario_id'): 'califica', ('resenas_vendedor', 'pedido_id'): 'se califica en',
     ('alertas_vendedor', 'vendedor_id'): 'recibe alerta', ('alertas_vendedor', 'producto_id'): 'se alerta en',
+    ('retazos', 'producto_id'): 'se liquida en', ('retazos', 'rollo_id'): 'deja', ('retazos', 'pedido_id'): 'vende',
+    ('items_pedido', 'retazo_id'): 'se vende como', ('items_pedido', 'rollo_id'): 'se corta de',
+    ('items_carrito', 'retazo_id'): 'está en', ('eventos_seguimiento_pedido', 'pedido_id'): 'registra hito',
 }
 UNO_A_MUCHOS_OBLIGATORIO = {('items_pedido', 'pedido_id')}  # regla de negocio: no hay pedidos vacíos
 LOGICAS = [  # (hija, columna, padre, columna padre, etiqueta)
@@ -47,11 +51,17 @@ LOGICAS = [  # (hija, columna, padre, columna padre, etiqueta)
 
 # ---------- lectura del esquema ----------
 src = open(SQL, encoding='utf-8').read()
-if len(sys.argv) > 3:  # agrega las tablas que crea el migrador Java (literales concatenados)
-    lits = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', open(sys.argv[3], encoding='utf-8').read()))
-    for mm in re.finditer(r'CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\)\s*(?=CREATE|ALTER|$)', lits, re.S):
-        cuerpo = re.sub(r',\s+', ',\n    ', mm.group(2).strip())
-        src += f'\nCREATE TABLE IF NOT EXISTS {mm.group(1)} (\n    {cuerpo}\n);\n'
+ALTERS = []  # (tabla, columna, definición) de ALTER TABLE ... ADD COLUMN / ALTER COLUMN ... TYPE
+for extra in sys.argv[3:]:
+    texto = open(extra, encoding='utf-8').read()
+    if extra.endswith('.java'):  # migrador Java: une los literales concatenados
+        lits = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', texto))
+        for mm in re.finditer(r'CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\)\s*(?=CREATE|ALTER|$)', lits, re.S):
+            cuerpo = re.sub(r',\s+', ',\n    ', mm.group(2).strip())
+            src += f'\nCREATE TABLE IF NOT EXISTS {mm.group(1)} (\n    {cuerpo}\n);\n'
+    else:  # script SQL: sus CREATE TABLE y sus ALTER TABLE
+        src += '\n' + '\n'.join(re.findall(r'CREATE TABLE(?: IF NOT EXISTS)? +[a-z_]+ *\(.*?\n\);', texto, re.S)) + '\n'
+        ALTERS += re.findall(r'ALTER TABLE +(\w+) +(?:ADD COLUMN(?: IF NOT EXISTS)?|ALTER COLUMN) +(\w+) +(?:TYPE +)?([^;]+);', texto)
 TABLAS, FKS = {}, []
 for m in re.finditer(r'CREATE TABLE(?: IF NOT EXISTS)? +([a-z_]+) *\((.*?)\n\);', src, re.S):
     t, cuerpo = m.group(1), m.group(2)
@@ -78,6 +88,17 @@ for m in re.finditer(r'CREATE TABLE(?: IF NOT EXISTS)? +([a-z_]+) *\((.*?)\n\);'
         if ref:
             FKS.append((t, nombre, ref.group(1)))
     TABLAS[t] = cols
+for t, nombre, definicion in ALTERS:  # columnas agregadas o con tipo nuevo
+    mm = re.match(r'([A-Z]+(?: PRECISION)?(?:\([\d, ]+\))?)(.*)', definicion.strip())
+    tipo, resto = mm.group(1).lower().replace(' ', ''), mm.group(2)
+    col = next((x for x in TABLAS[t] if x['n'] == nombre), None)
+    if col:
+        col['tipo'] = tipo
+        continue
+    ref = re.search(r'REFERENCES +(\w+)', resto)
+    TABLAS[t].append(dict(n=nombre, tipo=tipo, pk=False, uk=False, fk=bool(ref), nulo='NOT NULL' not in resto))
+    if ref:
+        FKS.append((t, nombre, ref.group(1)))
 for t, c, p in FKS:
     for col in TABLAS[t]:
         if col['n'] == c:
@@ -108,7 +129,7 @@ def titulo(texto, completo):
     return (f'<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="2">'
             f'<TR><TD ALIGN="LEFT"><FONT POINT-SIZE="24"><B>{E(texto)}</B></FONT></TD></TR>'
             f'<TR><TD ALIGN="LEFT"><FONT POINT-SIZE="13" COLOR="#555555">{NT} tablas · {NF} llaves foráneas · '
-            f'{NL} relaciones lógicas sin FK · fuente: 01_esquema_espanol.sql + MigradorEsquemaMarketplace</FONT></TD></TR>'
+            f'{NL} relaciones lógicas sin FK · fuente: 01_esquema_espanol.sql + 03_migracion_retazos_y_precision.sql</FONT></TD></TR>'
             f'<TR><TD ALIGN="LEFT"><TABLE BORDER="0" CELLSPACING="6" CELLPADDING="0"><TR>{tags}</TR></TABLE></TD></TR>'
             f'{clave}</TABLE>>')
 

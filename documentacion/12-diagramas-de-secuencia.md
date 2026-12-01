@@ -118,7 +118,7 @@ sequenceDiagram
 
 ## 3. Realizar compra
 
-La compra usa `ManejadorPagosWompi` y `PagoWompiDAO`: el backend recalcula el total, valida el stock con `SELECT … FOR SHARE` (sin descontarlo) y crea el pedido `pending` con los datos de envío. El stock solo se descuenta cuando el pago se aprueba (`procesarTransaccionWompi`), y como hoy la confirmación falla, las compras no bajan el stock. El pago es simulado: ningún medio se conecta a una pasarela real. Solo un usuario con rol `cliente` puede comprar: `ProtectedRoute` (estricto) protege `/checkout`, `/pago` y `/confirmacion`, y `ManejadorPagosWompi` responde `401` sin token y `403` con otro rol. Aunque el carrito tenga telas de varias tiendas, se crea **un solo pedido** asignado al vendedor del último artículo, sin `grupo_checkout` ni comisión (revisado el 29/11/2026).
+La compra usa `ManejadorPagosWompi` y `PagoWompiDAO`: el backend recalcula el total, valida el stock con `SELECT … FOR SHARE` (sin descontarlo) y crea el pedido `pending` con los datos de envío. El stock solo se descuenta cuando el pago se aprueba (por `/api/pagos/confirmar` o por el webhook de Wompi). Desde el 30/11/2026 la confirmación verifica la transacción en la API de Wompi, pero hoy responde `400` por el filtro PCI y la pantalla de pago es simulada (no abre el widget real de Wompi), así que las compras hechas desde la tienda quedan `pending` y no bajan el stock. Solo un usuario con rol `cliente` puede comprar: `ProtectedRoute` (estricto) protege `/checkout`, `/pago` y `/confirmacion`, y `ManejadorPagosWompi` responde `401` sin token y `403` con otro rol. Aunque el carrito tenga telas de varias tiendas, se crea **un solo pedido** asignado al vendedor del último artículo, sin `grupo_checkout` ni comisión (revisado el 30/11/2026).
 
 ![3. Realizar compra](diagramas/sec_compra.png)
 
@@ -155,20 +155,21 @@ sequenceDiagram
     DAO->>DB: INSERT un pedido ('pending', un solo vendedor_id) e items_pedido
     DAO->>DB: COMMIT
     MP-->>PAY: 200 {reference, amount}
-    PAY->>PAY: aprueba el pago tras 0,8 s (simulado)
-    PAY->>MP: POST /api/pagos/confirmar {reference: DD-<13 dígitos>-XXXX, ...}
+    PAY->>PAY: pasarela simulada (ModalPasarelaInteractiva) devuelve un ID TX-…
+    PAY->>MP: POST /api/pagos/confirmar {reference: DD-<13 dígitos>-XXXX, transactionId, ...}
     MP->>MP: contieneDatosTarjetaSensibles(cuerpo)
     alt la referencia coincide con el patrón de tarjeta (hoy, siempre)
         MP-->>PAY: 400 "Rechazado por seguridad PCI-DSS"
         Note over MP,DB: el pedido queda en 'pending'
     else diseño previsto
+        MP->>MP: API de Wompi /v1/transactions/{id}: verifica referencia y monto (402 si no coincide)
         MP->>DAO: confirmarPagoPorReferencia(...)
         DAO->>DB: SELECT ... FROM pedidos ... FOR UPDATE (idempotencia)
         DAO->>DB: UPDATE pedidos SET estado = 'paid'
-        DAO->>DB: UPDATE productos SET stock = GREATEST(0, stock - metros)
+        DAO->>DB: descontarStockConRollos: resta los metros del rollo elegido (Best Fit) y del stock
     end
     PAY-->>U: /confirmacion?referencia=... (muestra "Pago Aprobado" en ambos casos)
-    Note over PAY,DAO: Pago simulado: no hay conexión con una pasarela real. Una compra con telas de varias tiendas crea un solo pedido
+    Note over PAY,DAO: La pantalla de pago es simulada. Solo el webhook de Wompi o una transacción verificada marcan el pedido 'paid'. Una compra con telas de varias tiendas crea un solo pedido
 ```
 
 </details>

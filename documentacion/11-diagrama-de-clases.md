@@ -174,6 +174,20 @@ classDiagram
         -String estado
         -String ubicacionBodega
     }
+    class Retazo {
+        -int id
+        -String codigoRetazo
+        -int productoId
+        -Integer rolloId
+        -double largoMetros
+        -double anchoMetros
+        -double precioOriginal
+        -double precioLiquidacion
+        -double porcentajeDescuento
+        -String estado
+        -String loteTintoreria
+        -Integer pedidoId
+    }
     class TicketSoporte {
         -int id
         -Integer idCliente
@@ -343,6 +357,8 @@ classDiagram
     TransaccionWompi "0..*" ..> "1" Pedido : referencia
     EventoMerma "0..*" --> "0..1" LoteInventario : lote
     RolloTextil "0..*" --> "1" Producto : producto
+    Retazo "0..*" --> "1" Producto : producto
+    Retazo "0..*" --> "0..1" RolloTextil : sobrante de
     TicketSoporte "0..*" --> "0..1" Usuario : cliente
     TicketSoporte "0..*" --> "0..1" Pedido : pedido
     ReporteError "0..*" --> "0..1" Usuario : vendedor
@@ -356,10 +372,10 @@ classDiagram
 
 | Capa (paquete) | Responsabilidad | Clases |
 | :--- | :--- | :--- |
-| `infraestructura.api` | Recibe las peticiones HTTP, aplica CORS, límite de 1200 peticiones/min por IP y registro en JSON (`ManejadorBase`), y delega en el manejador de cada ruta. | `ServidorApi`, `ManejadorBase` y 17 manejadores |
+| `infraestructura.api` | Recibe las peticiones HTTP, aplica CORS, límite de 1200 peticiones/min por IP y registro en JSON (`ManejadorBase`), y delega en el manejador de cada ruta. | `ServidorApi`, `ManejadorBase` y 18 manejadores (incluido `ManejadorRetazos`) |
 | `aplicacion.servicios` | Reglas de negocio que no son simple lectura/escritura. | 8 servicios; los del diagrama son `ServicioAutenticacion`, `ServicioFactura`, `ServicioCorteTextil` y `ServicioExclusividadVIP` (además `ServicioCriptoWompi`, `ServicioEtiquetasBodega`, `ServicioNotificacionesEmail` y `VerificadorIdentidadSSO`) |
-| `dominio` | Modelos, la interfaz `RepositorioUsuario` y `ExcepcionDominio`. | 22 modelos, 1 interfaz, 1 excepción |
-| `infraestructura.persistencia.jdbc` | Acceso a PostgreSQL con JDBC y SQL escrito a mano. | 12 DAO, `JdbcRepositorioUsuarioImpl` y los migradores `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` |
+| `dominio` | Modelos, la interfaz `RepositorioUsuario` y `ExcepcionDominio`. | 23 modelos (incluido `Retazo`), 1 interfaz, 1 excepción |
+| `infraestructura.persistencia.jdbc` | Acceso a PostgreSQL con JDBC y SQL escrito a mano. | 13 DAO (incluido `RetazoDAO`), `JdbcRepositorioUsuarioImpl` y los migradores `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` |
 | `infraestructura.configuracion` | Abre las conexiones con los datos de `DB_URL`, `DB_USER` y `DB_PASSWORD`. | `Conexion` |
 
 ### 2.1. Manejadores, rutas y tablas
@@ -374,9 +390,10 @@ classDiagram
 | `ManejadorCupones` | `/api/cupones` | `CuponDAO` | `cupones` |
 | `ManejadorFactura` | `/api/facturas` | `PedidoDAO`, `ServicioFactura` | `pedidos`, `items_pedido`, `productos` |
 | `ManejadorInventario` | `/api/inventario`, `/api/metricas`, `/api/actividad`, `/api/banner` | `InventarioDAO`, `TiendaVendedorDAO` (alertas al vendedor), `ServicioCorteTextil`, `ServicioEtiquetasBodega` | `actividad_reciente`, `banner_global`, `eventos_merma`, `inventario_telas_erp`, `lotes_inventario`, `metricas_ventas_erp`, `notificaciones_sistema_erp`, `productos`, `umbrales_stock`, `ventas_diarias`, `ventas_region`, `alertas_vendedor` |
-| `ManejadorPedidos` | `/api/pedidos` | `PedidoDAO` | `items_pedido`, `pedidos`, `productos` |
+| `ManejadorPedidos` | `/api/pedidos` | `PedidoDAO` | `items_pedido`, `pedidos`, `productos`, `eventos_seguimiento_pedido`, `auditoria_sistema` |
 | `ManejadorProductos` | `/api/productos` (incluye `/{id}/competencia` y `/{id}/moderar`) | `ProductoDAO`, `TiendaVendedorDAO`, `InventarioDAO` | `categorias`, `imagenes_producto`, `productos`, `perfiles_vendedor` |
 | `ManejadorResenas` | `/api/resenas` | `ResenasDAO` | `resenas`, `usuarios` |
+| `ManejadorRetazos` | `/api/retazos` (alias `/api/remnants`) | `RetazoDAO` | `retazos`, `productos`, `rollos_textil` |
 | `ManejadorSalud` | `/health/live`, `/health/ready`, `/api/salud` | — | — |
 | `ManejadorSeccionesInicio` | `/api/secciones-inicio` | `SeccionesInicioDAO` | `secciones_inicio` |
 | `ManejadorSoporte` | `/api/soporte` | `SoporteDAO` | `reportes_errores`, `tickets_soporte` |
@@ -406,6 +423,7 @@ classDiagram
     ManejadorBase <|-- ManejadorInventario
     ManejadorBase <|-- ManejadorPedidos
     ManejadorBase <|-- ManejadorProductos
+    ManejadorBase <|-- ManejadorRetazos
     ManejadorBase <|-- ManejadorResenas
     ManejadorBase <|-- ManejadorSalud
     ManejadorBase <|-- ManejadorSeccionesInicio
