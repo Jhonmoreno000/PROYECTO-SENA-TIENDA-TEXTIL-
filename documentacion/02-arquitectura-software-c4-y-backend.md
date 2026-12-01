@@ -26,8 +26,9 @@ La distribucion fisica del codigo fuente en `tienda digital de telas/backend-jav
 src/
  |
  +-- dominio/
- |    +-- modelos/                    # 22 Entidades puras y objetos de valor
+ |    +-- modelos/                    # 23 Entidades puras y objetos de valor
  |    |    +-- RolloTextil.java       # Trazabilidad por rollo fisico y tintoreria
+ |    |    +-- Retazo.java            # Sobrante de menos de 1 m con precio de liquidacion
  |    |    +-- Producto.java          # Ficha tecnica textil, VIP y moderacion
  |    |    +-- Usuario.java           # Cuenta de usuario con rol RBAC, estado y tasa_comision
  |    |    +-- PerfilVendedor.java    # Perfil de tienda tipo red social (portada, avatar, bio, politicas)
@@ -74,15 +75,16 @@ src/
  |    +-- seguridad/
  |    |    +-- TokenSesion.java       # Emision y validacion de tokens HMAC-SHA256
  |    |    +-- VerificadorIdentidadSSOHttp.java # Verificacion Google / Microsoft Identity
- |    +-- persistencia/jdbc/          # 12 DAO, JdbcRepositorioUsuarioImpl y 2 migradores de esquema
+ |    +-- persistencia/jdbc/          # 13 DAO, JdbcRepositorioUsuarioImpl y 2 migradores de esquema
  |    |    +-- JdbcRepositorioUsuarioImpl.java # Implementacion del contrato RepositorioUsuario
  |    |    +-- ProductoDAO.java                # Catalogo, fichas textiles y comparador de competencia
  |    |    +-- TiendaVendedorDAO.java          # Perfiles de tienda, resenas de vendedor y alertas reales
  |    |    +-- PedidoDAO.java                  # Pedidos con SELECT FOR UPDATE y division por vendedor (POST /api/pedidos)
  |    |    +-- InventarioDAO.java              # Rollos, lotes, mermas y reportes reales
+ |    |    +-- RetazoDAO.java                  # Catalogo de retazos, registro manual y cambio de estado
  |    |    +-- PagoWompiDAO.java               # Idempotencia y auditoria de eventos Wompi
  |    |    +-- MigradorEsquemaMarketplace.java # Idempotent DDL de tablas/columnas marketplace
- |    |    +-- MigradorEsquemaPagos.java       # Idempotent DDL de tablas de pagos y direcciones
+ |    |    +-- MigradorEsquemaPagos.java       # Idempotent DDL de pagos, direcciones, seguimiento y tabla retazos
  |    |    +-- CarritoDAO.java                 # Persistencia de items de carrito por usuario
  |    |    +-- CuponDAO.java                   # Validacion de codigos promocionales
  |    |    +-- SoporteDAO.java                 # Administracion de tickets y reportes de fallo
@@ -92,7 +94,7 @@ src/
  |    |    +-- ConfiguracionDAO.java           # Parametros globales del sistema
  |    +-- api/
  |         +-- ServidorApi.java       # Servidor HTTP central (Java 21 HttpServer), enrutamiento y DI manual
- |         +-- manejadores/           # ManejadorBase + 17 controladores REST (rutas en espanol con alias en ingles)
+ |         +-- manejadores/           # ManejadorBase + 18 controladores REST (rutas en espanol con alias en ingles)
  |              +-- ManejadorBase.java              # Limite de peticiones, CORS, Correlation-ID, tamano de cuerpo e identidad del token
  |              +-- ManejadorAutenticacion.java     # /api/iniciar-sesion, /api/registro, /api/autenticacion/sso
  |              +-- ManejadorProductos.java         # /api/productos, /competencia, /moderar (precios protegidos)
@@ -103,9 +105,10 @@ src/
  |              +-- ManejadorCarrito.java           # /api/carrito
  |              +-- ManejadorCupones.java           # /api/cupones
  |              +-- ManejadorInventario.java        # /api/inventario/* (lotes, rollos, mermas, corte, etiqueta, notificaciones)
+ |              +-- ManejadorRetazos.java           # /api/retazos (alias /api/remnants)
  |              +-- ManejadorUsuarios.java          # /api/usuarios, direcciones, rol y estado
  |              +-- ManejadorSoporte.java           # /api/soporte/tickets, /api/soporte/errores
- |              +-- ManejadorResenas.java           # /api/resenas (sin validacion de rol en el backend)
+ |              +-- ManejadorResenas.java           # /api/resenas (publicar exige sesion)
  |              +-- ManejadorCarrusel.java          # /api/carrusel
  |              +-- ManejadorSeccionesInicio.java   # /api/secciones-inicio
  |              +-- ManejadorConfiguracion.java     # /api/configuracion
@@ -194,7 +197,7 @@ flowchart TD
 
     subgraph CapaPersistencia ["3. Capa de Almacenamiento y Datos"]
         direction LR
-        postgresDb[("Base de Datos Relacional<br/><b>[PostgreSQL 17]</b><br/>32 tablas normalizadas en 3FN y 31 FKs,<br/>transacciones ACID y bloqueos SELECT FOR UPDATE.<br/><i>Puerto 5432</i>")]:::dbStyle
+        postgresDb[("Base de Datos Relacional<br/><b>[PostgreSQL 17]</b><br/>34 tablas normalizadas en 3FN y 38 FKs,<br/>transacciones ACID y bloqueos SELECT FOR UPDATE.<br/><i>Puerto 5432</i>")]:::dbStyle
         volumenUploads[("Almacenamiento Multimedia<br/><b>[Volumen Persistente Docker]</b><br/>Persistencia en disco de imágenes de telas y recibos.<br/><i>Ruta: /app/uploads</i>")]:::dbStyle
     end
 
@@ -255,7 +258,7 @@ flowchart TD
         ServicioFac["ServicioFactura<br/>• generarFacturaXmlSimulada()"]:::appStyle
     end
 
-    subgraph CapaDominio ["3. Capa de Dominio (22 Entidades Puras)"]
+    subgraph CapaDominio ["3. Capa de Dominio (23 Entidades Puras)"]
         direction LR
         Rollo["RolloTextil & LoteInventario<br/>(codigo, metros, lote_tintoreria)"]:::domainStyle
         Producto["Producto & PerfilVendedor<br/>(precio, ancho, peso, stock, tienda)"]:::domainStyle
@@ -263,7 +266,7 @@ flowchart TD
         Merma["EventoMerma & AlertaVendedor<br/>(mermas, stock_bajo, vip_recomendado)"]:::domainStyle
     end
 
-    subgraph CapaPersistencia ["4. Capa de Persistencia (12 DAO y pool propio)"]
+    subgraph CapaPersistencia ["4. Capa de Persistencia (13 DAO y pool propio)"]
         direction LR
         RepoUsuario["JdbcRepositorioUsuarioImpl<br/>(Cuentas RBAC)"]:::daoStyle
         ProductoDAO["ProductoDAO<br/>(Fichas Textiles y Competencia)"]:::daoStyle
@@ -275,7 +278,7 @@ flowchart TD
     end
 
     subgraph MotorPostgres ["5. Base de Datos"]
-        PostgresDB[("PostgreSQL 17<br/>32 Tablas 3FN · 31 FKs · SELECT FOR UPDATE")]:::dbStyle
+        PostgresDB[("PostgreSQL 17<br/>34 Tablas 3FN · 38 FKs · SELECT FOR UPDATE")]:::dbStyle
     end
 
     %% Invocaciones entre capas
@@ -341,7 +344,7 @@ flowchart TD
             direction TB
             contBackend["Contenedor: backend-java<br/><b>[Eclipse Temurin JRE/JDK 21]</b><br/>Vanilla Java 21 HttpServer (Pool escalable mín. 32 Hilos)<br/>Clean Architecture, Marketplace, motor textil y PBKDF2.<br/><i>Puerto Expuesto al Host: 8081:8081</i>"]:::containerNode
 
-            contPostgres[("Contenedor: postgres<br/><b>[postgres:17]</b><br/>32 tablas relacionales 3FN y 31 FKs, transacciones ACID,<br/>bloqueos pesimistas SELECT FOR UPDATE e índices B-Tree.<br/><i>Puerto Interno: 5432 (Sin exposición externa)</i>")]:::dbNode
+            contPostgres[("Contenedor: postgres<br/><b>[postgres:17]</b><br/>34 tablas relacionales 3FN y 38 FKs, transacciones ACID,<br/>bloqueos pesimistas SELECT FOR UPDATE e índices B-Tree.<br/><i>Puerto Interno: 5432 (Sin exposición externa)</i>")]:::dbNode
         end
 
         subgraph AlmacenamientoPersistente ["Volúmenes Persistentes de Host"]
@@ -590,7 +593,7 @@ sequenceDiagram
 
 ## 6. Catalogo General de Endpoints de la API REST
 
-El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS para integracion con el cliente web y movil. Cada ruta en español tiene un alias en inglés que llega al mismo manejador (`/api/productos` y `/api/products`, `/api/pedidos` y `/api/orders`, `/api/tiendas` y `/api/stores`, etc.). La tabla usa los nombres en español, que son los que llama el frontend. Revisada contra `ServidorApi` y los manejadores el 29/11/2026.
+El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS para integracion con el cliente web y movil. Cada ruta en español tiene un alias en inglés que llega al mismo manejador (`/api/productos` y `/api/products`, `/api/pedidos` y `/api/orders`, `/api/tiendas` y `/api/stores`, etc.). La tabla usa los nombres en español, que son los que llama el frontend. Revisada contra `ServidorApi`, los manejadores y la API en ejecución el 30/11/2026 (commit `d5175f2`).
 
 | Metodo | Ruta | Descripcion | Control de acceso | Codigos de Respuesta |
 | :---: | :--- | :--- | :--- | :---: |
@@ -615,26 +618,29 @@ El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS 
 | `GET` | `/api/pedidos`, `/api/pedidos/{id}` | Pedidos filtrados por rol (ver anexo) | Token; el detalle solo para el cliente, el vendedor del pedido o el administrador | 200, 401, 403, 404 |
 | `POST` | `/api/pedidos` | Creacion del pedido con bloqueo pesimista del stock y division por vendedor (`grupo_checkout`); rechaza datos de tarjeta. **El checkout de la tienda no lo usa** | Token de cliente | 201, 400, 401, 403, 500 |
 | `PUT` | `/api/pedidos/{id}`, `/api/pedidos/{id}/estado` | Cambio de estado, numero de guia y notas | Token de vendedor o administrador | 200, 400, 401, 403 |
-| `GET/POST/PUT/DELETE` | `/api/carrito` | Carrito por usuario (`?userId=`); `DELETE /api/carrito/vaciar/{id}` lo vacia | Sin validacion de rol | 200, 400 |
+| `GET/POST/PUT/DELETE` | `/api/carrito` | Carrito por usuario (`?userId=`); `DELETE /api/carrito/vaciar/{id}` lo vacia | Token (401 sin sesion) | 200, 400, 401, 403 |
 | `GET/POST` | `/api/cupones` | Listado y creacion de cupones | Crear: solo administrador | 200, 201, 400, 403 |
 | `PUT` | `/api/cupones/{id}/activar`, `/api/cupones/{id}/desactivar` | Activacion y desactivacion | Solo administrador | 200, 403 |
 | `POST` | `/api/pagos/intencion` | Crea el pedido `pending` con el total calculado en el backend (es lo que usa el checkout) | Token de cliente (401 sin token, 403 con otro rol) | 200, 400, 401, 403 |
-| `POST` | `/api/pagos/confirmar` | Confirmacion del pago simulado. **Hoy responde 400** (ver «Flujo de Pago Vigente») | Token de cliente | 200, 400, 401, 403, 404 |
+| `POST` | `/api/pagos/confirmar` | Confirmacion del pago: para Wompi exige un ID de transaccion y lo verifica en la API de Wompi (referencia y monto); contraentrega, transferencia, Nequi, Daviplata y Bre-B quedan pendientes. **Hoy responde 400** (ver «Flujo de Pago Vigente») | Token del cliente dueño del pedido | 200, 400, 401, 402, 403, 404 |
 | `GET` | `/api/pagos/configuracion`, `/api/pagos/estado?referencia=` | Configuracion publica y estado de una transaccion (**el estado hoy responde 404** por un error SQL) | Publica | 200, 400, 404 |
-| `POST` | `/api/pagos/webhook` | Webhook de Wompi con verificacion de firma e idempotencia | Firma HMAC | 200, 400, 401 |
-| `GET` | `/api/facturas`, `/api/facturas/{id}` | Listado de facturas y PDF con CUFE generado con PDFBox | **Sin validacion** (cualquiera descarga una factura por su numero) | 200, 404 |
-| `GET/POST/PUT` | `/api/soporte/tickets`, `/api/soporte/errores` | Tickets de soporte y reportes de fallo | Sin validacion de rol | 200, 201, 400 |
-| `GET/POST` | `/api/resenas` | Reseñas de un producto (`?productId=`); una por usuario y producto | Sin validacion de rol en el backend (el frontend solo deja escribir a clientes) | 200, 201, 400, 409 |
+| `POST` | `/api/pagos/webhook` | Webhook de Wompi con verificacion de firma e idempotencia; si aprueba el pago, descuenta el stock | Firma SHA-256 con `WOMPI_EVENTS_SECRET`. **Sin ese secreto y con `WOMPI_ENV=sandbox`, acepta eventos sin firma** | 200, 400, 401 |
+| `GET` | `/api/facturas`, `/api/facturas/{id}` | Listado de facturas y PDF con CUFE generado con PDFBox | Token. Listado: solo administrador. PDF: el cliente del pedido, el administrador o **cualquier** vendedor | 200, 401, 403, 404 |
+| `GET/POST/PUT` | `/api/soporte/tickets`, `/api/soporte/errores` | Tickets de soporte y reportes de fallo | Token (401 sin sesion) | 200, 201, 400, 401, 403 |
+| `GET/POST` | `/api/resenas` | Reseñas de un producto (`?productId=`); una por usuario y producto | GET publica; POST con token (401 sin sesion) | 200, 201, 400, 401, 409 |
+| `GET` | `/api/retazos`, `/api/retazos/{id}` | Retazos disponibles (o todos con `?todos=true`) y detalle | Publica | 200, 404 |
+| `POST/PUT` | `/api/retazos`, `/api/retazos/{id}` | Registro manual de un retazo y cambio de estado o precio | Token de vendedor o administrador | 200, 201, 400, 403 |
 | `GET` | `/api/inventario/lotes`, `/rollos`, `/mermas`, `/umbrales`, `/etiqueta` | Lotes, rollos, mermas, umbrales y etiqueta de bodega (HTML o SVG) | Publica | 200, 404 |
 | `POST/PUT` | `/api/inventario/lotes`, `/rollos`, `/mermas`, `/corte` | Altas y ajustes de inventario y corte de rollos con `ServicioCorteTextil` | Token del vendedor dueño; el administrador recibe 403 (control antifraude) | 200, 400, 401, 403, 404 |
 | `PUT` | `/api/inventario/umbrales`, `/api/banner` | Umbrales globales de stock y banner | Solo administrador | 200, 401, 403 |
 | `POST` | `/api/inventario/notificar-stock`, `/api/inventario/enviar-reporte-mermas` | Alertas `stock_bajo` y `reporte_mermas` al vendedor | Solo administrador | 200, 401, 403 |
 | `GET` | `/api/metricas/*`, `/api/actividad` | Metricas del panel y actividad reciente | Publica (registrar actividad exige token) | 200, 401 |
-| `GET/POST/PUT/DELETE` | `/api/carrusel`, `/api/secciones-inicio`, `/api/configuracion` | Contenido editable del inicio y parametros de la tienda | Sin validacion de rol | 200, 400, 404 |
+| `GET` | `/api/auditoria` | Bitacora de `auditoria_sistema` (actor, rol, accion, recurso, IP); la usa `/admin/pedidos` | **Publica** (defecto BUG-SEC-08: deberia ser solo administrador) | 200 |
+| `GET/POST/PUT/DELETE` | `/api/carrusel`, `/api/secciones-inicio`, `/api/configuracion` | Contenido editable del inicio y parametros de la tienda | GET publica; escrituras con token (401 sin sesion) | 200, 400, 401, 403, 404 |
 | `GET` | `/health/live`, `/health/ready` (alias `/api/salud`, `/api/health`) | Sondas de vida y de conexion a PostgreSQL | Publica | 200, 503 |
 | `GET` | `/uploads/*` | Imagenes subidas (bloquea rutas fuera de la carpeta) | Publica | 200, 403, 404 |
 
-> **Nota:** validan el token los manejadores de usuarios, productos, tiendas, pedidos, pagos, cupones e inventario (este ultimo solo en las escrituras). Carrito, facturas, soporte, reseñas, carrusel, secciones del inicio y configuracion no validan rol. Ver el anexo «Estado real de los controles» del documento 05.
+> **Nota:** desde el 30/11/2026 todas las escrituras y los datos personales exigen token (`401` sin sesion). Siguen publicas las lecturas del catalogo, las tiendas, los retazos, el contenido del inicio, la configuracion, el inventario y las metricas. Ver el anexo «Estado real de los controles» del documento 05.
 
 
 ---
@@ -650,7 +656,7 @@ El controlador `ManejadorPedidos` y el componente de persistencia `PedidoDAO` ap
 ### Evolución de Plataforma a OpenJDK 21 LTS y Persistencia Directa PostgreSQL
 
 - **Runtime Backend:** El servidor HTTP nativo (`com.sun.net.httpserver.HttpServer`) y el contenedor Docker multi-etapa operan sobre **Eclipse Temurin OpenJDK 21 LTS**.
-- **Esquema al arrancar:** `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` agregan columnas de pagos y crean `perfiles_vendedor`, `resenas_vendedor` y `alertas_vendedor` de forma idempotente. Esas tres tablas no están en `01_esquema_espanol.sql` (defecto abierto, ver documento 06).
+- **Esquema al arrancar:** `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` agregan columnas de pagos y seguimiento, y crean de forma idempotente las tablas que falten (entre ellas `retazos`, que no está en `01_esquema_espanol.sql`).
 
 ### Canal en Tiempo Real con WebSocket (puerto 8082)
 
@@ -667,21 +673,23 @@ Ademas de la API REST del puerto 8081, el backend levanta un servidor WebSocket 
 
 Clases del paquete: `ServidorWebSocket` (acepta conexiones y transmite), `ClienteWebSocket` (una conexion) y `MensajeWebSocket` (tipo y datos del evento). La suite `PruebasWebSocket` cubre el canal.
 
-### Flujo de Pago Vigente (simulado)
+### Flujo de Pago Vigente
 
 El checkout de la tienda (`Pago.jsx` → `Payment.jsx`) exige sesion con rol **cliente** (`ProtectedRoute` estricto en el frontend y 401/403 en el backend) y usa `ManejadorPagosWompi` y `PagoWompiDAO`:
 
-1. `POST /api/pagos/intencion`: el backend toma el usuario del token, rechaza telas exclusivas si el cliente no es VIP, recalcula el total con los precios de la base de datos, valida el stock con `SELECT … FOR SHARE` (no lo descuenta), crea **un solo** pedido en estado `pending` (sin `grupo_checkout` ni comision, con un unico `vendedor_id`) y devuelve la referencia. El stock se descuenta despues, al aprobar el pago (`procesarTransaccionWompi`: bloquea el pedido con `FOR UPDATE` y aplica `GREATEST(0, stock - metros)`).
-2. El frontend presenta seis opciones: Wompi, Mercado Pago, Nequi / Daviplata / Bre-B, ePayco, tarjeta y PSE / contraentrega. **Ningun medio se conecta a una pasarela real**: el pago se aprueba en el navegador.
-3. `POST /api/pagos/confirmar`: esta disenado para marcar el pedido como `paid` y descontar el stock.
+1. `POST /api/pagos/intencion`: el backend toma el usuario del token, rechaza telas exclusivas si el cliente no es VIP, recalcula el total con los precios de la base de datos, valida el stock con `SELECT … FOR SHARE` (no lo descuenta; los retazos se bloquean con `FOR UPDATE`), crea **un solo** pedido en estado `pending` (sin `grupo_checkout` ni comision, con un unico `vendedor_id`) y devuelve la referencia y la firma de integridad.
+2. El frontend presenta las opciones Wompi, Mercado Pago, Nequi / Daviplata / Bre-B, ePayco, tarjeta y PSE / contraentrega en una **pasarela simulada** (`ModalPasarelaInteractiva`). No abre el widget real de Wompi (`abrirWidgetWompi` existe en `servicioWompi.js`, pero `Payment.jsx` no lo usa) y genera IDs de transaccion como `TX-…`.
+3. `POST /api/pagos/confirmar`: desde el 30/11/2026 no confia en el estado que envia el navegador. Para Wompi exige un ID de transaccion real y lo consulta en `https://sandbox.wompi.co/v1/transactions/{id}` (o produccion) comprobando referencia y monto; contraentrega, transferencia, Nequi, Daviplata y Bre-B quedan `pending` hasta una confirmacion manual.
+4. `POST /api/pagos/webhook`: cuando Wompi notifica una transaccion `APPROVED`, bloquea el pedido con `FOR UPDATE`, lo marca `paid` y descuenta el stock. Es idempotente (`eventos_pago_wompi`).
 
-> **Defectos conocidos (verificados el 29/11/2026 en `5240f32`):**
-> - La confirmacion falla siempre. La referencia tiene el formato `DD-<marca de tiempo de 13 digitos>-XXXX`, y el filtro `ServicioAutenticacion.contieneDatosTarjetaSensibles` (expresion `.*\b(?:\d[ -]*?){13,19}\b.*`) la confunde con un numero de tarjeta. El endpoint responde `400` *"Rechazado por seguridad PCI-DSS"*, el pedido queda con `estado = pending`, `estado_pago = pending` y `metodo_pago = 'wompi'`, y el frontend muestra igual *"¡Pago Aprobado y Pedido Confirmado!"* porque no revisa la respuesta.
-> - Como el pago nunca se confirma, **el stock no baja** y ningun cliente alcanza el nivel VIP (cuenta solo pedidos pagados).
+> **Defectos conocidos (verificados el 30/11/2026 en `d5175f2`):**
+> - La confirmacion falla siempre. La referencia tiene el formato `DD-<marca de tiempo de 13 digitos>-XXXX`, y el filtro `ServicioAutenticacion.contieneDatosTarjetaSensibles` (expresion `.*\b(?:\d[ -]*?){13,19}\b.*`) la confunde con un numero de tarjeta. El endpoint responde `400` *"Rechazado por seguridad PCI-DSS"*, el pedido queda `pending` y el frontend muestra igual *"¡Pago Aprobado y Pedido Confirmado!"* porque no revisa la respuesta.
+> - Aunque se corrija el filtro, la pasarela simulada envia IDs `TX-…` que el backend rechaza: hay que abrir el widget real de Wompi para que los pagos se aprueben.
+> - Sin `WOMPI_EVENTS_SECRET` y con `WOMPI_ENV=sandbox` (valores de `.env.example`), el webhook acepta eventos sin firma: cualquiera puede marcar un pedido como pagado.
 > - `GET /api/pagos/estado` responde `404` en todos los casos: en `PagoWompiDAO.consultarPedidoPorReferencia` la clausula `FILTER (WHERE ...)` quedo dentro de `json_agg(...)` y PostgreSQL devuelve un error de sintaxis.
 > - **La division por vendedor no ocurre en el checkout:** esta implementada en `PedidoDAO` (`POST /api/pedidos`), que ninguna pantalla llama. Los paneles calculan la comision del 10 % sobre el total en el navegador, incluyendo pedidos pendientes.
 
-Pendiente: corregir el filtro PCI para que no revise la referencia, mover el `FILTER` fuera de `json_agg`, mostrar el error en el frontend cuando la confirmacion falle y hacer que el checkout use la division por vendedor de `PedidoDAO`. Mercado Pago y ePayco aparecen en la interfaz, pero no tienen integracion en el backend. El backend conserva el receptor de eventos de Wompi, pero el frontend no abre el widget de Wompi.
+Pendiente: corregir el filtro PCI para que no revise la referencia, abrir el widget de Wompi desde `Payment.jsx`, exigir `WOMPI_EVENTS_SECRET` tambien en sandbox, mover el `FILTER` fuera de `json_agg`, mostrar el error en el frontend cuando la confirmacion falle y hacer que el checkout use la division por vendedor de `PedidoDAO`. Mercado Pago y ePayco aparecen en la interfaz, pero no tienen integracion en el backend.
 
 ### Persistencia de Usuarios
 

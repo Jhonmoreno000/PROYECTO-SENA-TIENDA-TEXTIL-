@@ -23,7 +23,7 @@ El modelo relacional traduce los requerimientos del negocio textil a un conjunto
 
 ### 2.1. Diagrama Gráfico Vectorial del Modelo Relacional
 
-A continuación se presenta el **esquema gráfico completo** de las 32 tablas relacionales (31 llaves foráneas), agrupadas por módulo. Las 3 tablas del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) no están en `01_esquema_espanol.sql`: las crea `MigradorEsquemaMarketplace` al arrancar el backend.
+A continuación se presenta el **esquema gráfico completo** de las 34 tablas relacionales (38 llaves foráneas), agrupadas por módulo. 33 están en `01_esquema_espanol.sql`; `retazos` la crean `MigradorEsquemaPagos` al arrancar el backend y el script `03_migracion_retazos_y_precision.sql`.
 
 ![Modelo Relacional de Base de Datos - D&D Textil](diagramas/der_simple.svg)
 
@@ -66,13 +66,13 @@ En la notación relacional estándar (Codd / Date), cada entidad o tabla se defi
    `CATEGORIAS_CUPON(`<u>`id`</u>, `cupon_id` [FK &rarr; `CUPONES.id`], `categoria_id` [FK &rarr; `CATEGORIAS.id`])
 
 11. **`PEDIDOS`**  
-   `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `documento_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `referencia_pago` [UK], `monto_centavos`, `moneda`, `wompi_transaccion_id`, `pagado_en`, `numero_guia`, `grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`, `notas`, `creado_en`, `actualizado_en`)
+   `PEDIDOS(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `vendedor_id` [FK &rarr; `USUARIOS.id`], `nombre_cliente`, `correo_cliente`, `telefono_cliente`, `documento_cliente`, `direccion_envio`, `ciudad_envio`, `departamento_envio`, `monto_total`, `subtotal`, `monto_impuesto`, `costo_envio`, `monto_descuento`, `codigo_cupon`, `estado`, `metodo_pago`, `estado_pago`, `referencia_pago` [UK], `monto_centavos`, `moneda`, `wompi_transaccion_id`, `pagado_en`, `transportadora`, `numero_guia`, `grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`, `notas`, `creado_en`, `actualizado_en`)
 
 12. **`ITEMS_PEDIDO`**  
-   `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `precio_por_metro`, `subtotal`)
+   `ITEMS_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `retazo_id` [FK &rarr; `RETAZOS.id`], `rollo_id` [FK &rarr; `ROLLOS_TEXTIL.id`], `tipo_item`, `cantidad`, `precio_por_metro`, `subtotal`)
 
 13. **`ITEMS_CARRITO`**  
-   `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `cantidad`, `agregado_en`, `actualizado_en`)
+   `ITEMS_CARRITO(`<u>`id`</u>, `usuario_id` [FK &rarr; `USUARIOS.id`], `producto_id` [FK &rarr; `PRODUCTOS.id`], `retazo_id` [FK &rarr; `RETAZOS.id`], `tipo_item`, `cantidad`, `agregado_en`, `actualizado_en`)
 
 14. **`RESENAS`**  
    `RESENAS(`<u>`id`</u>, `producto_id` [FK &rarr; `PRODUCTOS.id`], `usuario_id` [FK &rarr; `USUARIOS.id`], `calificacion`, `comentario`, `creado_en`)
@@ -131,17 +131,23 @@ En la notación relacional estándar (Codd / Date), cada entidad o tabla se defi
 32. **`AUDITORIA_SISTEMA`**  
    `AUDITORIA_SISTEMA(`<u>`id`</u>, `usuario_id`, `rol`, `accion`, `recurso`, `ip_origen`, `detalles`, `fecha_creacion`)
 
+33. **`EVENTOS_SEGUIMIENTO_PEDIDO`**  
+   `EVENTOS_SEGUIMIENTO_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `estado`, `titulo`, `descripcion`, `ubicacion`, `responsable`, `codigo_rollo`, `transportadora`, `numero_guia`, `creado_en`)
+
+34. **`RETAZOS`**  
+   `RETAZOS(`<u>`id`</u>, `codigo_retazo` [UK], `producto_id` [FK &rarr; `PRODUCTOS.id`], `rollo_id` [FK &rarr; `ROLLOS_TEXTIL.id`], `largo_metros`, `ancho_metros`, `precio_original`, `precio_liquidacion`, `porcentaje_descuento`, `estado`, `lote_tintoreria`, `ubicacion_bodega`, `notas`, `pedido_id` [FK &rarr; `PEDIDOS.id`], `creado_en`, `vendido_en`, `actualizado_en`)
+
 ---
 
 ### 2.3. Diagrama Entidad-Relación (DER)
 
-El DER completo (32 tablas, 31 relaciones, cardinalidades y regla `ON DELETE` de cada llave foránea) está en el [documento 08](08-modelo-entidad-relacion.md), con versión Mermaid que GitHub dibuja directamente.
+El DER completo (34 tablas, 38 relaciones, cardinalidades y regla `ON DELETE` de cada llave foránea) está en el [documento 08](08-modelo-entidad-relacion.md), con versión Mermaid que GitHub dibuja directamente.
 
 ---
 
 ## 3. Diccionario de Datos Exhaustivo
 
-Generado desde `01_esquema_espanol.sql` y `MigradorEsquemaMarketplace` y comprobado contra la base en ejecución el 29/11/2026.
+Generado desde `01_esquema_espanol.sql`, `03_migracion_retazos_y_precision.sql` y los migradores del backend, y comprobado contra la base en ejecución el 30/11/2026 (commit `d5175f2`).
 
 ### 3.1. Tabla: `usuarios`
 
@@ -363,6 +369,11 @@ Telas y metros de cada pedido.
 | `cantidad` | `NUMERIC(10,2)` | NO | - | - | Metros (o unidades) solicitados. |
 | `precio_por_metro` | `NUMERIC(12,2)` | NO | - | - | Precio por metro al momento de la compra. |
 | `subtotal` | `NUMERIC(12,2)` | NO | - | - | Subtotal antes de impuestos. |
+| `tipo_item` | `VARCHAR(20)` | SI | - | `'TELA'` | `TELA` (venta por metro) o `RETAZO` (precio cerrado). |
+| `retazo_id` | `INTEGER` | SI | **FK** | - | Retazo vendido. Referencia a `retazos(id)` (`ON DELETE SET NULL`). |
+| `rollo_id` | `INTEGER` | SI | **FK** | - | Rollo del que se cortó la tela. Referencia a `rollos_textil(id)` (`ON DELETE SET NULL`). |
+
+Las tres últimas columnas las agregan `03_migracion_retazos_y_precision.sql` y `MigradorEsquemaPagos`.
 
 ### 3.13. Tabla: `items_carrito`
 
@@ -374,6 +385,8 @@ Carrito guardado en el servidor por usuario.
 | `usuario_id` | `INTEGER` | NO | **FK** | - | Usuario relacionado. Referencia a `usuarios(id)` (`ON DELETE CASCADE`). |
 | `producto_id` | `INTEGER` | NO | **FK** | - | Tela relacionada. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
 | `cantidad` | `NUMERIC(10,2)` | NO | CHECK | `1.00` | Metros (o unidades) solicitados. Regla: `cantidad > 0`. |
+| `tipo_item` | `VARCHAR(20)` | SI | - | `'TELA'` | `TELA` o `RETAZO`. Columna agregada por el script `03` y el migrador. |
+| `retazo_id` | `INTEGER` | SI | **FK** | - | Retazo en el carrito. Referencia a `retazos(id)` (`ON DELETE SET NULL`). Columna agregada por el script `03` y el migrador. |
 | `agregado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora en que se agregó. |
 | `actualizado_en` | `TIMESTAMP` | SI | - | - | Fecha y hora de la última modificación. |
 
@@ -670,6 +683,48 @@ Bitácora de auditoría de acciones sensibles (quién, qué recurso, desde qué 
 | `detalles` | `TEXT` | SI | - | - | Detalle de la acción. |
 | `fecha_creacion` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora de la acción. |
 
+### 3.33. Tabla: `eventos_seguimiento_pedido`
+
+Hitos del envío de cada pedido (corte, empaque, despacho, entrega), con transportadora y guía. La usan el rastreo del cliente, la gestión de pedidos del vendedor y el seguimiento global del administrador.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `pedido_id` | `INTEGER` | NO | **FK** | - | Pedido relacionado. Referencia a `pedidos(id)` (`ON DELETE CASCADE`). |
+| `estado` | `VARCHAR(50)` | NO | - | - | Estado del pedido en ese hito. |
+| `titulo` | `VARCHAR(150)` | NO | - | - | Título corto del hito. |
+| `descripcion` | `TEXT` | SI | - | - | Detalle del hito. |
+| `ubicacion` | `VARCHAR(120)` | SI | - | - | Lugar donde ocurrió. |
+| `responsable` | `VARCHAR(120)` | SI | - | - | Persona o área responsable. |
+| `codigo_rollo` | `VARCHAR(50)` | SI | - | - | Rollo del que se cortó la tela. |
+| `transportadora` | `VARCHAR(100)` | SI | - | - | Empresa de transporte. |
+| `numero_guia` | `VARCHAR(100)` | SI | - | - | Número de guía. |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha y hora del hito. |
+
+### 3.34. Tabla: `retazos`
+
+Sobrantes de rollo de menos de 1 m que se venden con precio cerrado. No está en `01_esquema_espanol.sql`: la crean `MigradorEsquemaPagos` al arrancar el backend y `03_migracion_retazos_y_precision.sql`.
+
+| Columna | Tipo | Nulo | Restricción | Por defecto | Descripción |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `id` | `SERIAL` | NO | **PK** | - | Identificador primario autoincremental. |
+| `codigo_retazo` | `VARCHAR(60)` | NO | **UK** | - | Código del retazo (por ejemplo `RET-<código de rollo>`). |
+| `producto_id` | `INTEGER` | NO | **FK** | - | Tela de origen. Referencia a `productos(id)` (`ON DELETE CASCADE`). |
+| `rollo_id` | `INTEGER` | SI | **FK** | - | Rollo de origen. Referencia a `rollos_textil(id)` (`ON DELETE SET NULL`). |
+| `largo_metros` | `NUMERIC(10,2)` | NO | CHECK | - | Largo del retazo. Regla: `largo_metros > 0 AND largo_metros < 1.00`. |
+| `ancho_metros` | `NUMERIC(10,2)` | NO | CHECK | `1.50` | Ancho útil. Regla: `ancho_metros > 0`. |
+| `precio_original` | `NUMERIC(12,2)` | NO | CHECK | - | Precio sin descuento. Regla: `>= 0`. |
+| `precio_liquidacion` | `NUMERIC(12,2)` | NO | CHECK | - | Precio de venta del retazo. Regla: `>= 0`. |
+| `porcentaje_descuento` | `NUMERIC(5,2)` | NO | - | `40.00` | Descuento aplicado. |
+| `estado` | `VARCHAR(30)` | NO | CHECK | `'DISPONIBLE'` | `DISPONIBLE`, `RESERVADO` o `VENDIDO`. |
+| `lote_tintoreria` | `VARCHAR(50)` | SI | - | - | Lote de tintorería del rollo de origen. |
+| `ubicacion_bodega` | `VARCHAR(100)` | SI | - | - | Ubicación física. |
+| `notas` | `TEXT` | SI | - | - | Observaciones. |
+| `pedido_id` | `INTEGER` | SI | **FK** | - | Pedido en que se vendió. Referencia a `pedidos(id)` (`ON DELETE SET NULL`). |
+| `creado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Fecha de registro. |
+| `vendido_en` | `TIMESTAMP` | SI | - | - | Fecha de venta. |
+| `actualizado_en` | `TIMESTAMP` | SI | - | `CURRENT_TIMESTAMP` | Última modificación (la mantiene el trigger `trg_actualizar_fecha_retazos` del script `04`). |
+
 ---
 
 ## 4. Indices de Rendimiento y Optimizacion de Consultas
@@ -701,18 +756,20 @@ Además de las llaves primarias y restricciones `UNIQUE`, el esquema define esto
 | `idx_auditoria_sistema_accion` | `auditoria_sistema` | `accion` |
 | `idx_auditoria_sistema_fecha` | `auditoria_sistema` | `fecha_creacion` |
 
-> Los dos índices de `resenas_vendedor` y `alertas_vendedor` están en `01_esquema_espanol.sql` antes de que exista la tabla; por eso el script falla en una base vacía (ver sección 5).
+> Además, `retazos` tiene `idx_retazos_estado`, `idx_retazos_producto_id` e `idx_retazos_rollo_id`, e `items_pedido` tiene `idx_items_pedido_retazo_id`; los crean el script `03` y `MigradorEsquemaPagos`.
 
 ---
 
 ## 5. Scripts de Inicializacion Oficiales
 
-1. `BASE DE DATOS/01_esquema_espanol.sql`: esquema DDL de 29 tablas, índices y datos base.
-2. `BASE DE DATOS/02_datos_iniciales.sql`: categorías, telas, usuarios de prueba, perfiles de tienda, reseñas, lotes y alertas.
-3. `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` (backend): al arrancar agregan columnas de pagos y crean `perfiles_vendedor`, `resenas_vendedor` y `alertas_vendedor`.
-4. `BASE DE DATOS/README.md`: modelo relacional formal y arquitectura MVC.
+1. `BASE DE DATOS/01_esquema_espanol.sql`: esquema DDL de 33 tablas (incluidas las del marketplace), índices y datos base.
+2. `BASE DE DATOS/02_datos_iniciales.sql`: categorías, telas, usuarios de prueba, perfiles de tienda, reseñas, lotes, alertas y pedidos de ejemplo.
+3. `BASE DE DATOS/03_migracion_retazos_y_precision.sql`: crea `retazos`, agrega `tipo_item`, `retazo_id` y `rollo_id` a los artículos de pedido y de carrito, pasa los metrajes a `NUMERIC(10,2)` y siembra retazos de demostración.
+4. `BASE DE DATOS/04_triggers_procedimientos_vistas.sql`: 3 vistas, 5 triggers, 4 funciones y 2 procedimientos almacenados (ver sección 6.6).
+5. `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` (backend): al arrancar agregan columnas de pagos y de seguimiento, y crean `retazos` si no existe.
+6. `BASE DE DATOS/README.md`: modelo relacional formal y arquitectura MVC.
 
-> **Defecto abierto:** en una base vacía, `01_esquema_espanol.sql` se detiene en los índices de `resenas_vendedor` (la tabla aún no existe) y `02_datos_iniciales.sql` falla en `perfiles_vendedor`. Docker ejecuta los scripts con `ON_ERROR_STOP=1`, así que la base no se inicializa. Arreglo: copiar los tres `CREATE TABLE` del migrador al script SQL, antes de los índices. Procedimiento alterno en el documento 06.
+Los cuatro scripts corren en ese orden sin errores sobre una base vacía (probado el 30/11/2026 con `ON_ERROR_STOP=1`) y son idempotentes. **Docker solo ejecuta `01` y `02`** al crear el volumen; `03` y `04` se aplican aparte (documento 06, sección 8.4).
 
 ---
 
@@ -755,7 +812,7 @@ flowchart TD
     subgraph CONTROLADOR ["2. CAPA CONTROLADOR (Controller - Java 21 HttpServer)"]
         direction TB
         BaseHandler["ManejadorBase<br/>(CORS, Rate Limit 1200 req/min, Correlation-ID, RBAC)"]:::controllerStyle
-        Handlers["18 Manejadores REST Especializados<br/>(ManejadorProductos, ManejadorTiendas, ManejadorPedidos, ManejadorInventario)"]:::controllerStyle
+        Handlers["ManejadorBase + 18 Manejadores REST<br/>(ManejadorProductos, ManejadorTiendas, ManejadorRetazos, ManejadorPedidos, ManejadorInventario)"]:::controllerStyle
         Gson["Transformador JSON<br/>(Google Gson DTOs Bidireccionales)"]:::controllerStyle
         BaseHandler --> Handlers
         Handlers --- Gson
@@ -764,14 +821,14 @@ flowchart TD
     subgraph MODELO ["3. CAPA MODELO (Model - Java Domain + JDBC DAOs)"]
         direction TB
         Domain["22 Entidades de Negocio y 8 Servicios<br/>(Producto, PerfilVendedor, Pedido, ServicioExclusividadVIP, ServicioCorteTextil)"]:::modelStyle
-        DAOs["12 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
+        DAOs["13 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, RetazoDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
         Hikari["Pool de conexiones propio<br/>(Conexion.java, 24 por defecto)"]:::modelStyle
         Domain --> DAOs
         DAOs --> Hikari
     end
 
     subgraph PERSISTENCIA ["4. CAPA DE BASE DE DATOS"]
-        Postgres[("PostgreSQL 17<br/>32 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
+        Postgres[("PostgreSQL 17<br/>34 Tablas Relacionales · 38 FKs · SELECT FOR UPDATE")]:::modelStyle
     end
 
     %% Flujo ordenado de capas
@@ -829,9 +886,21 @@ El **Controlador** actúa como puente intermediario e inteligente entre la Vista
    * `ManejadorCarrito`: Gestiona las adiciones, actualizaciones y vaciado del carrito de compras.
    * `ManejadorSalud`: Expone `/health/live` y `/health/ready` para auditoría y observabilidad en Docker.
 
-### 6.6. Vistas de Base de Datos
+### 6.6. Vistas, Triggers y Procedimientos Almacenados
 
-El esquema **no define vistas SQL** (`information_schema.views` está vacío). Los reportes se arman con consultas en los DAO y en el frontend.
+Los define `04_triggers_procedimientos_vistas.sql`. El backend no los llama: sirven para reportes en SQL y como reglas de integridad dentro de la base.
+
+| Tipo | Nombre | Qué hace |
+| :--- | :--- | :--- |
+| Vista | `v_catalogo_retazos_disponibles` | Retazos con estado `DISPONIBLE`, con el ahorro frente al precio original. |
+| Vista | `v_resumen_ventas_vendedor` | Pedidos pagados, ventas brutas, comisión y ganancia neta por tienda (suma las columnas de comisión guardadas en `pedidos`, que hoy el checkout deja en 0; ver `BUG-MKT-02`). |
+| Vista | `v_inventario_critico` | Telas activas con 10 m o menos, clasificadas como `AGOTADO` (0), `CRITICO` (menos de 5) o `BAJO`. |
+| Trigger | `trg_actualizar_fecha_productos`, `trg_actualizar_fecha_pedidos`, `trg_actualizar_fecha_retazos` | Actualizan `actualizado_en` en cada `UPDATE` (función `fn_actualizar_timestamp`). |
+| Trigger | `trg_validar_stock_no_negativo` | Rechaza un `INSERT` o `UPDATE` que deje `productos.stock` negativo (función `fn_validar_stock_producto`). |
+| Trigger | `trg_auditar_cambio_estado_pedido` | Escribe en `auditoria_sistema` cada cambio de `estado` o `estado_pago` de un pedido (función `fn_auditar_cambio_pedido`). |
+| Función | `fn_precio_con_descuento(precio, descuento)` | Precio neto con descuento. |
+| Procedimiento | `sp_recalcular_metricas_vendedor(vendedor_id)` | Recalcula en `perfiles_vendedor` la calificación promedio, el total de reseñas y los metros vendidos. |
+| Procedimiento | `sp_convertir_sobrante_a_retazo(producto_id, largo, descuento)` | Convierte un sobrante de menos de 1 m en un retazo con precio de liquidación. |
 
 ### 6.7. Ciclo de Vida Transaccional MVC (Ejemplo: Compra y Descuento de Stock)
 

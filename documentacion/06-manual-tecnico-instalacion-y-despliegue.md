@@ -158,7 +158,7 @@ WS_PORT=8082
 CORS_ALLOWED_ORIGIN=*
 SESSION_SECRET=            # vacio = secreto aleatorio por proceso (las sesiones se pierden al reiniciar)
 
-# 5. Wompi (firma de la intencion de pago y verificacion del webhook; el pago sigue siendo simulado)
+# 5. Wompi (firma de la intencion de pago, verificacion de la transaccion y del webhook)
 WOMPI_PUBLIC_KEY=<llave>
 WOMPI_PRIVATE_KEY=<llave>
 WOMPI_INTEGRITY_SECRET=<secreto>
@@ -239,8 +239,10 @@ En estaciones de trabajo para desarrollo local donde no se disponga de Docker, l
    ```bash
    psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/01_esquema_espanol.sql"
    psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/02_datos_iniciales.sql"
+   psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/03_migracion_retazos_y_precision.sql"
+   psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/04_triggers_procedimientos_vistas.sql"
    ```
-   En la versión actual, el primer script muestra `ERROR: relation "resenas_vendedor" does not exist` al llegar a los índices del marketplace y el segundo falla en `perfiles_vendedor`, porque esas tablas solo las crea el backend al arrancar. Mientras no se corrija el script, siga el procedimiento de la sección 8.4.
+   Los cuatro scripts corren sin errores en una base vacía (probado el 30/11/2026 con `ON_ERROR_STOP=1`). `03` crea la tabla `retazos`, pasa los metrajes a `NUMERIC(10,2)` y siembra retazos de demostración; `04` agrega las 3 vistas, los 5 triggers, las 4 funciones y los 2 procedimientos almacenados. Ambos son idempotentes, así que se pueden volver a ejecutar.
 
 ### 5.2. Compilacion y Ejecucion del Backend Java
 1. Ubicarse en la carpeta del backend:
@@ -367,7 +369,7 @@ done
 
 Las suites no necesitan PostgreSQL. Los avisos `SESSION_SECRET no configurado` y `WOMPI_INTEGRITY_SECRET no está configurado` son normales en desarrollo.
 
-### 7.2. Resultado de la última ejecución (29/11/2026, OpenJDK 21, `main` @ `5240f32`)
+### 7.2. Resultado de la última ejecución (30/11/2026, OpenJDK 21, `main` @ `d5175f2`)
 
 | Suite | Pruebas | Resultado |
 | :--- | :---: | :---: |
@@ -381,7 +383,7 @@ Las suites no necesitan PostgreSQL. Los avisos `SESSION_SECRET no configurado` y
 | Frontend (`npm test`, que ejecuta `ejecutar-pruebas-frontend.mjs`) | 46 | 46 aprobadas |
 | **Total** | **113** | **113 aprobadas** |
 
-En la misma fecha, `npm run build` compiló sin errores y `npm run lint` terminó con 0 errores y 826 advertencias.
+En la misma fecha, `npm run build` compiló sin errores y `npm run lint` terminó con 0 errores y 903 advertencias.
 
 Cada suite termina con un resumen como este:
 
@@ -433,67 +435,27 @@ El detalle de cada prueba está en los documentos 07 y 14.
 
 ---
 
-### 8.4. La base de datos no se inicializa (`relation "resenas_vendedor" does not exist`)
+### 8.4. Faltan los retazos de demostración, las vistas o los triggers (instalación con Docker)
 
-- **Síntoma:** en una instalación nueva, el contenedor `ddtextil-db` muestra en `docker compose logs db` el error `relation "resenas_vendedor" does not exist` y la base queda sin datos (o sin `auditoria_sistema`). En una instalación manual, el mismo error aparece al ejecutar `01_esquema_espanol.sql`.
-- **Causa:** `01_esquema_espanol.sql` crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, pero esas tres tablas solo las crea `MigradorEsquemaMarketplace` cuando arranca el backend. PostgreSQL ejecuta los scripts de `docker-entrypoint-initdb.d` con `ON_ERROR_STOP=1`, así que se detiene en el primer error. Con un volumen de Docker ya creado el problema no aparece, porque los scripts no se vuelven a ejecutar.
-- **Solución definitiva (cambio de código):** agregar a `01_esquema_espanol.sql`, justo antes de `CREATE INDEX IF NOT EXISTS idx_resenas_vendedor_id`, las tres tablas del migrador. Se probó el 29/11/2026 en una base vacía con `ON_ERROR_STOP=1`: quedan 32 tablas y los datos de `02_datos_iniciales.sql` cargan completos.
-
-  ```sql
-  CREATE TABLE IF NOT EXISTS perfiles_vendedor (
-      vendedor_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
-      nombre_tienda VARCHAR(120) NOT NULL,
-      slug_tienda VARCHAR(140) UNIQUE,
-      descripcion_bio TEXT,
-      url_avatar TEXT,
-      url_portada TEXT,
-      ciudad VARCHAR(80) DEFAULT 'Bogotá',
-      pais VARCHAR(80) DEFAULT 'Colombia',
-      especialidad VARCHAR(120) DEFAULT 'Textiles de Alta Calidad',
-      verificado BOOLEAN DEFAULT true,
-      politica_envio TEXT DEFAULT 'Despachos nacionales en 24-48 horas hábiles.',
-      calificacion_promedio NUMERIC(3,2) DEFAULT 0.00,
-      total_resenas INTEGER DEFAULT 0,
-      total_ventas_metros NUMERIC(12,2) DEFAULT 0.00,
-      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS resenas_vendedor (
-      id SERIAL PRIMARY KEY,
-      vendedor_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-      usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-      pedido_id INTEGER REFERENCES pedidos(id) ON DELETE SET NULL,
-      calificacion INTEGER NOT NULL CHECK (calificacion >= 1 AND calificacion <= 5),
-      comentario TEXT NOT NULL,
-      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE (vendedor_id, usuario_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS alertas_vendedor (
-      id SERIAL PRIMARY KEY,
-      vendedor_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-      producto_id INTEGER REFERENCES productos(id) ON DELETE CASCADE,
-      tipo_alerta VARCHAR(50) NOT NULL,
-      titulo VARCHAR(200) NOT NULL,
-      mensaje TEXT NOT NULL,
-      sugerencia_accion VARCHAR(60),
-      descuento_sugerido NUMERIC(5,2) DEFAULT 0.00,
-      leida BOOLEAN DEFAULT false,
-      aplicada BOOLEAN DEFAULT false,
-      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-  ```
-
-  Después se debe borrar el volumen para que Docker vuelva a ejecutar los scripts: `docker compose down -v` y `docker compose up -d --build`.
-
-- **Solución temporal (sin cambiar el código):** si la base ya arrancó con el esquema incompleto, deje que el backend arranque una vez (crea las tres tablas) y vuelva a ejecutar los scripts, que son idempotentes:
+- **Síntoma:** después de `docker compose up` con un volumen nuevo, la página `/retazos` no muestra retazos reales de la base, y `information_schema.views` o `pg_trigger` están vacíos.
+- **Causa:** `docker-compose.yml` monta en `docker-entrypoint-initdb.d` solo `01_esquema_espanol.sql` y `02_datos_iniciales.sql`. Los scripts `03_migracion_retazos_y_precision.sql` y `04_triggers_procedimientos_vistas.sql` no se ejecutan. La tabla `retazos` sí existe porque la crea `MigradorEsquemaPagos` al arrancar el backend, pero queda vacía.
+- **Solución:** con los contenedores en marcha, aplicar los dos scripts desde el equipo anfitrión (son idempotentes):
 
   ```bash
-  docker compose exec db psql -U postgres -d tienda_digital_textiles_db -f /docker-entrypoint-initdb.d/01_esquema_espanol.sql
-  docker compose exec db psql -U postgres -d tienda_digital_textiles_db -f /docker-entrypoint-initdb.d/02_datos_iniciales.sql
+  docker compose exec -T db psql -U postgres -d tienda_digital_textiles_db -v ON_ERROR_STOP=1 < "BASE DE DATOS/03_migracion_retazos_y_precision.sql"
+  docker compose exec -T db psql -U postgres -d tienda_digital_textiles_db -v ON_ERROR_STOP=1 < "BASE DE DATOS/04_triggers_procedimientos_vistas.sql"
   ```
 
-  En una instalación manual, el orden es el mismo: ejecutar `01`, arrancar el backend, ejecutar `02` y de nuevo `01` (para crear los índices y `auditoria_sistema`).
+  Para que Docker los aplique solo en cada instalación nueva, se pueden agregar al servicio `db` de `docker-compose.yml`, después de los dos montajes actuales, y recrear el volumen (`docker compose down -v` y `docker compose up -d --build`):
+
+  ```yaml
+      - "./BASE DE DATOS/03_migracion_retazos_y_precision.sql:/docker-entrypoint-initdb.d/03_migracion_retazos_y_precision.sql:ro"
+      - "./BASE DE DATOS/04_triggers_procedimientos_vistas.sql:/docker-entrypoint-initdb.d/04_triggers_procedimientos_vistas.sql:ro"
+  ```
+
+  Comprobación: `docker compose exec db psql -U postgres -d tienda_digital_textiles_db -Atc "select count(*) from information_schema.views where table_schema='public'"` debe responder `3`.
+
+> La falla de instalación desde cero de la versión del 29/11/2026 (`relation "resenas_vendedor" does not exist`) ya no ocurre: desde el 30/11/2026 `01_esquema_espanol.sql` crea `perfiles_vendedor`, `resenas_vendedor` y `alertas_vendedor` antes de sus índices.
 
 ---
 

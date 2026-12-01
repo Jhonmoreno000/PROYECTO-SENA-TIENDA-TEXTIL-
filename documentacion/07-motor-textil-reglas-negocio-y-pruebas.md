@@ -232,7 +232,7 @@ El proyecto incluye en el directorio `pruebas-carga/` un conjunto completo de he
 
 ## 9. Registro Consolidado de Ejecucion y Certificacion de Calidad
 
-Ejecución del **29/11/2026** con OpenJDK 21 sobre el commit `5240f32` de la rama `main`. Este es el resumen que imprime cada suite:
+Ejecución del **30/11/2026** con OpenJDK 21 sobre el commit `d5175f2` de la rama `main`. Este es el resumen que imprime cada suite:
 
 ```text
 PruebasReglasNegocioTextil   Pruebas superadas con éxito: 14   Pruebas fallidas: 0
@@ -249,7 +249,7 @@ Total del proyecto: 113 pruebas automatizadas
 
 `npm run lint` termina con 0 errores (826 avisos) y `npm run build` compila sin errores.
 
-> **Importante:** que todas las suites pasen no significa que la aplicación no tenga fallos. Las suites no recorren el flujo completo de compra contra la base de datos; la prueba manual del 29/11/2026 encontró defectos abiertos en confirmación de pago, consulta de estado, descuento de stock y descarga de facturas, registrados en el [documento 14](14-plan-y-reporte-de-pruebas-iso25010.md).
+> **Importante:** que todas las suites pasen no significa que la aplicación no tenga fallos. Las suites no recorren el flujo completo de compra contra la base de datos; la revisión manual del 30/11/2026 encontró defectos abiertos en la confirmación del pago, la consulta de estado, la verificación del webhook, la división por vendedor y el acceso de los vendedores a las facturas, registrados en el [documento 14](14-plan-y-reporte-de-pruebas-iso25010.md).
 
 Durante la ejecución aparecen avisos que no son fallos: `SESSION_SECRET no configurado` y `WOMPI_INTEGRITY_SECRET no está configurado` (en desarrollo se usan secretos temporales).
 

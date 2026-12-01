@@ -158,7 +158,7 @@ Para eliminar cualquier riesgo de suplantación de identidad o escalamiento hori
 
 ---
 
-## Anexo de Seguridad v3.0: Estado Real de los Controles (revision del 29/11/2026)
+## Anexo de Seguridad v3.0: Estado Real de los Controles (revision del 30/11/2026, commit `d5175f2`)
 
 Esta tabla resume que controles estan implementados y cuales siguen pendientes, segun la revision del codigo de la rama `main`.
 
@@ -168,8 +168,8 @@ Esta tabla resume que controles estan implementados y cuales siguen pendientes, 
 | Token de sesion firmado (12 horas) | Implementado | `TokenSesion` + revalidacion de rol en `ManejadorBase` |
 | Bloqueo tras 5 intentos fallidos | Implementado | `ProtectorFuerzaBruta`, respuesta `429` |
 | Consultas preparadas contra inyeccion SQL | Implementado | Todos los DAO usan `PreparedStatement` |
-| Validacion de rol en la API | Parcial | Validan el token: usuarios, productos, tiendas, pedidos, pagos (`/api/pagos/*`, solo rol `cliente`), cupones e inventario (solo escrituras: lotes, rollos, mermas y corte exigen al vendedor propietario; umbrales, banner, `notificar-stock` y `enviar-reporte-mermas` exigen administrador). Aun **no** validan: carrito, facturas, soporte, resenas, carrusel, secciones del inicio y configuracion |
+| Validacion de rol en la API | Implementado | Desde el 30/11/2026 todas las escrituras y los datos personales exigen token (`401` sin sesion): usuarios, pedidos, pagos (solo rol `cliente`), carrito, facturas, soporte, reseñas, cupones, carrusel, secciones del inicio, configuracion e inventario (lotes, rollos, mermas y corte solo para el vendedor propietario). Siguen publicas las lecturas del catalogo, tiendas, retazos, contenido del inicio, inventario y metricas |
 | Compra solo para clientes | Implementado | `/checkout`, `/pago` y `/confirmacion` usan `ProtectedRoute` estricto y el backend responde `401` sin token y `403` con otro rol |
-| Verificacion del pago | Pendiente | El pago es simulado: `/api/pagos/confirmar` acepta el estado que envia el navegador. Ademas, hoy la confirmacion responde `400` porque el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta, y el pedido queda `pending` (verificado el 29/11/2026). La consulta `GET /api/pagos/estado?referencia=...` responde `404` (error SQL en `consultarPedidoPorReferencia`) y el stock no se descuenta |
-| Acceso a facturas | Pendiente | `GET /api/facturas/{id}` entrega el PDF de cualquier pedido sin sesion (verificado de nuevo el 29/11/2026 con `curl`: responde `200` sin token): basta con cambiar el numero para ver datos de otro cliente |
+| Verificacion del pago | Parcial | `/api/pagos/confirmar` ya no acepta el estado del navegador: verifica la transaccion en la API de Wompi (referencia y monto), y el webhook valida la firma con `WOMPI_EVENTS_SECRET`. Pero la confirmacion responde `400` porque el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta (BUG-PAY-01), la pantalla de pago es simulada y no abre el widget real de Wompi, y **sin `WOMPI_EVENTS_SECRET` en sandbox el webhook acepta eventos sin firma** (BUG-SEC-07) |
+| Acceso a facturas | Parcial | `GET /api/facturas/{id}` exige sesion (`401` sin token) y responde `403` a otro cliente, pero cualquier cuenta de vendedor descarga la factura de cualquier pedido (BUG-SEC-05, verificado el 30/11/2026) |
 | Fecha de autorizacion de datos (Ley 1581) | Pendiente | El registro exige la autorizacion, pero no guarda la fecha |

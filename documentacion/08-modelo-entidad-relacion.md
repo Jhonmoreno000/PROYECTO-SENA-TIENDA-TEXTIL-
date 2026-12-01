@@ -1,15 +1,15 @@
 # Modelo Entidad-Relación (DER) — D&D Textil
 
-> Fuente: `BASE DE DATOS/01_esquema_espanol.sql` (29 tablas) y las 3 tablas del marketplace que crea `MigradorEsquemaMarketplace` al arrancar el backend (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`). Verificado el 29/11/2026 contra la base en ejecución (`information_schema`). Este documento es la referencia del DER para `04-base-de-datos-diseno-y-esquema.md` y `BASE DE DATOS/README.md`.
+> Fuente: `BASE DE DATOS/01_esquema_espanol.sql` (33 tablas) y la tabla `retazos`, que crean `MigradorEsquemaPagos` al arrancar el backend y el script `03_migracion_retazos_y_precision.sql` (este script también agrega `retazo_id` y `rollo_id` a los artículos de pedido y de carrito). Verificado el 30/11/2026 contra la base en ejecución (`information_schema`) sobre el commit `d5175f2`. Este documento es la referencia del DER para `04-base-de-datos-diseno-y-esquema.md` y `BASE DE DATOS/README.md`.
 
 ## 1. Resumen
 
 | Dato | Valor |
 | :--- | :--- |
-| Tablas | 32 (29 en el script SQL + 3 del migrador) |
-| Llaves foráneas (FK) | 31 |
+| Tablas | 34 (33 en `01_esquema_espanol.sql` + `retazos`) |
+| Llaves foráneas (FK) | 38 |
 | Relaciones lógicas sin FK | 2 |
-| Tablas con relaciones FK | 20 |
+| Tablas con relaciones FK | 22 |
 | Tablas independientes (sin FK) | 12 |
 
 **Tablas por módulo**
@@ -17,10 +17,10 @@
 | Módulo | Tablas |
 | :--- | :--- |
 | Usuarios y acceso | `usuarios`, `direcciones_usuario`, `actividad_reciente`, `auditoria_sistema` |
-| Marketplace (migrador) | `perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor` |
+| Marketplace | `perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor` |
 | Catálogo | `categorias`, `productos`, `imagenes_producto`, `resenas` |
-| Inventario | `lotes_inventario`, `rollos_textil`, `eventos_merma`, `umbrales_stock`, `inventario_telas_erp` |
-| Ventas | `items_carrito`, `pedidos`, `items_pedido`, `cupones`, `categorias_cupon`, `eventos_pago_wompi` |
+| Inventario | `lotes_inventario`, `rollos_textil`, `retazos`, `eventos_merma`, `umbrales_stock`, `inventario_telas_erp` |
+| Ventas | `items_carrito`, `pedidos`, `items_pedido`, `eventos_seguimiento_pedido`, `cupones`, `categorias_cupon`, `eventos_pago_wompi` |
 | Soporte | `tickets_soporte`, `reportes_errores` |
 | Contenido del inicio y configuración | `secciones_inicio`, `diapositivas_carrusel`, `banner_global`, `configuracion_sistema` |
 | Analítica (ERP) | `metricas_ventas_erp`, `ventas_diarias`, `ventas_region`, `notificaciones_sistema_erp` |
@@ -38,6 +38,18 @@ Vista completa con atributos, tipos y llaves, útil para el informe técnico:
 Las versiones vectoriales están en `diagramas/der_simple.svg` y `diagramas/der_completo.svg`. Se regeneran con `diagramas/fuentes/generar_der.py` (ver el comentario de uso al inicio del script).
 
 **Cómo leer la notación (pata de gallo):** la barra `|` indica *uno*, el círculo `o` indica *cero* (opcional) y la pata de gallo indica *muchos*. El símbolo más cercano a la tabla es el máximo; el más lejano, el mínimo. La línea punteada marca una relación que el código usa pero que la base de datos no obliga con una FOREIGN KEY.
+
+### 2.0. Modelo Entidad-Relación conceptual (notación de Chen)
+
+Este modelo muestra el negocio sin detalles de implementación: rectángulos para las entidades, rombos para las relaciones, óvalos para los atributos (subrayado = clave) y el triángulo «ES UN» para la especialización de `USUARIO` según su rol (cliente, vendedor o administrador; disjunta y total). El doble borde marca las entidades débiles (`IMAGEN_PRODUCTO`, `ITEM_PEDIDO`, `EVENTO_SEGUIMIENTO`) y sus relaciones identificadoras. La línea punteada es la relación lógica `CUPON`–`PEDIDO`, que el pedido guarda como `codigo_cupon` sin FOREIGN KEY. Las cardinalidades (1, N, M) están en rojo.
+
+![MER conceptual en notación de Chen](diagramas/mer_chen.png)
+
+- **Qué incluye:** 21 entidades de negocio y 32 relaciones, sacadas de las 38 FK del esquema en ejecución (commit `d5175f2`, verificado el 01/12/2026). Las tablas puente `resenas`, `resenas_vendedor`, `items_carrito` y `categorias_cupon` se dibujan como relaciones N:M (`RESEÑA`, `CALIFICA`, `AGREGA AL CARRITO`, `APLICA A`), con sus atributos propios.
+- **Qué se simplifica:** el carrito también puede apartar un retazo (`items_carrito.retazo_id`) y la reseña de tienda puede citar el pedido (`resenas_vendedor.pedido_id`); para que el diagrama se pueda leer, esas FK opcionales solo se describen en la sección 3.
+- **Qué no aparece:** las 12 tablas sin relaciones de negocio (contenido del inicio, configuración, auditoría, pagos Wompi y analítica ERP), listadas en la sección 3.2.
+
+La versión vectorial es `diagramas/mer_chen.svg`. Se regenera con `python diagramas/fuentes/generar_mer_chen.py mer_chen.dot` y luego `dot -Kneato -Tsvg mer_chen.dot -o mer_chen.svg` (Graphviz).
 
 ### 2.1. Diagrama en Mermaid (se dibuja directamente en GitHub)
 
@@ -74,6 +86,13 @@ erDiagram
     USUARIOS |o--o{ REPORTES_ERRORES : "atiende"
     PRODUCTOS |o--o{ REPORTES_ERRORES : "se reporta en"
     USUARIOS |o--o{ REPORTES_ERRORES : "reporta"
+    PRODUCTOS ||--o{ RETAZOS : "se liquida en"
+    ROLLOS_TEXTIL |o--o{ RETAZOS : "deja"
+    PEDIDOS |o--o{ RETAZOS : "vende"
+    RETAZOS |o--o{ ITEMS_PEDIDO : "se vende como"
+    ROLLOS_TEXTIL |o--o{ ITEMS_PEDIDO : "se corta de"
+    RETAZOS |o--o{ ITEMS_CARRITO : "está en"
+    PEDIDOS ||--o{ EVENTOS_SEGUIMIENTO_PEDIDO : "registra hito"
     CUPONES |o..o{ PEDIDOS : "usa (sin FK)"
     SECCIONES_INICIO |o..o{ DIAPOSITIVAS_CARRUSEL : "pertenece a (sin FK)"
     USUARIOS {
@@ -264,6 +283,8 @@ erDiagram
         int id PK
         int usuario_id FK
         int producto_id FK
+        int retazo_id FK
+        varchar tipo_item
         numeric cantidad
         timestamp agregado_en
         timestamp actualizado_en
@@ -293,6 +314,7 @@ erDiagram
         varchar moneda
         varchar wompi_transaccion_id
         timestamp pagado_en
+        varchar transportadora
         varchar numero_guia
         varchar grupo_checkout
         numeric porcentaje_comision
@@ -306,9 +328,44 @@ erDiagram
         int id PK
         int pedido_id FK
         int producto_id FK
+        int retazo_id FK
+        int rollo_id FK
+        varchar tipo_item
         numeric cantidad
         numeric precio_por_metro
         numeric subtotal
+    }
+    RETAZOS {
+        int id PK
+        varchar codigo_retazo UK
+        int producto_id FK
+        int rollo_id FK
+        numeric largo_metros
+        numeric ancho_metros
+        numeric precio_original
+        numeric precio_liquidacion
+        numeric porcentaje_descuento
+        varchar estado
+        varchar lote_tintoreria
+        varchar ubicacion_bodega
+        text notas
+        int pedido_id FK
+        timestamp creado_en
+        timestamp vendido_en
+        timestamp actualizado_en
+    }
+    EVENTOS_SEGUIMIENTO_PEDIDO {
+        int id PK
+        int pedido_id FK
+        varchar estado
+        varchar titulo
+        text descripcion
+        varchar ubicacion
+        varchar responsable
+        varchar codigo_rollo
+        varchar transportadora
+        varchar numero_guia
+        timestamp creado_en
     }
     CUPONES {
         int id PK
@@ -474,6 +531,13 @@ erDiagram
 | 29 | `usuarios` | `reportes_errores.asignado_a` | 0..1 : 0..N | usuarios **atiende** reportes_errores | queda en NULL |
 | 30 | `productos` | `reportes_errores.producto_id` | 0..1 : 0..N | productos **se reporta en** reportes_errores | queda en NULL |
 | 31 | `usuarios` | `reportes_errores.vendedor_id` | 0..1 : 0..N | usuarios **reporta** reportes_errores | queda en NULL |
+| 32 | `productos` | `retazos.producto_id` | 1 : 0..N | productos **se liquida en** retazos | se borran en cascada |
+| 33 | `rollos_textil` | `retazos.rollo_id` | 0..1 : 0..N | rollos_textil **deja** retazos | queda en NULL |
+| 34 | `pedidos` | `retazos.pedido_id` | 0..1 : 0..N | pedidos **vende** retazos | queda en NULL |
+| 35 | `retazos` | `items_pedido.retazo_id` | 0..1 : 0..N | retazos **se vende como** items_pedido | queda en NULL |
+| 36 | `rollos_textil` | `items_pedido.rollo_id` | 0..1 : 0..N | rollos_textil **se corta de** items_pedido | queda en NULL |
+| 37 | `retazos` | `items_carrito.retazo_id` | 0..1 : 0..N | retazos **está en** items_carrito | queda en NULL |
+| 38 | `pedidos` | `eventos_seguimiento_pedido.pedido_id` | 1 : 0..N | pedidos **registra hito** eventos_seguimiento_pedido | se borran en cascada |
 
 Notas sobre las relaciones:
 
@@ -481,7 +545,8 @@ Notas sobre las relaciones:
 - `perfiles_vendedor.vendedor_id` es a la vez llave primaria y foránea: cada vendedor tiene como máximo un perfil de tienda.
 - `resenas_vendedor` tiene `UNIQUE (vendedor_id, usuario_id)`: un cliente califica una tienda una sola vez.
 - `categorias_cupon` es una tabla intermedia que resuelve la relación muchos a muchos entre `cupones` y `categorias`.
-- `items_pedido` guarda `precio_por_metro` al momento de la compra, así el histórico no cambia si luego sube el precio del producto.
+- `items_pedido` guarda `precio_por_metro` al momento de la compra, así el histórico no cambia si luego sube el precio del producto. `tipo_item` distingue una tela por metro (`TELA`) de un retazo de precio cerrado (`RETAZO`, con `retazo_id`).
+- `retazos` guarda sobrantes de menos de 1 m (`CHECK largo_metros < 1.00`) con su precio de liquidación; su `estado` solo admite `DISPONIBLE`, `RESERVADO` o `VENDIDO`.
 - La cardinalidad 1..N de `pedidos → items_pedido` es una regla de negocio (no hay pedidos vacíos); la base de datos no la puede forzar.
 
 ### 3.1. Relaciones lógicas (sin FOREIGN KEY)
@@ -505,7 +570,7 @@ Estas tablas no tienen llaves foráneas porque se consultan por clave, fecha, re
 
 ## 4. Observaciones del esquema (para corregir o justificar)
 
-1. **El script SQL no crea las tablas del marketplace (defecto abierto).** `01_esquema_espanol.sql` crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, pero esas tablas solo las crea `MigradorEsquemaMarketplace` cuando arranca el backend. En una base vacía el script se detiene y Docker (`ON_ERROR_STOP=1`) no inicializa la base. Hay que llevar los tres `CREATE TABLE` al script SQL.
+1. **`retazos` no está en `01_esquema_espanol.sql`.** La crean `MigradorEsquemaPagos` (al arrancar el backend) y `03_migracion_retazos_y_precision.sql`. Una instalación con Docker tiene la tabla, pero sin los retazos de demostración ni las vistas y triggers de `04`, porque Docker solo ejecuta `01` y `02` (ver documento 06, sección 8.4). Conviene mover el `CREATE TABLE retazos` a `01`.
 2. **FK opcionales que deberían ser obligatorias.** `lotes_inventario.producto_id`, `eventos_merma.producto_id` y las dos columnas de `categorias_cupon` admiten NULL; un lote o una merma sin producto no tiene sentido.
 3. **Falta una restricción UNIQUE compuesta.** `items_carrito` ya tiene `UNIQUE (usuario_id, producto_id)`, pero nada impide repetir la misma pareja en `categorias_cupon(cupon_id, categoria_id)`.
 4. **Valores libres en columnas de estado.** `usuarios.rol` tiene `CHECK`, pero `pedidos.estado`, `pedidos.estado_pago` y `tickets_soporte.estado` son `VARCHAR` sin `CHECK`; un error de escritura crea un estado nuevo.

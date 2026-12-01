@@ -54,9 +54,10 @@ tienda digital de telas/src/
  |    +-- enlacesVendedor.js  # Navegación de vendedor (/vendedor/mi-tienda, /vendedor/alertas, etc.)
  |    +-- enlacesAdmin.js     # Navegación admin (Auditoría Lotes/Mermas, Notificar Stock Bajo, etc.)
  |
- +-- paginas/                 # 58 rutas organizadas por rol y módulo (`App.jsx`)
+ +-- paginas/                 # 64 rutas organizadas por rol y módulo (`App.jsx`)
  |    +-- Inicio.jsx, Catalogo.jsx, DetalleProducto.jsx, Carrito.jsx, Pago.jsx, ConfirmacionPedido.jsx
  |    +-- DirectorioTiendas.jsx, PerfilTiendaPublico.jsx # Vitrina multi-vendedor `/tiendas` y `/tienda/:id`
+ |    +-- Retazos.jsx           # Catálogo de retazos en liquidación `/retazos`
  |    +-- About.jsx, Contact.jsx, IniciarSesion.jsx, Registro.jsx, BugReport.jsx
  |    +-- payment/            # Pasarela multi-método Wompi, PSE, Nequi, Tarjeta 3D, QR Textil
  |    +-- cliente/            # PanelCliente, HistorialPedidos, SeguimientoPedido, ProjectCalculator, Wishlist, Perfil, AddressBook, Soporte
@@ -157,18 +158,19 @@ flowchart TD
 - **Catalogo de Telas (`/catalogo`):** Scroll paginado optimizado sin lag, exclusividad VIP desbloqueada para clientes recurrentes, filtros por categoría/precio y distintivos de teoría del color 60-30-10.
 - **Detalle de Producto (`/producto/:id`):** Fotografía de alta resolución, ancho util, gramaje, cuidados textiles, calificación del vendedor, comparativa competitiva multi-vendedor (`GET /api/productos/{id}/competencia`) y selector de metraje.
 - **Carrito Multi-Vendedor (`/carrito`):** Agrupación de telas de distintas tiendas proveedoras, subtotales y aplicación de cupones.
+- **Retazos (`/retazos`):** Sobrantes de rollo de menos de 1 m con precio cerrado (40 % de descuento por defecto), búsqueda por tela o código y botón para agregarlos al carrito. El inicio muestra una sección «Retazos Exclusivos» (`SeccionRetazosInicio`). Lee `GET /api/retazos`; si no hay retazos en la base muestra datos de demostración.
 - **Proceso de Pago (`/checkout`, `/pago`, `/confirmacion`):** Protegido estrictamente con `<ProtectedRoute roles="cliente" strict={true}>`. Usa `POST /api/pagos/intencion`, que hoy crea un solo pedido aunque el carrito tenga telas de varias tiendas (la división con comisión de `PedidoDAO` no se usa; ver el documento 14, BUG-MKT-02).
 - **Sobre Nosotros (`/nosotros`) y Contacto (`/contacto`):** Páginas institucionales y formulario de soporte/contacto conectado al backend.
 - **Acceso (`/login` y `/registro`):** Formularios validados con cuentas reales y soporte OAuth con Google/Microsoft.
 
-### 4.2. Vistas Protegidas por Rol (58 Rutas Totales en `App.jsx`)
-- **Cliente (`/cliente/*`):** Panel personal con historial de pedidos, descarga de facturas electrónicas en PDF (`/cliente/pedidos`), rastreo (`/cliente/pedidos/rastreo`), libreta de direcciones y calculadora textil (`/cliente/coleccion/calculadora`).
-- **Vendedor (`/vendedor/*`):** Publicación de telas, precios propios, editor visual tipo red social (`/vendedor/mi-tienda`), bandeja real de alertas VIP/auditoría/mermas (`/vendedor/alertas`), gestión de stock (`/vendedor/stock`) y pedidos propios (`/vendedor/pedidos`).
-- **Administrador (`/admin/*`):** Moderación (`changes_requested` hacia `/vendedor/alertas`), auditoría antifraude en modo solo lectura sobre precios/lotes/mermas (`HTTP 403` ante mutación), envío de notificaciones reales de stock/mermas y analítica financiera alimentada 100 % desde PostgreSQL.
+### 4.2. Vistas Protegidas por Rol (64 Rutas Totales en `App.jsx`)
+- **Cliente (`/cliente/*`):** Panel personal con historial de pedidos, descarga de facturas electrónicas en PDF (`/cliente/pedidos`), rastreo con los hitos del envío (`/cliente/pedidos/rastreo` y `/cliente/seguimiento?id=`), libreta de direcciones y calculadora textil (`/cliente/coleccion/calculadora`).
+- **Vendedor (`/vendedor/*`):** Publicación de telas, precios propios, editor visual tipo red social (`/vendedor/mi-tienda`), bandeja real de alertas VIP/auditoría/mermas (`/vendedor/alertas`), gestión de stock (`/vendedor/stock`), bodega con lotes de tintorería, rollos físicos, mesa de corte con etiqueta QR y registro de mermas (`/vendedor/bodega`, alias `/vendedor/corte`), gestión y seguimiento de pedidos con guía, transportadora y bitácora (`/vendedor/pedidos`) y reclamos de clientes (`/vendedor/reclamos`).
+- **Administrador (`/admin/*`):** Seguimiento global de pedidos con comisión y eventos de auditoría (`/admin/pedidos`), moderación (`changes_requested` hacia `/vendedor/alertas`), auditoría antifraude en modo solo lectura sobre precios/lotes/mermas (`HTTP 403` ante mutación), envío de notificaciones reales de stock/mermas y analítica financiera alimentada 100 % desde PostgreSQL.
 
 ### 4.3. Teoría del Color (60-30-10), Glassmorphism y Política Cero Hardcoding
 1. **Psicología del Color 60-30-10:** 60 % fondos neutros suaves (`slate-50` / `slate-950` con glassmorphism constante), 30 % textos y superficies estructurales (`slate-800` / blanco translúcido con alto contraste WCAG AA) y 10 % acentos funcionales psicológicos (naranja cálido en CTAs de conversión, esmeralda en verificaciones y disponibilidad, ámbar en exclusividad VIP y alertas preventivas, rojo reservado para críticos).
-> **Estado actual:** la base de datos inicial guarda en `system_config` los colores violeta `#8B5CF6`, rosa `#EC4899` y ámbar `#F59E0B`, y `ContextoMetricas` los aplica sobre la escala naranja de `tailwind.config.js`; por eso la tienda se ve violeta. Ver la sección 06 del documento 17.
+> **Estado actual (30/11/2026):** la base de datos inicial guarda en `system_config` primario `#D97706` (ámbar), secundario `#1E3A8A` (azul) y acento `#0F172A`, y `ContextoMetricas` los aplica sobre la escala de `tailwind.config.js`. Ya no se ve violeta, pero no son exactamente los colores del manual de identidad (naranja `#F97316`, pizarra `#0F172A`, naranja oscuro `#EA580C`). Ver la sección 06 del documento 17.
 
 2. **Eliminación Total de Datos Hardcodeados:** Todas las analíticas administrativas, comisiones, inventarios, calificaciones y alertas del frontend consumen directamente los endpoints REST respaldados por PostgreSQL.
 - **Administrador (`/admin/*`):** Panel integral de supervisión, auditoría de usuarios, aprobación de lotes textiles y configuración global.
