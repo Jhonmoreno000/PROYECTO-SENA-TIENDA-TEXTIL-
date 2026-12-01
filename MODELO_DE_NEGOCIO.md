@@ -157,4 +157,4 @@ La plataforma evita licencias propietarias y frameworks pesados gracias a su sta
 
 Para facilitar la incorporación de nuevos proveedores textiles, clientes y auditores sin fricción:
 - **[Manual de Usuario Oficial](./documentacion/13-manual-de-usuario.md)** ([PDF](./documentacion/Manual_de_usuario_DD_Textil.pdf)): Guía paso a paso del Marketplace, perfiles de tienda, compra restringida a clientes, alertas VIP/auditoría/mermas y controles del administrador.
-- **[Índice General de Documentación](./DOCUMENTACION.md)**: Acceso completo a la arquitectura C4, esquema de 32 tablas en PostgreSQL, especificación IEEE 830, contrato OpenAPI v3.0 y guion de sustentación SENA.
+- **[Índice General de Documentación](./DOCUMENTACION.md)**: Acceso completo a la arquitectura C4, esquema de 34 tablas en PostgreSQL, especificación IEEE 830, contrato OpenAPI v3.0 y guion de sustentación SENA.

@@ -9,13 +9,16 @@
 
 ## 1. Estructura del Directorio `BASE DE DATOS/`
 
+Con el backend en marcha la base tiene **34 tablas** y **38 llaves foráneas**: las 33 de `01` más `retazos`, que crean `MigradorEsquemaPagos` al arrancar y el script `03`. Docker ejecuta solo `01` y `02` al crear el volumen; `03` y `04` se aplican aparte ([manual técnico, sección 8.4](../documentacion/06-manual-tecnico-instalacion-y-despliegue.md)).
+
 Este directorio contiene los artefactos de inicialización, definición DDL, datos semilla y respaldos de la base de datos relacional para el entorno productivo y de desarrollo:
 
-* **`01_esquema_espanol.sql`**: Script DDL principal con 29 tablas en español. El backend completa el esquema al arrancar con `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace`, que crea las 3 tablas del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`): en total **32 tablas** y **31 llaves foráneas**.
-
-> **Defecto abierto:** este script crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, antes de que existan esas tablas. En una base vacía el script se detiene (`relation "resenas_vendedor" does not exist`) y Docker, que usa `ON_ERROR_STOP=1`, no termina de inicializar la base. Arreglo: copiar los tres `CREATE TABLE` de `MigradorEsquemaMarketplace.java` a este script, antes de los índices., sus restricciones de integridad (`PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK`), valores por defecto y tipos de datos numéricos de alta precisión para textiles y moneda.
+* **`01_esquema_espanol.sql`**: Script DDL principal con 33 tablas en español, incluidas las del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) y `eventos_seguimiento_pedido`. Corre sin errores en una base vacía.
 * **`02_datos_iniciales.sql`**: Script DML con datos iniciales para categorías textiles, telas base de alta rotación, usuarios con roles tipificados (Administrador, Vendedor, Cliente), métricas y configuración global del sistema.
+* **`03_migracion_retazos_y_precision.sql`**: Crea la tabla `retazos`, agrega `tipo_item`, `retazo_id` y `rollo_id` a los artículos de pedido y de carrito, pasa los metrajes a `NUMERIC(10,2)` y siembra retazos de demostración. Es idempotente.
+* **`04_triggers_procedimientos_vistas.sql`**: 3 vistas, 5 triggers, 4 funciones y 2 procedimientos almacenados (sección 2.3). Es idempotente.
 * **`legado/TIENDA DIGITAL TEXTIL.sql`**: Volcado antiguo con las tablas en inglés. Está en una subcarpeta para que Docker no lo ejecute al iniciar la base de datos; el backend no lo usa.
+* **`scripts/`**: Respaldo y restauración de la base (ver `scripts/README.md`).
 * **`README.md`**: Este documento de especificación formal del **Modelo Relacional** y el patrón **Modelo-Vista-Controlador (MVC)**.
 
 ---
@@ -26,11 +29,11 @@ El modelo de datos relacional de **D&D Textil** se encuentra normalizado hasta l
 
 ### 2.1. Diagrama Gráfico Vectorial del Modelo Relacional
 
-A continuación se presenta el **esquema gráfico completo** de las 32 tablas relacionales (con 31 llaves foráneas) organizadas por clústeres de negocio (Marketplace y Tiendas, Catálogo Textil, Usuarios y Seguridad, Ventas con Comisión y Split Multi-Vendedor, Cupones y Métricas ERP), detallando claves primarias (PK en amarillo), claves foráneas (FK en celeste), restricciones únicas (UK en violeta) y líneas de integridad referencial:
+A continuación se presenta el **esquema gráfico completo** de las 34 tablas relacionales (con 38 llaves foráneas), agrupadas por módulo. Se genera con `documentacion/diagramas/fuentes/generar_der.py`.
 
-![Modelo Relacional de Base de Datos - D&D Textil](diagramas/modelo_relacional_actualizado.svg)
+![Modelo Relacional de Base de Datos - D&D Textil](../documentacion/diagramas/der_simple.svg)
 
-> **Nota:** Puedes abrir o visualizar directamente el archivo vectorial en alta definición: [modelo_relacional_actualizado.svg](diagramas/modelo_relacional_actualizado.svg) o [modelo_relacional.svg](diagramas/modelo_relacional.svg).
+> **Nota:** la versión con todas las columnas está en [der_completo.svg](../documentacion/diagramas/der_completo.svg) y el detalle de cada relación en el [documento 08](../documentacion/08-modelo-entidad-relacion.md). Los archivos de `diagramas/` de esta carpeta (`modelo_relacional.svg` y `modelo_relacional_actualizado.svg`) son versiones anteriores con menos tablas.
 
 ---
 
@@ -134,6 +137,12 @@ En la notación relacional, cada tabla se define con su nombre, atributos, clave
 32. **`AUDITORIA_SISTEMA`**  
    `AUDITORIA_SISTEMA(`<u>`id`</u>, `usuario_id`, `rol`, `accion`, `recurso`, `ip_origen`, `detalles`, `fecha_creacion`)
 
+33. **`EVENTOS_SEGUIMIENTO_PEDIDO`**  
+   `EVENTOS_SEGUIMIENTO_PEDIDO(`<u>`id`</u>, `pedido_id` [FK &rarr; `PEDIDOS.id`], `estado`, `titulo`, `descripcion`, `ubicacion`, `responsable`, `codigo_rollo`, `transportadora`, `numero_guia`, `creado_en`)
+
+34. **`RETAZOS`**  
+   `RETAZOS(`<u>`id`</u>, `codigo_retazo` [UK], `producto_id` [FK &rarr; `PRODUCTOS.id`], `rollo_id` [FK &rarr; `ROLLOS_TEXTIL.id`], `largo_metros`, `ancho_metros`, `precio_original`, `precio_liquidacion`, `porcentaje_descuento`, `estado`, `lote_tintoreria`, `ubicacion_bodega`, `notas`, `pedido_id` [FK &rarr; `PEDIDOS.id`], `creado_en`, `vendido_en`, `actualizado_en`)
+
 ---
 
 ### 2.2. Diagrama Entidad-Relación (DER)
@@ -161,9 +170,13 @@ erDiagram
     PRODUCTOS ||--o{ ITEMS_CARRITO : "agregado_en"
     PRODUCTOS ||--o{ RESENAS : "recibe"
     LOTES_INVENTARIO ||--o{ ROLLOS_TEXTIL : "genera_rollos"
+    PRODUCTOS ||--o{ RETAZOS : "se_liquida_en"
+    ROLLOS_TEXTIL |o--o{ RETAZOS : "deja_sobrante"
+    RETAZOS |o--o{ ITEMS_PEDIDO : "se_vende_como"
 
     %% Relaciones Comerciales y Pagos
     PEDIDOS ||--|{ ITEMS_PEDIDO : "contiene"
+    PEDIDOS ||--o{ EVENTOS_SEGUIMIENTO_PEDIDO : "registra_hitos"
     PEDIDOS ||--o{ EVENTOS_PAGO_WOMPI : "audita_transacciones"
     CUPONES ||--o{ CATEGORIAS_CUPON : "restringe"
     CATEGORIAS ||--o{ CATEGORIAS_CUPON : "aplica_a"
@@ -262,9 +275,21 @@ erDiagram
 
 ---
 
-### 2.3. Vistas de Base de Datos
+### 2.3. Vistas, Triggers y Procedimientos Almacenados
 
-El esquema **no define vistas SQL** (`information_schema.views` está vacío). Los reportes se arman con consultas en los DAO (`ProductoDAO`, `InventarioDAO`, `TiendaVendedorDAO`) y en el frontend.
+`04_triggers_procedimientos_vistas.sql` agrega estos objetos. El backend no los llama directamente: sirven para reportes en SQL y como reglas dentro de la base.
+
+| Tipo | Nombre | Qué hace |
+| :--- | :--- | :--- |
+| Vista | `v_catalogo_retazos_disponibles` | Retazos disponibles con el ahorro frente al precio original. |
+| Vista | `v_resumen_ventas_vendedor` | Pedidos pagados, ventas, comisión y ganancia neta por tienda. |
+| Vista | `v_inventario_critico` | Telas activas con 10 m o menos (`AGOTADO`, `CRITICO` o `BAJO`). |
+| Trigger | `trg_actualizar_fecha_productos`, `trg_actualizar_fecha_pedidos`, `trg_actualizar_fecha_retazos` | Actualizan `actualizado_en` en cada cambio. |
+| Trigger | `trg_validar_stock_no_negativo` | Impide que `productos.stock` quede negativo. |
+| Trigger | `trg_auditar_cambio_estado_pedido` | Registra en `auditoria_sistema` cada cambio de estado o de estado de pago de un pedido. |
+| Función | `fn_precio_con_descuento` | Precio neto con descuento. |
+| Procedimiento | `sp_recalcular_metricas_vendedor` | Recalcula calificación, reseñas y metros vendidos del perfil de una tienda. |
+| Procedimiento | `sp_convertir_sobrante_a_retazo` | Convierte un sobrante de menos de 1 m en retazo. |
 
 ---
 
@@ -305,7 +330,7 @@ flowchart TD
     subgraph CONTROLADOR ["2. CAPA CONTROLADOR (Controller - Java 21 HttpServer)"]
         direction TB
         BaseHandler["ManejadorBase<br/>(CORS, Rate Limit 1200 req/min, Correlation-ID, RBAC)"]:::controllerStyle
-        Handlers["18 Manejadores REST Especializados<br/>(ManejadorProductos, ManejadorTiendas, ManejadorPedidos, ManejadorInventario)"]:::controllerStyle
+        Handlers["ManejadorBase + 18 Manejadores REST<br/>(ManejadorProductos, ManejadorTiendas, ManejadorRetazos, ManejadorPedidos, ManejadorInventario)"]:::controllerStyle
         Gson["Transformador JSON<br/>(Google Gson DTOs Bidireccionales)"]:::controllerStyle
         BaseHandler --> Handlers
         Handlers --- Gson
@@ -314,14 +339,14 @@ flowchart TD
     subgraph MODELO ["3. CAPA MODELO (Model - Java Domain + JDBC DAOs)"]
         direction TB
         Domain["22 Entidades de Negocio y 8 Servicios<br/>(Producto, PerfilVendedor, Pedido, ServicioExclusividadVIP, ServicioCorteTextil)"]:::modelStyle
-        DAOs["12 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
+        DAOs["13 DAO + repositorio de usuarios + 2 migradores JDBC<br/>(ProductoDAO, TiendaVendedorDAO, RetazoDAO, PedidoDAO, InventarioDAO, PagoWompiDAO)"]:::modelStyle
         Hikari["Pool de conexiones propio<br/>(Conexion.java, 24 por defecto)"]:::modelStyle
         Domain --> DAOs
         DAOs --> Hikari
     end
 
     subgraph PERSISTENCIA ["4. CAPA DE BASE DE DATOS"]
-        Postgres[("PostgreSQL 17<br/>32 Tablas Relacionales · 31 FKs · SELECT FOR UPDATE")]:::modelStyle
+        Postgres[("PostgreSQL 17<br/>34 Tablas Relacionales · 38 FKs · SELECT FOR UPDATE")]:::modelStyle
     end
 
     %% Flujo ordenado de capas
@@ -435,6 +460,10 @@ cd PROYECTO-SENA-TIENDA-TEXTIL-
 
 # 2. Iniciar los contenedores con Docker Compose
 docker compose up -d
+
+# 2b. Aplicar los scripts 03 y 04 (Docker solo ejecuta 01 y 02 al crear el volumen)
+docker compose exec -T db psql -U postgres -d tienda_digital_textiles_db -v ON_ERROR_STOP=1 < "BASE DE DATOS/03_migracion_retazos_y_precision.sql"
+docker compose exec -T db psql -U postgres -d tienda_digital_textiles_db -v ON_ERROR_STOP=1 < "BASE DE DATOS/04_triggers_procedimientos_vistas.sql"
 
 # 3. Comprobar que los contenedores estén activos y saludables
 docker compose ps

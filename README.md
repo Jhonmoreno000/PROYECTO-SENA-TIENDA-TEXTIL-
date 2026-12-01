@@ -37,7 +37,7 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 
 ## Visión general
 
-**D&D Textil** conecta en un solo marketplace a **múltiples proveedores textiles verificados** con clientes minoristas (B2C) y talleres de confección (B2B). Cada vendedor administra su propia vitrina tipo red social, catálogo, precios, promociones y lotes; la plataforma cobra una **comisión** (10 % por defecto) sobre cada venta. El pago es simulado y la división del carrito por vendedor está implementada en `PedidoDAO`, pero el checkout de la tienda todavía no la usa (ver [defectos abiertos](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md#9-defectos-abiertos-prueba-manual-de-la-aplicación-29112026)).
+**D&D Textil** conecta en un solo marketplace a **múltiples proveedores textiles verificados** con clientes minoristas (B2C) y talleres de confección (B2B). Cada vendedor administra su propia vitrina tipo red social, catálogo, precios, promociones y lotes; la plataforma cobra una **comisión** (10 % por defecto) sobre cada venta. La pantalla de pago es simulada y el backend solo confirma pagos verificados con Wompi (modo sandbox). La división del carrito por vendedor está implementada en `PedidoDAO`, pero el checkout de la tienda todavía no la usa (ver [defectos abiertos](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md#9-defectos-abiertos-revisión-del-30112026)).
 
 **Lo esencial en pocas líneas**
 
@@ -45,6 +45,14 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 - **Motor VIP y Alertas Reales**: Algoritmo `ServicioExclusividadVIP` que desbloquea colecciones exclusivas para clientes frecuentes ($\ge 3$ pedidos pagados o $\ge 50\text{ m}$ comprados; ninguna cuenta de prueba cumple el umbral) y envía oportunidades inteligentes + notificaciones administrativas reales al vendedor (`/vendedor/alertas`).
 - **Seguridad de Compras y Control Antifraude**: Solo usuarios autenticados con rol **`cliente`** pueden comprar y calificar (`401`/`403` en backend + `ProtectedRoute` estricto). El **`administrador`** no puede alterar precios, descuentos, lotes ni mermas de los vendedores (`HTTP 403`), operando como auditor de solo lectura que notifica cambios, stock bajo y reportes reales de mermas.
 - **Despliegue completo con Docker Compose**: Tres contenedores listos en un solo comando (`postgres:17`, `backend-java` Java 21, `frontend` React + Nginx).
+
+## Videos explicativos
+
+Tres videos cortos explican la plataforma por capas. Se recomienda verlos en este orden (capítulos y detalles en el [documento 18](documentacion/18-videos-explicativos.md)):
+
+| 1. Backend Java (7:20) | 2. Frontend y App Móvil (7:44) | 3. Base de datos (9:37) |
+| :---: | :---: | :---: |
+| [![Backend Java](documentacion/videos/miniaturas/01-backend.jpg)](documentacion/videos/01-backend.mp4) | [![Frontend y App Móvil](documentacion/videos/miniaturas/02-frontend-y-app-movil.jpg)](documentacion/videos/02-frontend-y-app-movil.mp4) | [![Base de datos](documentacion/videos/miniaturas/03-base-de-datos.jpg)](documentacion/videos/03-base-de-datos.mp4) |
 
 ## Arquitectura
 
@@ -68,21 +76,22 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 
 | Capa | En cifras verificadas |
 | :--- | :--- |
-| Frontend | **58 rutas** en `App.jsx` entre tienda pública, directorio/perfiles de tiendas, checkout estricto para cliente y paneles Cliente, Vendedor y Administrador, **sin datos hardcodeados** |
-| Backend | **Java 21**: **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) sobre `ManejadorBase` (CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), **8 servicios** de aplicación, **12 DAO** JDBC (+ `JdbcRepositorioUsuarioImpl` y 2 migradores de esquema) y **22 modelos** en `dominio` |
-| Base de datos | **32 tablas** y **31 llaves foráneas**: 29 en `BASE DE DATOS/01_esquema_espanol.sql` y 3 del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) que crea `MigradorEsquemaMarketplace` al arrancar el backend |
+| Frontend | **64 rutas** en `App.jsx` (incluida la página 404) entre tienda pública, directorio/perfiles de tiendas, checkout estricto para cliente y paneles Cliente, Vendedor y Administrador, **sin datos hardcodeados** |
+| Backend | **Java 21**: `ManejadorBase` + **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) (`ManejadorBase` aplica CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), **8 servicios** de aplicación, **13 DAO** JDBC (+ `JdbcRepositorioUsuarioImpl` y 2 migradores de esquema) y **23 modelos** en `dominio` |
+| Base de datos | **34 tablas** y **38 llaves foráneas** con el backend en marcha: 33 tablas en `BASE DE DATOS/01_esquema_espanol.sql` y `retazos`, que crean `MigradorEsquemaPagos` al arrancar y el script `03`. El script `04` agrega **3 vistas, 5 triggers y 2 procedimientos almacenados** |
 
 ## Características
 
 | Área | Detalle |
 | :--- | :--- |
 | **Marketplace y Tiendas** | Catálogo paginado por BD sin lag de scroll, comparador competitivo entre vendedores, directorio `/tiendas`, perfil público tipo Facebook `/tienda/:id` con portada, avatar, biografía, políticas de envío y reseñas al vendedor. |
-| **Pagos y Comisiones** | Checkout exclusivo para `cliente` registrado con seis medios de pago simulados (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, Tarjeta y PSE / contraentrega). Las columnas de comisión (`grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`) existen y `PedidoDAO` las llena, pero el checkout actual crea un solo pedido sin dividir; los paneles calculan la comisión del 10 % sobre el total. |
+| **Pagos y Comisiones** | Checkout exclusivo para `cliente` registrado. La pantalla de pago simula las pasarelas (Wompi, Mercado Pago, Nequi / Daviplata / Bre-B, ePayco, PSE y contraentrega); el backend ya no acepta un pago simulado: solo marca un pedido como pagado si verifica la transacción en la API de Wompi o recibe su webhook. Las columnas de comisión (`grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`) existen y `PedidoDAO` las llena, pero el checkout actual crea un solo pedido sin dividir; los paneles calculan la comisión del 10 % sobre el total. |
 | **Acceso y Seguridad** | Registro con Habeas Data (Ley 1581/2012), inicio de sesión por correo o SSO (**Google** / **Microsoft**), sesiones `HmacSHA256` verificadas contra PostgreSQL en cada petición y controles antifraude (`HTTP 403`). |
-| **Cliente** | Historial y rastreo de pedidos, factura PDF con CUFE, tickets de soporte, lista de deseos, reseñas 1–5 estrellas y calculadora de metraje por proyecto. |
-| **Vendedor** | Editor en vivo de su perfil de tienda (`/vendedor/mi-tienda`), gestión de sus telas/precios/descuentos/exclusividad VIP, control propio de stock/lotes y centro de alertas reales (`/vendedor/alertas`: `auditoria_admin`, `stock_bajo`, `reporte_mermas`, `demanda_vip`, `competencia_precio`). |
-| **Administrador (Auditoría Antifraude)** | Moderación de productos con observación obligatoria y alerta automática al vendedor, auditoría de lotes en solo lectura (`/admin/inventario/lotes`), notificación real de stock bajo (`/admin/inventario/alertas`), envío de métricas reales de mermas por vendedor (`/admin/inventario/merma`), comisiones por proveedor, cupones, tickets y analítica. |
-| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx. **Atención:** con un volumen nuevo la base no se inicializa (ver «Inicio rápido»). |
+| **Retazos** | Catálogo público de retazos (`/retazos`) y sección en el inicio: sobrantes de rollo de menos de 1 m con precio cerrado (40 % de descuento), que se pueden agregar al carrito junto con las telas por metro. |
+| **Cliente** | Historial y rastreo de pedidos (`/cliente/pedidos/rastreo` y `/cliente/seguimiento`), factura PDF con CUFE, tickets de soporte, lista de deseos, reseñas 1–5 estrellas y calculadora de metraje por proyecto. |
+| **Vendedor** | Editor en vivo de su perfil de tienda (`/vendedor/mi-tienda`), gestión de sus telas/precios/descuentos/exclusividad VIP, bodega con lotes de tintorería, rollos físicos, mesa de corte y mermas (`/vendedor/bodega`), seguimiento de pedidos con guía y transportadora, reclamos de clientes (`/vendedor/reclamos`) y centro de alertas reales (`/vendedor/alertas`: `auditoria_admin`, `stock_bajo`, `reporte_mermas`, `demanda_vip`, `competencia_precio`). |
+| **Administrador (Auditoría Antifraude)** | Seguimiento global de pedidos con comisión y eventos de auditoría (`/admin/pedidos`), moderación de productos con observación obligatoria y alerta automática al vendedor, auditoría de lotes en solo lectura (`/admin/inventario/lotes`), notificación real de stock bajo (`/admin/inventario/alertas`), envío de métricas reales de mermas por vendedor (`/admin/inventario/merma`), comisiones por proveedor, cupones, tickets y analítica. |
+| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx. Los scripts `03` y `04` se aplican aparte (ver «Inicio rápido»). |
 
 ## Inicio rápido
 
@@ -105,7 +114,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-> **Atención (instalación desde cero):** `01_esquema_espanol.sql` crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, pero esas tres tablas solo las crea el backend al arrancar (`MigradorEsquemaMarketplace`). PostgreSQL ejecuta los scripts con `ON_ERROR_STOP=1`, así que con un volumen nuevo la inicialización falla. Mientras no se agreguen esos `CREATE TABLE` al script SQL, ver el procedimiento alterno en el [manual técnico](documentacion/06-manual-tecnico-instalacion-y-despliegue.md).
+> **Scripts `03` y `04`:** Docker ejecuta solo `01_esquema_espanol.sql` y `02_datos_iniciales.sql` al crear el volumen. Para tener los retazos de demostración, las vistas y los triggers, aplique después `03_migracion_retazos_y_precision.sql` y `04_triggers_procedimientos_vistas.sql` como indica el [manual técnico, sección 8.4](documentacion/06-manual-tecnico-instalacion-y-despliegue.md).
 
 ### Puertos
 
@@ -232,12 +241,12 @@ El cuerpo documental oficial está estructurado en `documentacion/` y sincroniza
 * 01. **[Especificación de Requerimientos de Software (IEEE 830 y BDD)](documentacion/01-especificacion-requerimientos-ieee830.md)**
 * 02. **[Arquitectura de Software, Modelo C4 y Backend Java 21](documentacion/02-arquitectura-software-c4-y-backend.md)**
 * 03. **[Arquitectura del Frontend y Gestión de Roles de Usuario](documentacion/03-arquitectura-frontend-y-roles.md)**
-* 04. **[Diseño, Estructura y Esquema de Base de Datos Relacional](documentacion/04-base-de-datos-diseno-y-esquema.md)** | **[Esquema Relacional (32 tablas)](BASE%20DE%20DATOS/README.md)**
+* 04. **[Diseño, Estructura y Esquema de Base de Datos Relacional](documentacion/04-base-de-datos-diseno-y-esquema.md)** | **[Esquema Relacional (34 tablas)](BASE%20DE%20DATOS/README.md)**
 * 05. **[Políticas de Seguridad, Resiliencia y Calidad de Software](documentacion/05-politicas-seguridad-resiliencia-y-calidad.md)**
 * 06. **[Manual Técnico de Instalación, Configuración y Despliegue](documentacion/06-manual-tecnico-instalacion-y-despliegue.md)**
 * 07. **[Motor Textil, Reglas de Negocio y Suite de Pruebas Automatizadas](documentacion/07-motor-textil-reglas-negocio-y-pruebas.md)**
-* 08. **[Modelo Entidad-Relación (DER completo de 32 tablas)](documentacion/08-modelo-entidad-relacion.md)**
-* 09. **[Mapa de Navegación por Rol (58 rutas)](documentacion/09-mapa-de-navegacion.md)**
+* 08. **[Modelo Entidad-Relación (DER completo de 34 tablas)](documentacion/08-modelo-entidad-relacion.md)**
+* 09. **[Mapa de Navegación por Rol (64 rutas)](documentacion/09-mapa-de-navegacion.md)**
 * 10. **[Casos de Uso](documentacion/10-casos-de-uso.md)**
 * 11. **[Diagrama de Clases del Backend](documentacion/11-diagrama-de-clases.md)**
 * 12. **[Diagramas de Secuencia](documentacion/12-diagramas-de-secuencia.md)**
@@ -248,6 +257,7 @@ El cuerpo documental oficial está estructurado en `documentacion/` y sincroniza
 * 17. **[Contrato de Interfaz OpenAPI v3.0](documentacion/openapi_tienda_textil.yaml)**
 * 18. **[Matriz de Requerimientos v3 (RF, RNF y Trazabilidad)](documentacion/Matriz_de_requerimientos_v3.xlsx)**
 * 19. **[Framework de Pruebas de Carga y Rendimiento](pruebas-carga/README.md)**
+* 20. **[Videos Explicativos: Backend, Frontend y Base de Datos](documentacion/18-videos-explicativos.md)**
 
 ---
 
