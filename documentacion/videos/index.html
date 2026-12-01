@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videos D&amp;D Textil</title>
+<style>
+  :root {
+    --fondo: #f8fafc; --texto: #0f172a; --suave: #475569; --borde: #e2e8f0;
+    --tarjeta: #ffffff; --acento: #d97706; --acento-texto: #92400e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #0f172a; --texto: #f1f5f9; --suave: #94a3b8; --borde: #1e293b; --tarjeta: #111827; --acento: #f59e0b; --acento-texto: #fbbf24; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  .intro { color: var(--suave); margin: 0 0 24px; }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  nav button { border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .95rem; }
+  nav button[aria-current="true"] { border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+  .reproductor { background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
+  video { width: 100%; height: 100%; display: block; }
+  .info { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 16px 18px; margin-top: 16px; }
+  .info h2 { margin: 0 0 4px; font-size: 1.25rem; }
+  .info p { margin: 0 0 10px; color: var(--suave); }
+  ol { margin: 0; padding-left: 0; list-style: none; }
+  ol li { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--borde); }
+  ol li:first-child { border-top: 0; }
+  ol button { all: unset; cursor: pointer; color: var(--acento-texto); font-variant-numeric: tabular-nums; min-width: 3.2em; font-weight: 600; }
+  ol button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .siguiente { margin-top: 12px; font-size: .95rem; color: var(--suave); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Videos explicativos D&amp;D Textil</h1>
+  <p class="intro">Backend, frontend y base de datos, en ese orden. Al terminar un video empieza el siguiente.</p>
+
+  <nav id="pestanas" aria-label="Videos"></nav>
+  <div class="reproductor"><video id="video" controls preload="metadata"></video></div>
+  <section class="info" aria-live="polite">
+    <h2 id="titulo"></h2>
+    <p id="descripcion"></p>
+    <ol id="capitulos"></ol>
+    <div class="siguiente" id="siguiente"></div>
+  </section>
+</main>
+<script>
+  const videos = [
+    { titulo: '1. Backend Java', archivo: '01-backend.mp4', poster: 'miniaturas/01-backend.jpg',
+      descripcion: 'Servidor Java 21 sin frameworks, capas, autenticación, pagos y pruebas.',
+      capitulos: [[0,'Introducción'],[45,'Visión del ecosistema'],[105,'Arquitectura Java'],[180,'Capas y peticiones'],[270,'Autenticación y pagos'],[340,'Calidad y pruebas'],[405,'Cierre']] },
+    { titulo: '2. Frontend y App Móvil', archivo: '02-frontend-y-app-movil.mp4', poster: 'miniaturas/02-frontend-y-app-movil.jpg',
+      descripcion: 'Un código React para la tienda web, la PWA y la app Android.',
+      capitulos: [[0,'Introducción'],[45,'Multiplataforma'],[110,'Arquitectura'],[193,'Flujo de datos'],[260,'Acceso y checkout'],[350,'App Android y pruebas'],[425,'Cierre']] },
+    { titulo: '3. Base de datos PostgreSQL 17', archivo: '03-base-de-datos.mp4', poster: 'miniaturas/03-base-de-datos.jpg',
+      descripcion: 'Esquema, reglas, transacciones contra la sobreventa, pagos seguros y rendimiento.',
+      capitulos: [[0,'Introducción'],[80,'Arquitectura y esquema'],[175,'Conexión y reglas'],[260,'Coherencia transaccional'],[375,'Pagos seguros'],[450,'Seguridad y rendimiento'],[535,'Cierre']] }
+  ];
+  const video = document.getElementById('video');
+  const pestanas = document.getElementById('pestanas');
+  let actual = 0;
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+  videos.forEach((v, i) => {
+    const b = document.createElement('button');
+    b.textContent = v.titulo;
+    b.addEventListener('click', () => cargar(i, true));
+    pestanas.appendChild(b);
+  });
+
+  function cargar(i, reproducir) {
+    actual = i;
+    const v = videos[i];
+    video.src = v.archivo;
+    video.poster = v.poster;
+    document.getElementById('titulo').textContent = v.titulo;
+    document.getElementById('descripcion').textContent = v.descripcion;
+    const lista = document.getElementById('capitulos');
+    lista.innerHTML = '';
+    v.capitulos.forEach(([t, nombre]) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.textContent = mmss(t);
+      b.setAttribute('aria-label', 'Ir a ' + nombre);
+      b.addEventListener('click', () => { video.currentTime = t; video.play(); });
+      li.append(b, document.createTextNode(nombre));
+      lista.appendChild(li);
+    });
+    document.getElementById('siguiente').textContent = i < videos.length - 1 ? 'Sigue: ' + videos[i + 1].titulo : 'Último video.';
+    [...pestanas.children].forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+    if (reproducir) video.play().catch(() => {});
+  }
+
+  video.addEventListener('ended', () => { if (actual < videos.length - 1) cargar(actual + 1, true); });
+  cargar(0, false);
+</script>
+</body>
+</html>
