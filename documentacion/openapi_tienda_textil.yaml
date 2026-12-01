@@ -1,16 +1,17 @@
 openapi: 3.0.3
 info:
   title: API REST - D&D Textil
-  version: 3.0.0
+  version: 3.1.0
   description: 'Contrato de la API del backend Java 21 (`HttpServer`, puerto 8081). Cada ruta en español tiene un alias en inglés (`/api/productos` y `/api/products`). `ManejadorBase` aplica CORS, límite
     de 1200 peticiones por minuto por IP y de 5 MB por cuerpo. El servidor WebSocket (puerto 8082) emite NUEVO_PEDIDO, PEDIDO_ACTUALIZADO, STOCK_ACTUALIZADO, NUEVO_PRODUCTO, OFERTA_ACTUALIZADA y NOTIFICACION.
 
 
-    Los pagos son simulados: ningún medio se conecta a una pasarela real. Validan el token los manejadores de usuarios, productos, tiendas, pedidos, pagos, cupones e inventario (este último solo en escrituras);
-    en las demás rutas se indica en la descripción. Los defectos abiertos se marcan con su código del documento 14.
+    La pantalla de pago del frontend es simulada; el backend solo confirma pagos de Wompi que puede verificar en la API de Wompi o que llegan por webhook. Desde el 30/11/2026 todas las escrituras y los
+    datos personales exigen token (401 sin sesión); las lecturas del catálogo, tiendas, retazos, contenido del inicio, inventario y métricas siguen públicas. Los defectos abiertos se marcan con su código
+    del documento 14.
 
 
-    Generado el 29/11/2026 a partir del código de la rama `main` (commit `5240f32`).'
+    Actualizado el 30/11/2026 a partir del código de la rama `main` (commit `d5175f2`).'
   contact:
     name: Equipo D&D Textil - SENA ADSO
 servers:
@@ -31,6 +32,7 @@ tags:
 - name: Reseñas
 - name: Soporte
 - name: Inventario
+- name: Retazos
 - name: Analítica
 - name: Contenido
 - name: Salud
@@ -984,8 +986,9 @@ paths:
       summary: Confirmar pago (simulado)
       tags:
       - Pagos
-      description: 'Solo rol `cliente`. El backend acepta el `estadoPago` que envía el navegador; no verifica la transacción con la pasarela. **Defecto abierto (BUG-PAY-01):** hoy responde 400 «Rechazado
-        por seguridad PCI-DSS» porque la referencia coincide con el patrón de tarjeta. Alias: `/api/pagos/confirm`.'
+      description: 'Solo el cliente dueño del pedido (401 sin token, 403 con otro rol u otro cliente). No confía en el estado que envía el navegador: para Wompi exige `transactionId` y lo verifica en la
+        API de Wompi (referencia y monto; 402 si no coincide); contraentrega, transferencia, Nequi, Daviplata y Bre-B quedan `pending`. **Defecto abierto (BUG-PAY-01):** hoy responde 400 «Rechazado por
+        seguridad PCI-DSS» porque la referencia `DD-<13 dígitos>-XXXX` coincide con el patrón de número de tarjeta.'
       requestBody:
         required: true
         content:
@@ -1036,12 +1039,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '402':
+          description: La transacción no se pudo verificar en Wompi o los datos no coinciden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/pagos/webhook:
     post:
       summary: Webhook de Wompi
       tags:
       - Pagos
-      description: 'Verifica la firma del evento y guarda el evento en `eventos_pago_wompi` (idempotencia). Alias: `/api/pagos/wompi-webhook`.'
+      description: 'Verifica la firma SHA-256 del evento con `WOMPI_EVENTS_SECRET`, guarda el evento en `eventos_pago_wompi` (idempotencia) y, si la transacción queda `APPROVED`, marca el pedido `paid`
+        y descuenta el stock. **Defecto abierto (BUG-SEC-07):** si `WOMPI_EVENTS_SECRET` está vacío y `WOMPI_ENV=sandbox`, acepta eventos sin firma. Alias: `/api/pagos/wompi-webhook`.'
       requestBody:
         required: true
         content:
@@ -1074,7 +1084,7 @@ paths:
       summary: Carrito de un usuario
       tags:
       - Carrito
-      description: Este manejador no valida el token ni el rol.
+      description: Requiere token (401 sin sesión).
       parameters:
       - name: userId
         in: query
@@ -1100,7 +1110,7 @@ paths:
       summary: Agregar al carrito
       tags:
       - Carrito
-      description: Este manejador no valida el token ni el rol.
+      description: Requiere token (401 sin sesión).
       requestBody:
         required: true
         content:
@@ -1221,7 +1231,7 @@ paths:
       summary: Listar facturas
       tags:
       - Facturas
-      description: 'Este manejador no valida el token ni el rol. Alias: `/api/invoices`.'
+      description: 'Requiere token; solo el administrador lista todas las facturas (403 con otro rol). Alias: `/api/invoices`.'
       responses:
         '200':
           description: Operación exitosa
@@ -1236,8 +1246,8 @@ paths:
       summary: Descargar factura PDF
       tags:
       - Facturas
-      description: Este manejador no valida el token ni el rol. **Defecto abierto (BUG-SEC-05):** cualquiera descarga el PDF de cualquier pedido. Lee el pedido, la cabecera y los artículos de `pedidos`,
-        `items_pedido` y `productos`.
+      description: Requiere token (401 sin sesión). Lo descargan el cliente del pedido (403 a otro cliente), el administrador y cualquier vendedor. **Defecto abierto (BUG-SEC-05):** un vendedor puede descargar
+        facturas de pedidos de otras tiendas. Lee el pedido, la cabecera y los artículos de `pedidos`, `items_pedido` y `productos`.
       parameters: *id003
       responses:
         '200':
@@ -1273,7 +1283,7 @@ paths:
       summary: Publicar reseña
       tags:
       - Reseñas
-      description: Una reseña por usuario y producto; calificación de 1 a 5. Este manejador no valida el token ni el rol. **Defecto abierto (BUG-SEC-06):** acepta peticiones sin token y con cualquier `userId`.
+      description: Una reseña por usuario y producto; calificación de 1 a 5. Requiere token (401 sin sesión).
       requestBody:
         required: true
         content:
@@ -1304,7 +1314,7 @@ paths:
       summary: Listar tickets
       tags:
       - Soporte
-      description: Este manejador no valida el token ni el rol.
+      description: Requiere token (401 sin sesión).
       responses:
         '200':
           description: Operación exitosa
@@ -1343,7 +1353,7 @@ paths:
       summary: Listar reportes de fallo
       tags:
       - Soporte
-      description: Este manejador no valida el token ni el rol.
+      description: Requiere token (401 sin sesión).
       responses:
         '200':
           description: Operación exitosa
@@ -2149,7 +2159,7 @@ paths:
       summary: Diapositivas activas del carrusel
       tags:
       - Contenido
-      description: Con `/todos` devuelve también las inactivas. Este manejador no valida el token ni el rol.
+      description: Con `/todos` devuelve también las inactivas. Lectura pública; las escrituras requieren token.
       responses:
         '200':
           description: Operación exitosa
@@ -2164,7 +2174,7 @@ paths:
       summary: Apartados del inicio
       tags:
       - Contenido
-      description: Con `/activas` solo las activas. Este manejador no valida el token ni el rol.
+      description: Con `/activas` solo las activas. Lectura pública; las escrituras requieren token.
       responses:
         '200':
           description: Operación exitosa
@@ -2179,7 +2189,7 @@ paths:
       summary: Configuración de la tienda
       tags:
       - Contenido
-      description: Este manejador no valida el token ni el rol.
+      description: Lectura pública; guardar la configuración requiere token.
       responses:
         '200':
           description: Operación exitosa
@@ -2225,6 +2235,153 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/retazos:
+    get:
+      summary: Catálogo de retazos
+      tags:
+      - Retazos
+      description: 'Público. Devuelve los retazos `DISPONIBLE`; con `?todos=true`, todos. Alias: `/api/remnants`.'
+      parameters:
+      - name: todos
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Retazo'
+    post:
+      summary: Registrar un retazo
+      tags:
+      - Retazos
+      description: Solo vendedor o administrador (403 con otro rol o sin sesión).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Retazo'
+      responses:
+        '201':
+          description: Retazo creado
+        '400':
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sin permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/retazos/{id}:
+    get:
+      summary: Detalle de un retazo
+      tags:
+      - Retazos
+      description: Público.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Retazo'
+        '404':
+          description: No encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Cambiar estado o precio de un retazo
+      tags:
+      - Retazos
+      description: Solo vendedor o administrador. Acepta `status`/`estado` (`DISPONIBLE`, `RESERVADO`, `VENDIDO`) y `precioLiquidacion`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                estado:
+                  type: string
+                  enum:
+                  - DISPONIBLE
+                  - RESERVADO
+                  - VENDIDO
+                precioLiquidacion:
+                  type: number
+      responses:
+        '200':
+          description: Retazo actualizado
+        '400':
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Sin permiso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/auditoria:
+    get:
+      summary: Bitácora de auditoría
+      tags:
+      - Analítica
+      description: Lee `auditoria_sistema` (actor, rol, acción, recurso, IP y detalle). La usa `/admin/pedidos`. **Defecto abierto (BUG-SEC-08):** responde sin token; debería ser solo para el administrador.
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    userId:
+                      type: integer
+                    userName:
+                      type: string
+                    role:
+                      type: string
+                    action:
+                      type: string
+                    resource:
+                      type: string
+                    ip:
+                      type: string
+                    details:
+                      type: string
+                    createdAt:
+                      type: string
 components:
   securitySchemes:
     BearerAuth:
@@ -2763,4 +2920,57 @@ components:
         applied:
           type: boolean
         createdAt:
+          type: string
+    Retazo:
+      type: object
+      description: Sobrante de rollo de menos de 1 m con precio cerrado (tabla `retazos`).
+      properties:
+        id:
+          type: integer
+        codigoRetazo:
+          type: string
+          example: RET-ROL-007
+        productoId:
+          type: integer
+        rolloId:
+          type: integer
+          nullable: true
+        nombreProducto:
+          type: string
+        categoria:
+          type: string
+        material:
+          type: string
+        imagen:
+          type: string
+        largoMetros:
+          type: number
+          example: 0.7
+          description: Mayor que 0 y menor que 1.00
+        anchoMetros:
+          type: number
+          example: 1.5
+        precioOriginal:
+          type: number
+        precioLiquidacion:
+          type: number
+        porcentajeDescuento:
+          type: number
+          example: 40
+        estado:
+          type: string
+          enum:
+          - DISPONIBLE
+          - RESERVADO
+          - VENDIDO
+        loteTintoreria:
+          type: string
+        ubicacionBodega:
+          type: string
+        notas:
+          type: string
+        pedidoId:
+          type: integer
+          nullable: true
+        creadoEn:
           type: string

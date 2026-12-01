@@ -238,13 +238,13 @@ El mínimo recomendado para texto normal es **4,5 : 1**.
 
 ## 06 · Estado en la Versión Actual
 
-Revisión del 17/11/2026 con la aplicación en ejecución. Esta sección es también la página 9 del PDF.
+Revisión del 17/11/2026 con la aplicación en ejecución, actualizada el 30/11/2026 (colores y retazos). Esta sección es también la página 9 del PDF; el PDF conserva el texto del 17/11/2026.
 
 | Tema | Qué pasa hoy | Cómo ajustarlo |
 | :--- | :--- | :--- |
-| **Colores** | La configuración inicial (`system_config`) guarda primario `#8B5CF6` (violeta), secundario `#EC4899` (rosa) y acento `#F59E0B` (ámbar). Al cargar, `ContextoMetricas` reemplaza la escala naranja de `tailwind.config.js` por esos colores, así que botones, precios, degradados y el logo salen en violeta (se ve en todas las capturas del manual de usuario). | Cambiar los tres valores a `#F97316`, `#0F172A` y `#EA580C` en `BASE DE DATOS/01_esquema_espanol.sql` (inserción de `system_config`) y en `SembradorDatosPrueba.java`, o entrar como administrador a **Configuración**, pulsar **Restaurar Valores de Fábrica** y **Guardar Configuración**. |
+| **Colores** | Desde el 30/11/2026 la configuración inicial (`system_config`) guarda primario `#D97706` (ámbar), secundario `#1E3A8A` (azul) y acento `#0F172A` (pizarra). La tienda ya no se ve violeta, pero el ámbar y el azul no son los de esta guía. Las capturas del manual de usuario se tomaron antes, con los colores violeta anteriores. | Cambiar los tres valores a `#F97316`, `#0F172A` y `#EA580C` en `BASE DE DATOS/01_esquema_espanol.sql` (inserción de `system_config`) y en `SembradorDatosPrueba.java`, o entrar como administrador a **Configuración**, pulsar **Restaurar Valores de Fábrica** y **Guardar Configuración**. |
 | **Isotipo** | La «D» sobre pizarra de las páginas 4 y 8 es la propuesta de esta guía. El repositorio usa `dd-textil-icon.svg` («D&D» naranja sobre blanco) y la app Android tiene el ícono por defecto de Capacitor. | Exportar el isotipo a `public/icono` y a `android/app/src/main/res/mipmap-*`, y actualizar `manifest.json`. |
 | **Inter Black** | El logo usa `font-black` (900), pero `index.html` pide Inter de 300 a 800 a Google Fonts, así que se ve en 800. | Agregar `900` a la URL de la fuente. |
-| **Etiquetas** | La franja y la portada dicen envío gratis desde $200.000. La etiqueta «−40 % retazo» no aparece en la tienda: la regla del retazo solo existe en el backend (`ServicioCorteTextil`). | Usar «Envío gratis +200.000» en los ejemplos. |
+| **Etiquetas** | La franja y la portada dicen envío gratis desde $200.000. La etiqueta «RETAZO −40 %» ya aparece en las tarjetas de `/retazos` y en la sección de retazos del inicio. | Usar «Envío gratis +200.000» en los ejemplos. |
 | **Ya se cumple** | Outfit en títulos, Inter en texto, escalas de `tailwind.config.js` (las de las tablas de la sección 03 coinciden), modo oscuro sobre pizarra `#0F172A` y `theme-color` `#0F172A` en `index.html` y `manifest.json`. | — |
 

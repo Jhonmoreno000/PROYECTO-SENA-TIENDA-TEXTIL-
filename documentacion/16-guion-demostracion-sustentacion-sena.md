@@ -2,7 +2,7 @@
 
 **Proyecto:** D&D Textil — Marketplace de telas por metro con varias tiendas proveedoras  
 **Programa de Formacion:** Tecnologo en Analisis y Desarrollo de Software (ADSO) - SENA  
-**Version:** 3.1 (29/11/2026) — revisado contra el commit `5240f32` de `main`
+**Version:** 3.2 (30/11/2026) — revisado contra el commit `d5175f2` de `main`
 
 Este guion solo incluye pasos que funcionan en la version actual. Donde una pantalla promete algo que el sistema todavia no hace, se indica con **Atencion** para que el equipo lo explique antes de que el jurado lo descubra. El detalle de cada defecto esta en el documento 14, seccion 9.
 
@@ -12,13 +12,14 @@ Este guion solo incluye pasos que funcionan en la version actual. Donde una pant
 
 * **Duracion estimada:** 20 a 25 minutos (15 de demostracion + 10 de preguntas).
 * **Roles que se muestran:** visitante, cliente, vendedor (tienda proveedora) y administrador.
-* **Entorno:** frontend React 18 + Vite (puerto 3001, 58 rutas), backend Java 21 con `HttpServer` (puertos 8081 y 8082 para WebSocket) y PostgreSQL 17 (32 tablas). Los pagos son simulados.
+* **Entorno:** frontend React 18 + Vite (puerto 3001, 64 rutas), backend Java 21 con `HttpServer` (puertos 8081 y 8082 para WebSocket) y PostgreSQL 17 (34 tablas). La pantalla de pago es simulada.
+* **Apoyo:** los tres videos del [documento 18](18-videos-explicativos.md) (backend, frontend y base de datos) sirven para repasar la arquitectura antes de la sustentacion o como respaldo si falla el entorno.
 
 ---
 
 ## 2. Checklist Previo
 
-1. **Base de datos lista.** En una base nueva los scripts SQL fallan (BUG-OPS-02). Si se instala desde cero, seguir el procedimiento del documento 06, seccion 8.4, el dia anterior; no improvisarlo frente al jurado.
+1. **Base de datos lista.** Con un volumen nuevo, Docker carga `01` y `02` sin errores. Aplicar tambien `03` y `04` (documento 06, seccion 8.4) para tener retazos reales, vistas y triggers. Hacerlo el dia anterior, no frente al jurado.
 2. **Servicios arriba** (Docker Compose o local):
    ```bash
    docker compose ps
@@ -41,13 +42,14 @@ Este guion solo incluye pasos que funcionan en la version actual. Donde una pant
 **Objetivo:** mostrar el marketplace con varias tiendas y el recorrido de compra por metros.
 
 1. **Tiendas proveedoras** (`/tiendas` → `/tienda/2`): directorio de 4 tiendas con calificacion, ciudad y metros vendidos; perfil publico con portada, pestañas **Telas en venta**, **Reseñas del vendedor** e **Informacion y envios**.
-2. **Catalogo** (`/catalogo`): apartados, filtro *¿Que estas imaginando crear?*, distintivos **Mas Vendido** y descuento propio de cada tienda.
-3. **Ficha de la tela y comparador** (`/producto/1`): material, ancho, peso, stock, metros por corte y la seccion **Compara con otros proveedores** (`GET /api/productos/1/competencia`).
-4. **Carrito** (`/carrito`): agregar una tela de Textiles Perez (producto 1) y otra de Casa Textil Gonzalez (producto 3), aplicar `DESCUENTO10` y mostrar subtotal, descuento, envio ($15.000), IVA 19 % y total.
-5. **Compra solo para clientes:** pulsar **Continuar a Envio y Pago** sin sesion: el sistema lleva a `/login`. Entrar con **Acceso rapido → Cliente** y continuar. (Opcional: con la cuenta de vendedor, `/checkout` devuelve al panel; la API responde `403`.)
-6. **Checkout** (`/checkout` → `/pago`): datos de envio, **Elige tu Forma de Pago** con seis opciones, tarjeta con vista 3D y **Pagar de forma segura**. Explicar que el backend recalcula el total con los precios de la base de datos y valida el stock (`POST /api/pagos/intencion`).
+2. **Retazos** (`/retazos`): tarjetas con **RETAZO −40 %**, precio original y de liquidacion; agregar uno al carrito.
+3. **Catalogo** (`/catalogo`): apartados, filtro *¿Que estas imaginando crear?*, distintivos **Mas Vendido** y descuento propio de cada tienda.
+4. **Ficha de la tela y comparador** (`/producto/1`): material, ancho, peso, stock, metros por corte y la seccion **Compara con otros proveedores** (`GET /api/productos/1/competencia`).
+5. **Carrito** (`/carrito`): agregar una tela de Textiles Perez (producto 1) y otra de Casa Textil Gonzalez (producto 3), aplicar `DESCUENTO10` y mostrar subtotal, descuento, envio ($15.000), IVA 19 % y total.
+6. **Compra solo para clientes:** pulsar **Continuar a Envio y Pago** sin sesion: el sistema lleva a `/login`. Entrar con **Acceso rapido → Cliente** y continuar. (Opcional: con la cuenta de vendedor, `/checkout` devuelve al panel; la API responde `403`.)
+7. **Checkout** (`/checkout` → `/pago`): datos de envio, **Elige tu Forma de Pago** con seis opciones (pasarela simulada), tarjeta con vista 3D y **Pagar de forma segura**. Explicar que el backend recalcula el total con los precios de la base de datos y valida el stock (`POST /api/pagos/intencion`).
 
-> **Atencion:** la pantalla final dice *¡Pago Aprobado y Pedido Confirmado!*, pero `POST /api/pagos/confirmar` responde `400` (el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta). El pedido queda **Pendiente** y el stock no baja (BUG-PAY-01, BUG-FUN-03).
+> **Atencion:** la pantalla final dice *¡Pago Aprobado y Pedido Confirmado!*, pero `POST /api/pagos/confirmar` responde `400` (el filtro PCI confunde la referencia `DD-<13 digitos>-XXXX` con un numero de tarjeta). Aunque se corrija, la pasarela simulada no entrega un pago que Wompi pueda verificar. El pedido queda **Pendiente** y el stock no baja (BUG-PAY-01, BUG-FUN-03).
 
 > **Atencion:** la compra con telas de dos tiendas crea **un solo pedido**, asignado a la tienda del ultimo producto, sin `grupo_checkout` ni comision guardada (BUG-MKT-02). La division por vendedor existe en `PedidoDAO` (`POST /api/pedidos`), pero el checkout no la usa. No presentar la division como funcionando.
 
@@ -62,7 +64,7 @@ Este guion solo incluye pasos que funcionan en la version actual. Donde una pant
 5. **Calculadora de metraje** (`/cliente/coleccion/calculadora`): elegir **Cortinas**, ancho 1,50 m, ventana de 200 × 220 cm y fruncido **Doble (2x)**.
 6. **Reportar Problema** (`/cliente/soporte/nuevo`): tipo de problema, descripcion y hasta 5 fotos.
 
-> **Atencion:** la factura se descarga sin sesion (`GET /api/facturas/{id}`, BUG-SEC-05) y las reseñas de telas (`POST /api/resenas`) se aceptan sin token (BUG-SEC-06). Mencionarlos como pendientes de seguridad.
+> **Atencion:** desde el 30/11/2026 facturas y reseñas exigen sesion, pero cualquier cuenta de vendedor puede descargar la factura de cualquier pedido (BUG-SEC-05). Mencionarlo como pendiente de seguridad.
 
 ---
 
@@ -71,34 +73,37 @@ Este guion solo incluye pasos que funcionan en la version actual. Donde una pant
 1. Entrar con **Acceso rapido → Vendedor** (`/vendedor`): aviso de auditoria (si el administrador envio uno), **Ingresos Netos Vendedor**, grafico de ventas y **Control de Inventario y Catalogo**.
 2. **Mi Tienda** (`/vendedor/mi-tienda`): editar la biografia o la portada y abrir **Vista Publica** para ver el cambio en `/tienda/2`.
 3. **Alertas y Auditorias** (`/vendedor/alertas`): sugerencias **VIP** y de **descuento competitivo**, y los avisos de stock bajo que manda el administrador; **Marcar como Atendida**.
-4. **Gestion de Pedidos** (`/vendedor/pedidos`): el pedido de la tienda con **Iniciar Corte**.
-5. **Nuevo Producto** → *Publicar Nuevo Textil*: crear una tela y mostrarla en el catalogo.
+4. **Gestion y Seguimiento** (`/vendedor/pedidos`): con la cuenta de Casa Textil Gonzalez (`maria.gonzalez@ddtextil.com`), el pedido 3 de las semillas esta **En Corte**: **Marcar Empacado** y luego **Despachar Guia** con transportadora y numero de guia; en la ventana del cliente, `/cliente/pedidos/rastreo` muestra los hitos.
+5. **Bodega** (`/vendedor/bodega`): rollos con **Imprimir QR**, **Mesa de Corte Best-Fit** (elegir rollo y metros, **Ejecutar Corte Continuo Best-Fit**), lotes de tintoreria y registro de mermas.
+6. **Reclamos** (`/vendedor/reclamos`): tickets de clientes con **Marcar Resuelto**.
+7. **Nuevo Producto** → *Publicar Nuevo Textil*: crear una tela y mostrarla en el catalogo.
 
-> **Atencion:** el ingreso neto se calcula en el navegador (10 % sobre todos los pedidos, incluidos los pendientes). El registro de lotes y mermas del vendedor solo existe en la API, sin pantalla.
+> **Atencion:** el ingreso neto se calcula en el navegador (10 % sobre todos los pedidos, incluidos los pendientes). Como las compras nuevas quedan pendientes, el paso 4 usa un pedido de las semillas; los de Textiles Perez ya estan enviados o entregados.
 
 ---
 
 ## 6. Escenario 4: Panel del Administrador y Antifraude
 
 1. **Resumen** (`/admin`): indicadores y graficos leidos de PostgreSQL.
-2. **Usuarios** (`/admin/usuarios`): cambiar un rol y suspender una cuenta. El backend vuelve a leer el rol en cada peticion protegida.
-3. **Comision por vendedor** (`/admin/moderacion/vendedores`, columna **Comision** de la tabla): cambiar la tasa de un vendedor.
-4. **Auditoria del catalogo** (`/admin/productos` → **Auditar**): **Solicitar Cambios** con un motivo y mostrar que llega como alerta en `/vendedor/alertas` (segunda ventana).
-5. **Antifraude:** mostrar que el administrador no puede cambiar precios ni inventario de un vendedor. Con `curl`, un `PUT /api/productos/1` con token de administrador responde `403`.
-6. **Auditoria de inventario:** **Auditoria de Lotes** y **Auditoria de Mermas** por vendedor; en **Notificar Stock Bajo** pulsar **Notificar al Vendedor** y ver la alerta en el panel del vendedor.
-7. **Soporte, analitica y configuracion:** gestion de tickets, cupones, mapa de ventas, facturacion y **Live Preview** de colores.
+2. **Seguimiento y Auditoria** (`/admin/pedidos`): todos los pedidos con tienda, guia y comision; **Detalle Tecnico** con la trazabilidad y la auditoria.
+3. **Usuarios** (`/admin/usuarios`): cambiar un rol y suspender una cuenta. El backend vuelve a leer el rol en cada peticion protegida.
+4. **Comision por vendedor** (`/admin/moderacion/vendedores`, columna **Comision** de la tabla): cambiar la tasa de un vendedor.
+5. **Auditoria del catalogo** (`/admin/productos` → **Auditar**): **Solicitar Cambios** con un motivo y mostrar que llega como alerta en `/vendedor/alertas` (segunda ventana).
+6. **Antifraude:** mostrar que el administrador no puede cambiar precios ni inventario de un vendedor. Con `curl`, un `PUT /api/productos/1` con token de administrador responde `403`.
+7. **Auditoria de inventario:** **Auditoria de Lotes** y **Auditoria de Mermas** por vendedor; en **Notificar Stock Bajo** pulsar **Notificar al Vendedor** y ver la alerta en el panel del vendedor.
+8. **Soporte, analitica y configuracion:** gestion de tickets, cupones, mapa de ventas, facturacion y **Live Preview** de colores.
 
-> **Atencion:** los tableros de comision calculan el 10 % (o la tasa de cada vendedor) en el navegador; los pedidos no guardan la comision (BUG-MKT-02). La tienda se ve violeta porque la configuracion inicial trae esos colores (BUG-UX-04).
+> **Atencion:** los tableros de comision calculan el 10 % (o la tasa de cada vendedor) en el navegador; los pedidos no guardan la comision (BUG-MKT-02). Los colores de la tienda (ambar y azul) todavia no son los del manual de identidad (BUG-UX-04).
 
 ---
 
 ## 7. Escenario 5: Reglas Textiles en la API
 
-Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propia.
+Estas reglas tambien tienen pantalla en `/vendedor/bodega` (escenario 3); aqui se muestran directo en la API.
 
 1. **Rollos y lotes de tintoreria:** `curl -s http://localhost:8081/api/inventario/rollos` → codigo de rollo, metros restantes, lote y ubicacion.
 2. **Etiqueta de bodega de 100 × 50 mm:** `http://localhost:8081/api/inventario/etiqueta?codigo=ROL-001&formato=html` (tambien `formato=svg`).
-3. **Corte y retazos** (`ServicioCorteTextil`): desde el commit `5240f32`, `POST /api/inventario/corte` exige el token del **vendedor dueño** del rollo (`401` sin token, `403` para el administrador u otro vendedor):
+3. **Corte y retazos** (`ServicioCorteTextil`): desde la version del 29/11/2026, `POST /api/inventario/corte` exige el token del **vendedor dueño** del rollo (`401` sin token, `403` para el administrador u otro vendedor):
    ```bash
    TOKEN=$(curl -s -X POST http://localhost:8081/api/iniciar-sesion -H "Content-Type: application/json" \
      -d '{"email":"vendedor@ddtextil.com","password":"vendedor123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
@@ -106,7 +111,7 @@ Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propi
      -H "Content-Type: application/json" -d '{"rollCode":"ROL-002","meters":2}'
    ```
    Valida que el corte salga de un solo rollo y del mismo lote; si el sobrante queda por debajo de 1,0 m se reclasifica como `retazo_liquidado` con 40 % de descuento. Precios escalonados: 15 % desde 15 m y 25 % desde 50 m. `ROL-002` es de un producto de Textiles Perez; con `ROL-001` (de Casa Textil Gonzalez) la respuesta es `403`.
-4. **Webhook de Wompi:** `POST /api/pagos/webhook` verifica la firma y guarda el evento en `eventos_pago_wompi` (idempotencia); el frontend no abre el widget de Wompi, asi que en la demo no se usa.
+4. **Webhook de Wompi:** `POST /api/pagos/webhook` verifica la firma con `WOMPI_EVENTS_SECRET`, guarda el evento en `eventos_pago_wompi` (idempotencia) y, si aprueba el pago, descuenta el stock. El frontend no abre el widget de Wompi, asi que en la demo no se usa. **Atencion:** sin `WOMPI_EVENTS_SECRET` en sandbox acepta eventos sin firma (BUG-SEC-07).
 
 ---
 
@@ -121,7 +126,7 @@ Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propi
    java -cp "bin;lib/*" PruebasMarketplace           # 8
    java -cp "bin;lib/*" PruebasWebSocket             # 4
    ```
-   En Linux o macOS se usa `bin:lib/*`. Resultado de la ejecucion del 29/11/2026: 67/67.
+   En Linux o macOS se usa `bin:lib/*`. Resultado de la ejecucion del 30/11/2026: 67/67.
 2. **Frontend (46 pruebas):** desde `tienda digital de telas`, `npm test`. Total del proyecto: 113.
 3. **Carga:** `powershell -ExecutionPolicy Bypass -File pruebas-carga/simulador_carga_concurrente.ps1 -TotalPeticiones 100 -Concurrencia 10` y leer el throughput, las latencias y la tasa de error que imprime el script.
 

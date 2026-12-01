@@ -7,7 +7,7 @@
 > **Dirigido a:** Clientes, vendedores (tiendas proveedoras) y administradores  
 > **Archivo PDF Oficial:** [Manual_de_usuario_DD_Textil.pdf](./Manual_de_usuario_DD_Textil.pdf)
 
-Este manual describe la aplicación tal como funciona en la versión actual del repositorio (commit `5240f32`). Las pantallas se tomaron el 29 de noviembre de 2026 con la base de datos de demostración. Los recuadros **Aviso** señalan funciones que todavía no están completas o que se comportan distinto a lo que muestra la pantalla; el detalle técnico de cada uno está en el documento 14, sección 9.
+Este manual describe la aplicación tal como funciona en la versión de `main` del 30 de noviembre de 2026 (commit `d5175f2`). Las pantallas se tomaron el 29 de noviembre de 2026 con la base de datos de demostración, antes del módulo de retazos y del cambio de colores; las secciones 2.8, 4.3, 5.4, 5.6, 5.7 y 6.10 describen pantallas nuevas que todavía no tienen captura. Los recuadros **Aviso** señalan funciones que todavía no están completas o que se comportan distinto a lo que muestra la pantalla; el detalle técnico de cada uno está en el documento 14, sección 9.
 
 ---
 
@@ -22,6 +22,7 @@ Este manual describe la aplicación tal como funciona en la versión actual del 
    - [2.5. Carrito](#25-carrito)
    - [2.6. Crear una cuenta](#26-crear-una-cuenta)
    - [2.7. Iniciar sesión](#27-iniciar-sesión)
+   - [2.8. Retazos](#28-retazos)
 3. [Comprar telas](#3-comprar-telas)
    - [3.1. Datos de envío](#31-datos-de-envío)
    - [3.2. Forma de pago](#32-forma-de-pago)
@@ -40,6 +41,8 @@ Este manual describe la aplicación tal como funciona en la versión actual del 
    - [5.3. Alertas y auditorías](#53-alertas-y-auditorías)
    - [5.4. Gestión de pedidos](#54-gestión-de-pedidos)
    - [5.5. Alertas de stock](#55-alertas-de-stock)
+   - [5.6. Bodega, rollos y mesa de corte](#56-bodega-rollos-y-mesa-de-corte)
+   - [5.7. Reclamos de clientes](#57-reclamos-de-clientes)
 6. [Panel del administrador](#6-panel-del-administrador)
    - [6.1. Resumen](#61-resumen)
    - [6.2. Usuarios y vendedores](#62-usuarios-y-vendedores)
@@ -50,6 +53,7 @@ Este manual describe la aplicación tal como funciona en la versión actual del 
    - [6.7. Analítica](#67-analítica)
    - [6.8. Facturación y reportes](#68-facturación-y-reportes)
    - [6.9. Configuración](#69-configuración)
+   - [6.10. Seguimiento global de pedidos](#610-seguimiento-global-de-pedidos)
 7. [Uso desde el celular](#7-uso-desde-el-celular)
 8. [Preguntas frecuentes](#8-preguntas-frecuentes)
 
@@ -97,7 +101,7 @@ Las crean los scripts de la base de datos de demostración. Las tres primeras ta
 Al abrir la dirección de la tienda verás la portada:
 
 1. **Franja superior:** la promoción vigente (*¡Envío gratis en compras superiores a $200.000 COP a todo el país!*). Se cierra con la **X**.
-2. **Menú:** **Inicio**, **Catálogo**, **Tiendas**, **Nosotros** y **Contacto**.
+2. **Menú:** **Inicio**, **Catálogo** (con las opciones **Telas por Metro** y **Retazos**), **Tiendas**, **Nosotros** y **Contacto**. En el celular, la barra inferior muestra **Inicio**, **Catálogo**, **Retazos** y **Tiendas**.
 3. **Iconos de la derecha:** luna/sol (modo claro u oscuro), corazón (lista de deseos) y carrito, con un número que indica cuántos productos llevas.
 4. **Ingresar:** abre la pantalla de inicio de sesión. Si ya entraste, muestra tu nombre y te lleva a tu panel.
 5. **Asesor en línea:** el botón verde de la esquina inferior derecha abre el chat de WhatsApp con la tienda.
@@ -169,6 +173,19 @@ Si llegaste aquí desde el carrito, después de iniciar sesión vuelves a la com
 
 ---
 
+### 2.8. Retazos
+
+**Retazos** (`/retazos`) reúne los sobrantes de rollo de menos de 1 m que se venden con precio cerrado:
+
+- Cada tarjeta muestra la tela, el largo y el ancho del retazo, el precio original tachado, el precio de liquidación y la etiqueta **RETAZO −40 %** (o el descuento que tenga).
+- El buscador filtra por tela, material o código de retazo.
+- El botón de la tarjeta agrega el retazo al carrito. Un retazo se compra completo: no se elige la cantidad de metros.
+- La portada muestra algunos en la sección **Retazos Exclusivos**, con el botón **Explorar todos los Retazos**.
+
+> **Aviso:** si la base de datos no tiene retazos (por ejemplo, una instalación con Docker sin el script `03`), la página muestra retazos de demostración que no existen en el inventario.
+
+---
+
 ## 3. Comprar telas
 
 Solo una cuenta de **cliente** puede comprar. Si no has iniciado sesión, al pulsar **Continuar a Envío y Pago** el sistema te lleva a **Iniciar sesión**; con una cuenta de vendedor o administrador la compra está bloqueada y vuelves a tu panel. La compra tiene dos pasos (**Datos de Envío y Facturación** → **Pasarela de Pago**) y una pantalla de confirmación.
@@ -197,13 +214,13 @@ En **Elige tu Forma de Pago** (`/pago`) aparece el total y seis opciones:
 
 Para pagar con tarjeta llena el nombre del titular, el número, la fecha `MM/AA`, el `CVV` y el tipo y número de documento. La tarjeta de la izquierda se actualiza mientras escribes. Pulsa **Pagar de forma segura**.
 
-> En esta versión todos los medios de pago son simulados: no se hace ningún cobro real.
+> En esta versión la pantalla de pago es simulada: no se hace ningún cobro real y no se abre la ventana de Wompi. El servidor, en cambio, solo da un pedido por pagado si puede verificar la transacción en Wompi.
 
 ### 3.3. Confirmación
 
 Al terminar se muestra **¡Pago Aprobado y Pedido Confirmado!** con la **Referencia de Pago** (`DD-…`), el ID de transacción, la fecha y el detalle del pedido.
 
-> **Aviso:** la pantalla siempre indica pago aprobado, pero en la versión actual el servidor rechaza la confirmación (*"Rechazado por seguridad PCI-DSS"*, porque confunde la referencia de pago con un número de tarjeta). El pedido queda **Pendiente** y así aparece en el historial, el rastreo y la facturación, y el stock no se descuenta.
+> **Aviso:** la pantalla siempre indica pago aprobado, pero en la versión actual el servidor rechaza la confirmación (*"Rechazado por seguridad PCI-DSS"*, porque confunde la referencia de pago con un número de tarjeta). Además, la pasarela simulada no entrega un pago que Wompi pueda verificar. El pedido queda **Pendiente** y así aparece en el historial, el rastreo y la facturación, y el stock no se descuenta.
 
 > **Aviso:** aunque el carrito tenga telas de varias tiendas, hoy se crea **un solo pedido**, asignado a la tienda del último producto. Por eso la otra tienda no ve su parte en **Gestión de Pedidos** y la comisión no se guarda en el pedido.
 
@@ -233,6 +250,8 @@ En **Rastrear Envío** (`/cliente/pedidos/rastreo`):
 
 1. Escribe el número de pedido (por ejemplo `1`) o la guía (por ejemplo `DDT-COL-1`), o elige uno de tus pedidos.
 2. Verás la línea de etapas **Pago → Corte → Empaque → Envío → Entrega**, la guía y la transportadora, el historial de estados, el **Resumen Financiero** y el **Destino y Destinatario**.
+
+La misma pantalla se abre en `/cliente/seguimiento?id=<número>` desde el enlace de seguimiento que ve el vendedor en sus reclamos. Los hitos (corte, empaque, despacho y entrega) los registra la tienda desde **Gestión y Seguimiento** (sección 5.4) y se actualizan solos; **Sincronizar ahora** los vuelve a cargar.
 
 > **Aviso:** mientras el pedido esté pendiente, el historial puede mostrar el texto *"Pago aprobado y registrado"*. El estado real es el de la etiqueta junto al número de pedido.
 
@@ -272,7 +291,7 @@ En **Lista de Deseos** (`/cliente/coleccion`, también `/favoritos`) están las 
 
 ## 5. Panel del vendedor
 
-Al ingresar como vendedor entras a **ERP Vendedor** (`/vendedor`). El menú tiene **Resumen**, **Mi Tienda (Perfil)**, **Alertas y Auditorías**, **Inventario** (Mis Productos, Alertas de Stock), **Ventas** (Gestión de Pedidos), **Ayuda y Soporte** y **Configuración**.
+Al ingresar como vendedor entras a **ERP Vendedor** (`/vendedor`). El menú tiene **Resumen**, **Mi Tienda (Perfil)**, **Alertas y Auditorías**, **Inventario y Bodega** (Mis Productos; Lotes, Rollos y Corte QR; Alertas de Stock), **Ventas y Logística** (Gestión y Seguimiento), **Soporte y Reclamos** (Reclamos de Clientes, Reportar Novedad) y **Configuración**.
 
 ### 5.1. Resumen y mis productos
 
@@ -305,7 +324,12 @@ En **Centro de Alertas, Auditorías y Oportunidades** (`/vendedor/alertas`) lleg
 
 ### 5.4. Gestión de pedidos
 
-En **Gestión de Pedidos** (`/vendedor/pedidos`) aparecen los indicadores **Total Pedidos**, **En Preparación**, **Enviados** y **Entregados**, y la tabla **Mis Pedidos** con las pestañas **Todos**, **En Preparación**, **Enviados** y **Entregados**. En cada fila puedes avanzar el estado (por ejemplo **Iniciar Corte**).
+En **Gestión y Seguimiento de Pedidos** (`/vendedor/pedidos`) aparecen los indicadores (**Total Pedidos**, **Por Cortar**, **Corte / Empaque**, **En Tránsito** y **Entregados**) y la tabla de tus pedidos con las pestañas **Todos**, **Pagados**, **En Corte**, **Empacados**, **Enviados** y **Entregados**. Cada fila muestra el pedido, el cliente y destino, las telas y metros, el total y el neto, la guía y el estado. En **Acciones Operativas**:
+
+1. **Iniciar Corte:** abre *Iniciar Corte Continuo en Bodega*, donde eliges el rollo y escribes una nota (por ejemplo, *corte continuo verificado sin empalmes*). **Guardar y Notificar en Vivo** registra el hito y el cliente lo ve en su rastreo.
+2. **Marcar Empacado:** pasa el pedido a empacado; desde ahí puedes **Imprimir Etiqueta Térmica QR 100x50mm**.
+3. **Despachar Guía:** abre *Despachar con Transportadora y Guía*, donde escribes la transportadora y el número de guía (por ejemplo `CRD-7845120091`).
+4. La bitácora de cada pedido muestra todos los hitos registrados.
 
 > **Aviso:** si un cliente compró telas de varias tiendas en el mismo carrito, el pedido queda solo a nombre de una de ellas (ver la sección 3.3).
 
@@ -313,13 +337,30 @@ En **Gestión de Pedidos** (`/vendedor/pedidos`) aparecen los indicadores **Tota
 
 En **Alertas de Stock** (`/vendedor/stock`) ves los indicadores **Stock Crítico** (menos de 10 m), **Stock Bajo** (menos de 20 m), **Agotados** y **Reportes Abiertos**, y las listas **Stock Crítico - Acción Urgente** (con **Reponer Urgente**) y **Stock Bajo - Planificar Reposición**.
 
-> **Aviso:** el registro de lotes nuevos y de mermas lo hace el vendedor dueño a través de la API; todavía no hay una pantalla del vendedor para eso.
+Para registrar lotes, rollos y mermas usa **Lotes, Rollos y Corte QR** (sección 5.6).
+
+---
+
+### 5.6. Bodega, rollos y mesa de corte
+
+**Bodega, Rollos y Mesa de Corte** (`/vendedor/bodega`; también `/vendedor/corte`) tiene cuatro pestañas:
+
+- **Rollos Físicos y Etiquetas QR:** tabla de rollos con código, tela y tintorería, metros actuales y estado. **Registrar Nuevo Rollo Físico** pide el código (por ejemplo `ROL-LINO-045`), la tela, el lote, los metros y la ubicación (por ejemplo *Pasillo 2 · Estante B*); **Guardar Rollo en Bodega** lo crea e **Imprimir QR** genera su etiqueta.
+- **Mesa de Corte Best-Fit:** eliges el rollo en **Selecciona un rollo** y escribes los metros. **Ejecutar Corte Continuo Best-Fit** valida que el corte salga de una sola pieza, descuenta los metros, muestra el nuevo remanente y permite **Imprimir Etiqueta Térmica QR 100×50 mm**. Si el sobrante queda por debajo de 1 m, el rollo pasa a *retazo liquidado (−40 %)*.
+- **Lotes de Tintorería:** **Registrar Lote de Tintorería** guarda el lote (por ejemplo `LOT-2026-099`), el proveedor, los metros y el costo por metro.
+- **Registro de Mermas:** **Registrar Evento de Merma** anota los metros perdidos, la causa (*Defecto de fábrica*, *Error de corte*, *Daño en almacén* o *Fin de rollo*) y el detalle; la tabla muestra su impacto en costo.
+
+Solo el vendedor dueño puede registrar o cortar sus rollos; el administrador los ve en modo de auditoría.
+
+### 5.7. Reclamos de clientes
+
+En **Reclamos y Garantías de Clientes** (`/vendedor/reclamos`) aparecen los tickets que los clientes abrieron sobre pedidos con tus telas. Desde cada reclamo puedes abrir el seguimiento del pedido y, cuando lo atiendas, pulsar **Marcar Resuelto**. **Reportar Novedad** (en el mismo grupo del menú) abre el formulario de soporte para escribirle al equipo de D&D Textil.
 
 ---
 
 ## 6. Panel del administrador
 
-El panel **ERP Intelligence** (`/admin`) agrupa las herramientas en el menú lateral: **Resumen**, **Usuarios**, **Catálogo**, **Inventario**, **Moderación**, **Analítica**, **Soporte**, **Facturación**, **Reportes** y **Configuración**.
+El panel **ERP Intelligence** (`/admin`) agrupa las herramientas en el menú lateral: **Resumen**, **Seguimiento y Auditoría**, **Usuarios**, **Catálogo**, **Inventario**, **Moderación**, **Analítica**, **Soporte**, **Facturación**, **Reportes** y **Configuración**.
 
 ### 6.1. Resumen
 
@@ -372,7 +413,7 @@ El inventario del administrador es de **solo lectura**: puede revisar los lotes 
 - **Facturación** (`/admin/facturas`): lista de facturas con buscador por número de pedido o cliente, estado y total. **PDF** descarga la factura.
 - **Reportes** (`/admin/reportes`): reportes de fallos técnicos enviados desde **Reportar fallo** (`/reportar-fallo`).
 
-> **Aviso:** hoy cualquier persona que conozca la dirección `/api/facturas/<número>` puede descargar el PDF de una factura sin iniciar sesión. Es un defecto de seguridad registrado (BUG-SEC-05).
+> **Aviso:** desde el 30/11/2026 las facturas exigen sesión y cada cliente solo descarga las suyas, pero cualquier cuenta de vendedor puede descargar la factura de cualquier pedido. Es un defecto de seguridad registrado (BUG-SEC-05).
 
 ### 6.9. Configuración
 
@@ -383,7 +424,19 @@ En **Central de Control de Marca** (`/admin/configuracion`):
 - **Banner global:** activa la franja superior y define su mensaje y color.
 - Pulsa **Guardar Configuración** para aplicar los cambios.
 
-> **Aviso:** la base de datos inicial trae los colores violeta `#8B5CF6`, rosa `#EC4899` y ámbar `#F59E0B`, por eso las capturas de este manual se ven en violeta. Los colores oficiales de la marca están en el [Manual de identidad visual](./17-manual-de-identidad-visual.md), sección 06. Para aplicarlos, pulsa **Restaurar Valores de Fábrica** y luego **Guardar Configuración**.
+> **Aviso:** las capturas de este manual se ven en violeta porque se tomaron con la configuración anterior. Desde el 30/11/2026 la base de datos inicial trae primario ámbar `#D97706`, secundario azul `#1E3A8A` y acento `#0F172A`. Los colores oficiales de la marca están en el [Manual de identidad visual](./17-manual-de-identidad-visual.md), sección 06; para usarlos, escríbelos aquí y pulsa **Guardar Configuración**.
+
+---
+
+### 6.10. Seguimiento global de pedidos
+
+**Seguimiento Global de Pedidos y Auditoría** (`/admin/pedidos`) muestra todos los pedidos del marketplace en modo de consulta:
+
+- Indicadores de **Pedidos Auditados**, **GMV Liquidado** y cantidad por estado (**Pagados**, **En Corte**, **Empacados**, **Enviados**, **Entregados**).
+- Tabla con pedido, tienda vendedora, cliente y destino, total y comisión, estado, transportadora y guía. Se busca por pedido, cliente, tienda, guía o transportadora, y se filtra con **Todos los estados**.
+- **Detalle Técnico** abre la trazabilidad del pedido (hitos de corte, empaque y envío) y la tabla de auditoría del sistema (fecha, actor y rol, acción y recurso).
+
+> **Aviso:** la comisión que se muestra se calcula sobre el total; el pedido no guarda la comisión real (ver la sección 3.3).
 
 ---
 
@@ -406,10 +459,10 @@ El repositorio incluye además el proyecto **Android** (Capacitor) para empaquet
 Solo las cuentas de **cliente** pueden comprar. Inicia sesión con una cuenta de cliente o crea una en **Registro**. Las cuentas de vendedor y administrador no pueden pagar.
 
 ### ¿Los pagos cobran dinero real?
-No. Todas las pasarelas funcionan en modo simulado. Además, en la versión actual la confirmación del pago falla en el servidor y el pedido queda **Pendiente** aunque la pantalla diga *Pago Aprobado* (ver la sección 3.3).
+No. La pantalla de pago es simulada. Además, en la versión actual la confirmación del pago falla en el servidor y el pedido queda **Pendiente** aunque la pantalla diga *Pago Aprobado* (ver la sección 3.3).
 
 ### ¿Por qué no veo las telas exclusivas?
-Se desbloquean para clientes con 3 pedidos pagados o 50 m comprados. Hoy ningún pedido queda pagado (ver la sección 3.3), así que ninguna cuenta las desbloquea.
+Se desbloquean para clientes con 3 pedidos pagados o 50 m comprados. Las cuentas de prueba tienen 2 pedidos pagados y las compras nuevas quedan pendientes (ver la sección 3.3), así que ninguna cuenta las desbloquea.
 
 ### ¿Por qué no funcionan los botones de Google y Microsoft?
 Necesitan los identificadores `VITE_GOOGLE_CLIENT_ID` y `VITE_AZURE_CLIENT_ID` en el archivo `.env` del frontend. Sin ellos el sistema muestra un aviso y se debe entrar con correo y contraseña.
@@ -421,4 +474,4 @@ Sí. **Reportar Problema** lista todos tus pedidos e incluye la opción de consu
 El servidor limita a **1.200 peticiones por minuto por IP**. Espera unos segundos y recarga la página. Si el aviso aparece al iniciar sesión, puede ser el bloqueo de 15 minutos por intentos fallidos.
 
 ### ¿Se borra mi carrito si recargo la página?
-No. El carrito, el cupón aplicado, la lista de deseos y el tema (claro u oscuro) se guardan en el navegador. La sesión dura 12 horas.
+No. El carrito, el cupón aplicado, la lista de deseos y el tema (claro u oscuro) se guardan en el navegador; si inicias sesión como cliente, el carrito también se guarda en el servidor. La sesión dura 12 horas.
