@@ -1,4 +1,4 @@
-import { Package, ShoppingBag, TrendingUp, Settings, LifeBuoy, Store, Bell } from 'lucide-react';
+import { Package, ShoppingBag, TrendingUp, Settings, LifeBuoy } from 'lucide-react';
 
 const enlacesVendedor = [
     {
@@ -7,30 +7,19 @@ const enlacesVendedor = [
         icon: TrendingUp
     },
     {
-        label: 'Mi Tienda (Perfil)',
-        path: '/vendedor/mi-tienda',
-        icon: Store
-    },
-    {
-        label: 'Alertas y Auditorías',
-        path: '/vendedor/alertas',
-        icon: Bell,
-        badgeKey: 'sellerAlerts'
-    },
-    {
         label: 'Inventario y Bodega',
         icon: Package,
         children: [
             { label: 'Mis Productos', path: '/vendedor/productos' },
             { label: 'Lotes, Rollos y Corte QR', path: '/vendedor/bodega' },
-            { label: 'Alertas de Stock', path: '/vendedor/stock', badgeKey: 'vendorLowStock' },
+            { label: 'Alertas de Stock', path: '/vendedor/stock' },
         ]
     },
     {
         label: 'Ventas y Logística',
         icon: ShoppingBag,
         children: [
-            { label: 'Gestión y Seguimiento', path: '/vendedor/pedidos', badgeKey: 'vendorActiveOrders' },
+            { label: 'Gestión y Seguimiento', path: '/vendedor/pedidos' },
         ]
     },
     {
