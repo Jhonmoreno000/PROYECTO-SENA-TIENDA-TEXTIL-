@@ -189,10 +189,9 @@ flowchart LR
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | `/` | Inicio | `Inicio` | Pública | Logo y menú superior |
 | 2 | `/catalogo` | Catálogo | `Catalogo` | Pública | Menú superior y pie de página |
-| 3 | `/tiendas` | Tiendas Proveedoras | `DirectorioTiendas` | Pública | Menú superior *Tiendas*, tarjetas de tienda |
-| 4 | `/tienda/:id` | Perfil Público de Tienda | `PerfilTiendaPublico` | Pública | Tarjeta de vendedor en `/tiendas` o `/producto/:id` |
-| 5 | `/producto/:id` | Detalle de tela y comparador | `DetalleProducto` | Pública | Tarjeta de producto en Catálogo, Tienda o Inicio |
-| 6 | `/carrito` | Carrito multi-vendedor | `Carrito` | Pública | Ícono del carrito en el encabezado |
+| 3 | `/retazos` | Retazos en Liquidación | `Retazos` | Pública | Menú Catálogo › Retazos |
+| 4 | `/producto/:id` | Detalle de tela | `DetalleProducto` | Pública | Tarjeta de producto en Catálogo o Inicio |
+| 5 | `/carrito` | Carrito de compras | `Carrito` | Pública | Ícono del carrito en el encabezado |
 | 7 | `/favoritos` | Favoritos | `Wishlist` | Pública | Ícono de favoritos (corazón) del encabezado |
 | 8 | `/wishlist` | Favoritos (alias) | `Wishlist` | Pública | Ningún enlace (solo escribiendo la URL) |
 | 9 | `/cliente/favoritos` | Favoritos (alias) | `Wishlist` | Pública | Ningún enlace (solo escribiendo la URL) |
@@ -218,8 +217,8 @@ flowchart LR
 | 29 | `/vendedor/productos` | Mis Productos | `PanelVendedor` | `vendedor`, `admin` | Menú lateral › Inventario › Mis Productos |
 | 30 | `/vendedor/pedidos` | Gestión de Pedidos | `PedidosVendedor` | `vendedor`, `admin` | Menú lateral › Ventas › Gestión de Pedidos |
 | 31 | `/vendedor/stock` | Alertas de Stock | `StockAlerts` | `vendedor`, `admin` | Menú lateral › Inventario › Alertas de Stock |
-| 32 | `/vendedor/mi-tienda` | Mi Tienda (Editor Social) | `MiTiendaVendedor` | `vendedor`, `admin` | Menú lateral › Mi Tienda (Perfil) |
-| 33 | `/vendedor/alertas` | Alertas y Auditorías | `AlertasOportunidad` | `vendedor`, `admin` | Menú lateral › Alertas y Auditorías |
+| 32 | `/vendedor/bodega` | Bodega, Rollos y Corte QR | `BodegaCorteVendedor` | `vendedor`, `admin` | Menú lateral › Inventario y Bodega › Lotes, Rollos y Corte QR |
+| 33 | `/vendedor/reclamos` | Reclamos de Clientes | `ReclamosVendedor` | `vendedor`, `admin` | Menú lateral › Soporte › Reclamos de Clientes |
 | 34 | `/vendedor/configuracion` | Configuración | `Perfil` | `vendedor`, `admin` | Menú lateral › Configuración |
 | 35 | `/admin` | Resumen | `ResumenAdmin` | `admin` | Inicio de sesión como admin; menú de usuario |
 | 36 | `/admin/usuarios` | Gestión de Usuarios | `GestionUsuarios` | `admin` | Menú lateral › Usuarios › Gestión de Usuarios |
@@ -248,9 +247,8 @@ flowchart LR
 
 ## 4. Observaciones y Controles de Navegación
 
-1. **Bloqueo estricto de compras para rol `cliente`:** `/checkout`, `/pago` y `/confirmacion` usan `<ProtectedRoute roles="cliente" strict={true}>`, impidiendo que visitantes anónimos, vendedores o administradores ejecuten pagos en plataforma.
-2. **Separación antifraude en Inventario del Administrador:** las rutas `/admin/inventario/lotes`, `/admin/inventario/merma` y `/admin/inventario/alertas` operan como tableros de auditoría en modo solo lectura con botones reales para notificar stock bajo y enviar reportes de mermas a cada vendedor (`/vendedor/alertas`).
-3. **Ecosistema Marketplace Público y Vendedor:** `/tiendas` (`DirectorioTiendas`), `/tienda/:id` (`PerfilTiendaPublico`), `/vendedor/mi-tienda` (`MiTiendaVendedor`) y `/vendedor/alertas` (`AlertasOportunidad`) integran el flujo social y de oportunidades VIP de extremo a extremo.
+1. **Flujo de compra y checkout:** `/checkout`, `/pago` y `/confirmacion` validan inventario y totales en servidor antes de confirmar la orden.
+2. **Bodega y corte continuo:** `/vendedor/bodega` centraliza la gestión de lotes, rollos físicos, corte continuo y generación de etiquetas QR.
 4. **Rutas sin enlace.** `/reportar-fallo`, `/cliente/perfil`, `/admin/actividad`, `/wishlist` y `/cliente/favoritos` existen en `App.jsx` pero ningún menú, botón ni enlace lleva a ellas. Hay que enlazarlas o eliminarlas.
 5. **Pantallas duplicadas.** `/cliente/perfil` y `/cliente/configuracion` cargan el mismo componente `Perfil`; `/vendedor` y `/vendedor/productos` cargan el mismo `PanelVendedor`; `/favoritos`, `/wishlist`, `/cliente/favoritos` y `/cliente/coleccion` cargan el mismo `Wishlist`.
 6. **Nombres cruzados en el pago.** `/checkout` usa el archivo `Pago.jsx` (datos de envío) y `/pago` usa `payment/Payment.jsx` (medios de pago). Conviene renombrar los archivos para que coincidan con la ruta.

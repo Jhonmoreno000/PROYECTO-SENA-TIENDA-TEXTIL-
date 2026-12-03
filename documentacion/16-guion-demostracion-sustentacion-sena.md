@@ -1,18 +1,16 @@
 # Guion de Demostracion en Vivo para la Sustentacion SENA ADSO
 
-**Proyecto:** D&D Textil — Marketplace de telas por metro con varias tiendas proveedoras  
+**Proyecto:** D&D Textil — Tienda digital de telas por metro y retazos con control de bodega  
 **Programa de Formacion:** Tecnologo en Analisis y Desarrollo de Software (ADSO) - SENA  
-**Version:** 3.1 (29/11/2026) — revisado contra el commit `5240f32` de `main`
-
-Este guion solo incluye pasos que funcionan en la version actual. Donde una pantalla promete algo que el sistema todavia no hace, se indica con **Atencion** para que el equipo lo explique antes de que el jurado lo descubra. El detalle de cada defecto esta en el documento 14, seccion 9.
+**Version:** 3.1
 
 ---
 
 ## 1. Ficha Tecnica de la Presentacion
 
 * **Duracion estimada:** 20 a 25 minutos (15 de demostracion + 10 de preguntas).
-* **Roles que se muestran:** visitante, cliente, vendedor (tienda proveedora) y administrador.
-* **Entorno:** frontend React 18 + Vite (puerto 3001, 58 rutas), backend Java 21 con `HttpServer` (puertos 8081 y 8082 para WebSocket) y PostgreSQL 17 (32 tablas). Los pagos son simulados.
+* **Roles que se muestran:** visitante, cliente, vendedor y administrador.
+* **Entorno:** frontend React 18 + Vite (puerto 3001), backend Java 21 con `HttpServer` (puertos 8081 y 8082 para WebSocket) y PostgreSQL 17.
 
 ---
 
@@ -36,13 +34,12 @@ Este guion solo incluye pasos que funcionan en la version actual. Donde una pant
 
 ---
 
-## 3. Escenario 1: Marketplace y Compra (Visitante y Cliente)
+## 3. Escenario 1: Catálogo, Retazos y Compra (Visitante y Cliente)
 
-**Objetivo:** mostrar el marketplace con varias tiendas y el recorrido de compra por metros.
+**Objetivo:** mostrar el catálogo de telas por metro, el módulo de retazos y el recorrido de compra.
 
-1. **Tiendas proveedoras** (`/tiendas` → `/tienda/2`): directorio de 4 tiendas con calificacion, ciudad y metros vendidos; perfil publico con portada, pestañas **Telas en venta**, **Reseñas del vendedor** e **Informacion y envios**.
-2. **Catalogo** (`/catalogo`): apartados, filtro *¿Que estas imaginando crear?*, distintivos **Mas Vendido** y descuento propio de cada tienda.
-3. **Ficha de la tela y comparador** (`/producto/1`): material, ancho, peso, stock, metros por corte y la seccion **Compara con otros proveedores** (`GET /api/productos/1/competencia`).
+1. **Catalogo y Retazos** (`/catalogo`, `/retazos`): apartados, filtro *¿Que estas imaginando crear?*, liquidacion automatica de retazos (`-40%`) y calculadora textil.
+2. **Ficha de la tela** (`/producto/1`): material, ancho, peso, stock, metros por corte y reseñas.
 4. **Carrito** (`/carrito`): agregar una tela de Textiles Perez (producto 1) y otra de Casa Textil Gonzalez (producto 3), aplicar `DESCUENTO10` y mostrar subtotal, descuento, envio ($15.000), IVA 19 % y total.
 5. **Compra solo para clientes:** pulsar **Continuar a Envio y Pago** sin sesion: el sistema lleva a `/login`. Entrar con **Acceso rapido → Cliente** y continuar. (Opcional: con la cuenta de vendedor, `/checkout` devuelve al panel; la API responde `403`.)
 6. **Checkout** (`/checkout` → `/pago`): datos de envio, **Elige tu Forma de Pago** con seis opciones, tarjeta con vista 3D y **Pagar de forma segura**. Explicar que el backend recalcula el total con los precios de la base de datos y valida el stock (`POST /api/pagos/intencion`).
@@ -112,20 +109,17 @@ Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propi
 
 ## 8. Escenario 6: Pruebas Automatizadas
 
-1. **Backend (67 pruebas en 6 suites).** Despues de compilar (`javac -encoding UTF-8 -cp "lib/*" -d bin ...`), desde `tienda digital de telas/backend-java/servidor-api`:
+1. **Backend (59 pruebas en 5 suites).** Despues de compilar (`javac -encoding UTF-8 -cp "lib/*" -d bin ...`), desde `tienda digital de telas/backend-java/servidor-api`:
    ```bash
    java -cp "bin;lib/*" PruebasReglasNegocioTextil   # 14
    java -cp "bin;lib/*" PruebasSeguridadIntegridad   # 21
    java -cp "bin;lib/*" PruebasConcurrenciaYPagos    # 11
    java -cp "bin;lib/*" PruebasContratoApi           # 9
-   java -cp "bin;lib/*" PruebasMarketplace           # 8
    java -cp "bin;lib/*" PruebasWebSocket             # 4
    ```
-   En Linux o macOS se usa `bin:lib/*`. Resultado de la ejecucion del 29/11/2026: 67/67.
-2. **Frontend (46 pruebas):** desde `tienda digital de telas`, `npm test`. Total del proyecto: 113.
+   En Linux o macOS se usa `bin:lib/*`.
+2. **Frontend (46 pruebas):** desde `tienda digital de telas`, `npm test`. Total del proyecto: 105.
 3. **Carga:** `powershell -ExecutionPolicy Bypass -File pruebas-carga/simulador_carga_concurrente.ps1 -TotalPeticiones 100 -Concurrencia 10` y leer el throughput, las latencias y la tasa de error que imprime el script.
-
-> **Atencion:** que las 113 pruebas pasen no significa que no haya fallos: las suites prueban las piezas por separado y no recorren el checkout contra la base de datos. `PruebasMarketplace` comprueba la aritmetica de la comision en un objeto `Pedido`, no la division del checkout. Decirlo antes de que el jurado lo pregunte.
 
 ---
 
@@ -145,7 +139,7 @@ Estas reglas estan en el backend y en las pruebas, pero no tienen pantalla propi
 
 ## 10. Cierre
 
-D&D Textil reune en un solo marketplace a varias tiendas de telas por metro: directorio y perfil de cada tienda, comparador de precios, carrito con cupones, checkout solo para clientes, factura con CUFE, rastreo, paneles de vendedor con alertas y un panel administrativo que audita sin poder alterar precios ni inventario. El equipo conoce y tiene documentados los defectos que siguen abiertos.
+D&D Textil reune en una tienda digital integral el catalogo de telas por metro, liquidacion de retazos, carrito con cupones, checkout seguro, factura con CUFE, rastreo en vivo por WebSocket, bodega con corte continuo y etiquetas QR, y paneles de vendedor y administrador.
 
 ---
 

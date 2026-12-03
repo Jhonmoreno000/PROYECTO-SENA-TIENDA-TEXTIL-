@@ -127,44 +127,38 @@ flowchart TD
         subgraph PanelVendedor ["Rol: Vendedor (/vendedor/*)"]
             Ven1["Métricas Comerciales"]:::sellerStyle
             Ven2["Publicación de Telas"]:::sellerStyle
-            Ven3["Alertas Stock Crítico (< 5m)"]:::sellerStyle
-        end
-
-        subgraph PanelTiendaMarketplace ["Vistas Públicas Marketplace (/tiendas, /tienda/:id)"]
-            TiendaDir["/tiendas (DirectorioTiendas)<br/>/tienda/:id (PerfilTiendaPublico)"]:::clientStyle
+            Ven3["Bodega, Rollos y Corte QR"]:::sellerStyle
         end
 
         subgraph PanelAdmin ["Rol: Administrador (/admin/*)"]
-            Adm1["Tablero ERP Comisiones (10 %)"]:::adminStyle
+            Adm1["Tablero ERP Ventas"]:::adminStyle
             Adm2["Gestión y Suspensión Usuarios"]:::adminStyle
-            Adm3["Auditoría Lotes y Mermas (Solo Lectura)"]:::adminStyle
-            Adm4["Alertas Reales y Cupones"]:::adminStyle
+            Adm3["Control de Lotes y Mermas"]:::adminStyle
+            Adm4["Cupones y Moderación"]:::adminStyle
         end
     end
 
     Login -->|Sesión Iniciada| ProtectedRoute
     ProtectedRoute -->|"rol === 'cliente'"| PanelCliente
     ProtectedRoute -->|"rol === 'vendedor'"| PanelVendedor
-    Publico -->|"Explora vitrinas y perfiles"| PanelTiendaMarketplace
     ProtectedRoute -->|"rol === 'admin'"| PanelAdmin
 ```
 
 ---
 
-### 4.1. Vistas Publicas y Compra Segura (RBAC Estricto)
+### 4.1. Vistas Publicas y Compra Segura
 - **Inicio (`/`):** Exposicion del catalogo destacado, colecciones de temporada, slider y banner global configurable.
-- **Tiendas Proveedoras (`/tiendas`) y Perfil Público (`/tienda/:id`):** Directorio real de los 4 proveedores textiles y vitrina tipo red social con portada, avatar, biografía, ciudad, políticas y reseñas verificadas (`perfiles_vendedor`, `resenas_vendedor`).
-- **Catalogo de Telas (`/catalogo`):** Scroll paginado optimizado sin lag, exclusividad VIP desbloqueada para clientes recurrentes, filtros por categoría/precio y distintivos de teoría del color 60-30-10.
-- **Detalle de Producto (`/producto/:id`):** Fotografía de alta resolución, ancho util, gramaje, cuidados textiles, calificación del vendedor, comparativa competitiva multi-vendedor (`GET /api/productos/{id}/competencia`) y selector de metraje.
-- **Carrito Multi-Vendedor (`/carrito`):** Agrupación de telas de distintas tiendas proveedoras, subtotales y aplicación de cupones.
-- **Proceso de Pago (`/checkout`, `/pago`, `/confirmacion`):** Protegido estrictamente con `<ProtectedRoute roles="cliente" strict={true}>`. Usa `POST /api/pagos/intencion`, que hoy crea un solo pedido aunque el carrito tenga telas de varias tiendas (la división con comisión de `PedidoDAO` no se usa; ver el documento 14, BUG-MKT-02).
+- **Catalogo de Telas (`/catalogo`) y Retazos (`/retazos`):** Telas por metro con precisión decimal, liquidación automática de retazos (`< 1.0 m` con `-40%`), filtros por categoría/sección y distintivos de teoría del color 60-30-10.
+- **Detalle de Producto (`/producto/:id`):** Fotografía de alta resolución, ancho util, gramaje, cuidados textiles, reseñas y selector de metraje.
+- **Carrito (`/carrito`):** Gestión de ítems, retazos, subtotales y aplicación de cupones.
+- **Proceso de Pago (`/checkout`, `/pago`, `/confirmacion`):** Protegido con `ProtectedRoute` y validación de inventario/totales en servidor mediante `POST /api/pagos/intencion`.
 - **Sobre Nosotros (`/nosotros`) y Contacto (`/contacto`):** Páginas institucionales y formulario de soporte/contacto conectado al backend.
 - **Acceso (`/login` y `/registro`):** Formularios validados con cuentas reales y soporte OAuth con Google/Microsoft.
 
-### 4.2. Vistas Protegidas por Rol (58 Rutas Totales en `App.jsx`)
+### 4.2. Vistas Protegidas por Rol
 - **Cliente (`/cliente/*`):** Panel personal con historial de pedidos, descarga de facturas electrónicas en PDF (`/cliente/pedidos`), rastreo (`/cliente/pedidos/rastreo`), libreta de direcciones y calculadora textil (`/cliente/coleccion/calculadora`).
-- **Vendedor (`/vendedor/*`):** Publicación de telas, precios propios, editor visual tipo red social (`/vendedor/mi-tienda`), bandeja real de alertas VIP/auditoría/mermas (`/vendedor/alertas`), gestión de stock (`/vendedor/stock`) y pedidos propios (`/vendedor/pedidos`).
-- **Administrador (`/admin/*`):** Moderación (`changes_requested` hacia `/vendedor/alertas`), auditoría antifraude en modo solo lectura sobre precios/lotes/mermas (`HTTP 403` ante mutación), envío de notificaciones reales de stock/mermas y analítica financiera alimentada 100 % desde PostgreSQL.
+- **Vendedor (`/vendedor/*`):** Publicación de telas, bodega física (`/vendedor/bodega`: lotes, rollos, corte continuo y etiquetas QR), gestión de stock (`/vendedor/stock`), pedidos (`/vendedor/pedidos`) y reclamos (`/vendedor/reclamos`).
+- **Administrador (`/admin/*`):** Moderación de productos, gestión de usuarios, control de lotes/mermas/stock, cupones, configuración y analítica financiera alimentada desde PostgreSQL.
 
 ### 4.3. Teoría del Color (60-30-10), Glassmorphism y Política Cero Hardcoding
 1. **Psicología del Color 60-30-10:** 60 % fondos neutros suaves (`slate-50` / `slate-950` con glassmorphism constante), 30 % textos y superficies estructurales (`slate-800` / blanco translúcido con alto contraste WCAG AA) y 10 % acentos funcionales psicológicos (naranja cálido en CTAs de conversión, esmeralda en verificaciones y disponibilidad, ámbar en exclusividad VIP y alertas preventivas, rojo reservado para críticos).

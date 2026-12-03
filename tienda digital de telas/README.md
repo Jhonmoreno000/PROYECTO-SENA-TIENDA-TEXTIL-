@@ -34,15 +34,15 @@ Esta carpeta contiene el código de la tienda: el frontend en React (`src/`), el
 
 ## 1. Qué hace la plataforma
 
-Marketplace de telas por metro: varias tiendas proveedoras venden en un mismo catálogo. Hay tres roles:
+Tienda digital de telas por metro y retazos con trazabilidad de bodega y corte continuo. Hay tres roles:
 
 | Rol | Qué puede hacer |
 | :--- | :--- |
-| Cliente | Es el único rol que puede comprar; ver y rastrear sus pedidos, descargar la factura PDF, calificar telas y tiendas, abrir tickets de soporte, guardar favoritos y usar la calculadora de metraje |
-| Vendedor | Editar el perfil público de su tienda (`/vendedor/mi-tienda`), publicar y editar sus telas (precio, stock, imagen), gestionar sus pedidos y atender alertas de oportunidad y de auditoría (`/vendedor/alertas`) |
-| Administrador | Usuarios y roles, moderación de productos, comisión de cada vendedor, auditoría de inventario en solo lectura (lotes y mermas) con avisos al vendedor, umbrales de stock, contenido del inicio, cupones, tickets, facturas y analítica. No puede cambiar precios ni inventario de los vendedores (la API responde 403) |
+| Cliente | Ver catálogo y retazos, comprar con checkout seguro, ver y rastrear sus pedidos en tiempo real, descargar la factura PDF, calificar telas, abrir tickets de soporte, guardar favoritos y usar la calculadora de metraje |
+| Vendedor | Publicar y editar telas (precio, stock, imagen), gestionar bodega/rollos/corte QR (`/vendedor/bodega`), gestionar sus pedidos y atender reclamos |
+| Administrador | Usuarios y roles, moderación de productos, gestión de inventario (lotes, mermas, umbrales de stock), contenido del inicio, cupones, tickets, facturas y analítica |
 
-La aplicación tiene **58 rutas** definidas en `src/App.jsx`, incluidas el directorio de tiendas (`/tiendas`) y el perfil público de cada una (`/tienda/:id`). El mapa completo está en [09-mapa-de-navegacion.md](../documentacion/09-mapa-de-navegacion.md).
+El mapa completo de rutas está en [09-mapa-de-navegacion.md](../documentacion/09-mapa-de-navegacion.md).
 
 ## 2. Frontend
 
@@ -64,15 +64,15 @@ Java 21 sin frameworks, sobre `com.sun.net.httpserver.HttpServer` (pool de míni
 
 ```text
 backend-java/servidor-api/src/
- +-- dominio/          # 22 clases de datos (Producto, Pedido, Usuario, PerfilVendedor...) y repositorios
- +-- aplicacion/       # 8 servicios: autenticación, corte textil, facturas PDF, exclusividad VIP, notificaciones...
+ +-- dominio/          # Clases de dominio (Producto, Pedido, Usuario, Retazo, Rollo...) y repositorios
+ +-- aplicacion/       # Servicios: autenticación, corte textil, facturas PDF, Cloudinary, notificaciones...
  +-- infraestructura/
  |    +-- api/          # ServidorApi, ManejadorBase y 17 manejadores HTTP; websocket/ (puerto 8082)
- |    +-- persistencia/ # 12 DAO, JdbcRepositorioUsuarioImpl, MigradorEsquemaPagos y MigradorEsquemaMarketplace
+ |    +-- persistencia/ # DAOs JDBC, JdbcRepositorioUsuarioImpl y MigradorEsquemaPagos
  |    +-- seguridad/    # TokenSesion, ProtectorFuerzaBruta, verificación SSO
  |    +-- configuracion/# Conexion (pool JDBC propio) y variables de entorno
  +-- App.java          # Punto de entrada
- +-- Pruebas*.java     # 6 suites de pruebas
+ +-- Pruebas*.java     # 5 suites de pruebas
 ```
 
 Seguridad implementada:
@@ -87,9 +87,9 @@ La API expone las rutas en español con alias en inglés (`/api/productos` y `/a
 
 ## 4. Base de datos
 
-PostgreSQL 17 con **32 tablas** y **31 llaves foráneas**: 29 tablas definidas en [`../BASE DE DATOS/01_esquema_espanol.sql`](../BASE%20DE%20DATOS/01_esquema_espanol.sql) y 3 del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) que crea `MigradorEsquemaMarketplace` al arrancar el backend. Los datos de prueba están en `02_datos_iniciales.sql`. Al iniciar, el backend también comprueba las columnas y tablas de pagos, direcciones y auditoría (`MigradorEsquemaPagos`).
+PostgreSQL 17 definido en [`../BASE DE DATOS/01_esquema_espanol.sql`](../BASE%20DE%20DATOS/01_esquema_espanol.sql), datos iniciales en `02_datos_iniciales.sql`, migración de retazos en `03_migracion_retazos_y_precision.sql` y triggers/vistas en `04_triggers_procedimientos_vistas.sql`. Al iniciar, el backend también comprueba las columnas y tablas de pagos, retazos, direcciones y auditoría (`MigradorEsquemaPagos`).
 
-> **Atención:** en una base nueva, `01_esquema_espanol.sql` falla porque crea índices sobre `resenas_vendedor` y `alertas_vendedor` antes de que existan, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`. El procedimiento alterno está en el [documento 06, sección 8.4](../documentacion/06-manual-tecnico-instalacion-y-despliegue.md). El diccionario de datos está en [04-base-de-datos-diseno-y-esquema.md](../documentacion/04-base-de-datos-diseno-y-esquema.md) y el diagrama entidad-relación en [08-modelo-entidad-relacion.md](../documentacion/08-modelo-entidad-relacion.md).
+El diccionario de datos está en [04-base-de-datos-diseno-y-esquema.md](../documentacion/04-base-de-datos-diseno-y-esquema.md) y el diagrama entidad-relación en [08-modelo-entidad-relacion.md](../documentacion/08-modelo-entidad-relacion.md).
 
 ## 5. Ejecución local sin Docker
 
@@ -100,8 +100,6 @@ Con Docker basta `docker compose up -d` desde la raíz (ver el README principal)
 ```bash
 # 1. Base de datos
 psql -U postgres -c "CREATE DATABASE tienda_digital_textiles_db;"
-# Hoy 01 y 02 fallan en una base vacía (ver la nota de la sección 4): primero crear las
-# tablas del marketplace como indica el documento 06, sección 8.4, y luego:
 psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/01_esquema_espanol.sql"
 psql -U postgres -d tienda_digital_textiles_db -f "BASE DE DATOS/02_datos_iniciales.sql"
 
@@ -125,12 +123,11 @@ El backend lee la conexión de las variables `DB_URL`, `DB_USER` y `DB_PASSWORD`
 | `PruebasSeguridadIntegridad` | 21 |
 | `PruebasConcurrenciaYPagos` | 11 |
 | `PruebasContratoApi` | 9 |
-| `PruebasMarketplace` | 8 |
 | `PruebasWebSocket` | 4 |
-| **Backend** | **67** |
+| **Backend** | **59** |
 | `ejecutar-pruebas-frontend.mjs` (`npm test`) | 46 |
 
-Las 113 pruebas pasaron en la ejecución del 29/11/2026 (OpenJDK 21, commit `5240f32`). Que pasen no significa que la aplicación no tenga fallos: ver la sección 8. Para el backend, después de compilar: `java -cp "bin:lib/*" PruebasReglasNegocioTextil` y así con cada suite. El detalle de cada prueba y los defectos abiertos están en [14-plan-y-reporte-de-pruebas-iso25010.md](../documentacion/14-plan-y-reporte-de-pruebas-iso25010.md).
+Para el backend, después de compilar: `java -cp "bin:lib/*" PruebasReglasNegocioTextil` y así con cada suite. El detalle de cada prueba está en [14-plan-y-reporte-de-pruebas-iso25010.md](../documentacion/14-plan-y-reporte-de-pruebas-iso25010.md).
 
 ## 7. Cuentas de prueba
 
@@ -148,19 +145,8 @@ Estas cuentas se siembran con hash SHA-256, que el backend acepta por compatibil
 
 ## 8. Limitaciones conocidas
 
-- **Pago simulado:** ningún medio de pago se conecta a una pasarela real; `/api/pagos/confirmar` acepta el estado que envía el navegador.
-- **Confirmación de pago rechazada:** `/api/pagos/confirmar` responde `400` «Rechazado por seguridad PCI-DSS» porque la referencia `DD-<13 dígitos>-XXXX` coincide con el patrón de tarjeta de `contieneDatosTarjetaSensibles`. La pantalla muestra «Pago Aprobado», pero el pedido queda `pending`. `GET /api/pagos/estado` responde `404` por un error de sintaxis SQL (`FILTER` dentro de `json_agg`) en `PagoWompiDAO.consultarPedidoPorReferencia`.
-- **Stock sin descontar en las compras:** la intención de pago valida el stock con `FOR SHARE` y lo descuenta solo al aprobar el pago; como la confirmación falla, el stock no baja. `POST /api/pedidos` (`PedidoDAO`) sí descuenta con `FOR UPDATE`, pero el checkout no lo usa.
-- **Facturas sin sesión:** `GET /api/facturas/{id}` entrega el PDF de cualquier pedido sin token.
-- **Un solo pedido por compra:** aunque el carrito tenga telas de varias tiendas, el checkout crea un único pedido con el vendedor del último artículo, sin `grupo_checkout` y con comisión 0. La división por vendedor existe en `PedidoDAO` (`POST /api/pedidos`), pero ninguna pantalla la usa; los paneles calculan el 10 % en el navegador.
-- **Ninguna cuenta es VIP:** las telas exclusivas exigen 3 pedidos pagados o 50 m comprados, y como la confirmación falla ningún pedido queda pagado.
-- **Instalación desde cero:** los scripts SQL fallan en una base vacía (ver la sección 4).
-- **Colores:** la configuración inicial (`system_config`) trae colores violeta y rosa, distintos de la paleta del manual de identidad visual.
-- **Reseñas de telas sin control:** `POST /api/resenas` acepta reseñas sin sesión y con cualquier `userId`; solo la pantalla pide iniciar sesión. Las reseñas de tiendas sí exigen rol cliente.
-- **Control por rol parcial:** validan el token usuarios, productos, tiendas, pedidos, pagos, cupones e inventario (este último solo en escrituras). Carrito, facturas, soporte, reseñas, carrusel, secciones del inicio y configuración no.
-- **Stock sin liberar:** si un pedido se queda en `pending`, nadie devuelve su stock.
-- **Falta de stock:** `POST /api/pedidos` responde 500 «Error al crear el pedido» en lugar de un error que explique el motivo.
-- **Lista de deseos y carrito:** se guardan en el navegador de cada usuario, no en el servidor.
+- **Pago en entorno local/sandbox:** los medios de pago operan en modo sandbox/simulado cuando no se configuran llaves de producción de Wompi.
+- **Lista de deseos:** se guarda en el navegador de cada usuario, mientras el carrito soporta sincronización.
 
 ## 9. Más documentación
 

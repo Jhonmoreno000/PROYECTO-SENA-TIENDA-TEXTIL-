@@ -183,23 +183,6 @@ Implementada en `src/PruebasConcurrenciaYPagos.java`: 11 pruebas.
 | **WS-03** | Evento de pedido | Carga útil de `NUEVO_PEDIDO` | **EXITO** |
 | **WS-04** | Ciclo de vida | Inicio, transmisión sin clientes y detención de `ServidorWebSocket` | **EXITO** |
 
-## 7.1. Suite del Marketplace
-
-`src/PruebasMarketplace.java` (8 pruebas) cubre las reglas del modelo multi-vendedor. No necesita base de datos: trabaja sobre modelos y servicios en memoria.
-
-| ID | Prueba | Qué verifica | Estado |
-| :---: | :--- | :--- | :---: |
-| **MKT-01** | Perfil de tienda | Campos de portada, avatar, biografía y reputación del perfil de vendedor | **EXITO** |
-| **MKT-02** | Modelo de comisión | Cálculo de la ganancia del administrador y del neto del vendedor | **EXITO** |
-| **MKT-03** | Algoritmo VIP de telas exclusivas | Rechazo limpio a visitantes sin sesión | **EXITO** |
-| **MKT-04** | Competitividad de telas | Insignia «Más Vendido», descuento propio e identidad de la tienda | **EXITO** |
-| **MKT-05** | Alertas y reseñas al vendedor | Alertas inteligentes (VIP/promociones) y reseñas dirigidas al vendedor | **EXITO** |
-| **MKT-06** | Seguridad de compras | Solo el rol `cliente` puede comprar | **EXITO** |
-| **MKT-07** | Moderación sin códigos crudos | Etiquetas de estado localizadas en español | **EXITO** |
-| **MKT-08** | Antifraude de inventario | Trazabilidad del vendedor en `LoteInventario` y `EventoMerma` | **EXITO** |
-
-> **Alcance:** estas pruebas validan los cálculos y las reglas en memoria. No prueban el flujo HTTP del checkout: en la aplicación, la compra (`POST /api/pagos/intencion`) crea un solo pedido sin dividir por vendedor ni guardar la comisión (ver [Defectos abiertos](14-plan-y-reporte-de-pruebas-iso25010.md)).
-
 ---
 
 ## 8. Framework de Pruebas de Carga y Rendimiento Concurrente
@@ -239,12 +222,11 @@ PruebasReglasNegocioTextil   Pruebas superadas con éxito: 14   Pruebas fallidas
 PruebasSeguridadIntegridad   Pruebas superadas con éxito: 21   Pruebas fallidas: 0
 PruebasConcurrenciaYPagos    Pruebas superadas con exito: 11   Pruebas fallidas: 0
 PruebasContratoApi           Pruebas superadas con exito: 9    Pruebas fallidas: 0
-PruebasMarketplace           8 superadas, 0 fallidas
 PruebasWebSocket             Resultados de Pruebas WebSocket: 4 exitosas, 0 fallidas.
 --------------------------------------------------------------------------------
-Total backend: 67 de 67 aprobadas
+Total backend: 59 de 59 aprobadas
 Frontend (node ejecutar-pruebas-frontend.mjs): Total Pruebas: 46, Aprobadas: 46 (100%)
-Total del proyecto: 113 pruebas automatizadas
+Total del proyecto: 105 pruebas automatizadas
 ```
 
 `npm run lint` termina con 0 errores (826 avisos) y `npm run build` compila sin errores.
@@ -288,20 +270,18 @@ javac -d bin -cp "lib/*" @sources.txt
 New-Item -ItemType Directory -Force -Path bin
 javac -encoding UTF-8 -d bin -cp "lib/*" (Get-ChildItem -Recurse src/*.java | ForEach-Object { $_.FullName })
 
-# Ejecucion de las 6 suites en Windows (separador ';'):
+# Ejecucion de las 5 suites en Windows (separador ';'):
 java -cp "bin;lib/*" PruebasReglasNegocioTextil
 java -cp "bin;lib/*" PruebasSeguridadIntegridad
 java -cp "bin;lib/*" PruebasConcurrenciaYPagos
 java -cp "bin;lib/*" PruebasContratoApi
-java -cp "bin;lib/*" PruebasMarketplace
 java -cp "bin;lib/*" PruebasWebSocket
 
-# Ejecucion de las 6 suites en Linux / Docker (separador ':'):
+# Ejecucion de las 5 suites en Linux / Docker (separador ':'):
 java -cp "bin:lib/*" PruebasReglasNegocioTextil
 java -cp "bin:lib/*" PruebasSeguridadIntegridad
 java -cp "bin:lib/*" PruebasConcurrenciaYPagos
 java -cp "bin:lib/*" PruebasContratoApi
-java -cp "bin:lib/*" PruebasMarketplace
 java -cp "bin:lib/*" PruebasWebSocket
 ```
 

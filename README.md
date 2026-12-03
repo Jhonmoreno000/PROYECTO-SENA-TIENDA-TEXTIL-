@@ -1,10 +1,10 @@
 <div align="center">
 
-# D&D Textil — Marketplace Textil Multi-Vendedor
+# D&D Textil — Tienda Digital de Telas
 
-### Ecosistema B2B/B2C por Comisión + Venta para la Industria Textil
+### Plataforma B2B/B2C para Comercialización, Corte Continuo y Gestión de Inventario Textil
 
-Plataforma marketplace multi-vendedor para la comercialización, comparación de proveedores, control logístico de corte continuo e inventario antifraude de telas, construida con React 18, Java 21, PostgreSQL 17 y Docker.
+Plataforma web y móvil para la comercialización de telas por metro y retazos, control logístico de corte continuo con trazabilidad por rollo/lote y gestión de pedidos en tiempo real, construida con React 18, Java 21, PostgreSQL 17 y Docker.
 
 <p>
   <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
@@ -37,14 +37,14 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 
 ## Visión general
 
-**D&D Textil** conecta en un solo marketplace a **múltiples proveedores textiles verificados** con clientes minoristas (B2C) y talleres de confección (B2B). Cada vendedor administra su propia vitrina tipo red social, catálogo, precios, promociones y lotes; la plataforma cobra una **comisión** (10 % por defecto) sobre cada venta. El pago es simulado y la división del carrito por vendedor está implementada en `PedidoDAO`, pero el checkout de la tienda todavía no la usa (ver [defectos abiertos](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md#9-defectos-abiertos-prueba-manual-de-la-aplicación-29112026)).
+**D&D Textil** es una tienda digital especializada para clientes minoristas (B2C) y talleres de confección (B2B), con venta de telas por metro (precisión decimal), módulo de liquidación de retazos (`/retazos`), trazabilidad de bodega por rollo/lote con etiquetas QR y seguimiento de pedidos en tiempo real.
 
 **Lo esencial en pocas líneas**
 
-- **Marketplace Multi-Vendedor (`/tiendas`, `/tienda/:id`)**: 4 casas proveedoras reales con perfiles tipo Facebook editables (`/vendedor/mi-tienda`), calificación real y reseñas directas al vendedor, comparador competitivo entre tiendas, insignia *Más Vendido* y *Oferta*, y diseño Glassmorphism bajo psicología del color **60-30-10** accesible (WCAG).
-- **Motor VIP y Alertas Reales**: Algoritmo `ServicioExclusividadVIP` que desbloquea colecciones exclusivas para clientes frecuentes ($\ge 3$ pedidos pagados o $\ge 50\text{ m}$ comprados; ninguna cuenta de prueba cumple el umbral) y envía oportunidades inteligentes + notificaciones administrativas reales al vendedor (`/vendedor/alertas`).
-- **Seguridad de Compras y Control Antifraude**: Solo usuarios autenticados con rol **`cliente`** pueden comprar y calificar (`401`/`403` en backend + `ProtectedRoute` estricto). El **`administrador`** no puede alterar precios, descuentos, lotes ni mermas de los vendedores (`HTTP 403`), operando como auditor de solo lectura que notifica cambios, stock bajo y reportes reales de mermas.
-- **Despliegue completo con Docker Compose**: Tres contenedores listos en un solo comando (`postgres:17`, `backend-java` Java 21, `frontend` React + Nginx).
+- **Catálogo, Retazos y Calculadora Textil (`/catalogo`, `/retazos`, `/producto/:id`)**: Telas por metro con precisión decimal, liquidación automática de retazos fin de rollo (`< 1.0 m` con 40% OFF), filtros por sección/categoría y diseño Glassmorphism bajo psicología del color **60-30-10** accesible (WCAG).
+- **Bodega, Corte Continuo y WebSockets (`8082`)**: Asignación de rollos físicos (`ROL-*`), corte continuo con reclasificación automática de retazos, generación de etiquetas térmicas QR y sincronización en tiempo real de stock, ofertas y pedidos vía WebSocket nativo RFC 6455.
+- **Seguridad y Auditoría**: Autenticación PBKDF2 + sesiones `HmacSHA256` verificadas en PostgreSQL, RBAC estricto en endpoints REST y WebSocket, verificación server-side de pagos Wompi, protector contra fuerza bruta y bitácora forense (`auditoria_sistema`).
+- **Despliegue completo con Docker Compose**: Tres contenedores listos en un solo comando (`postgres:17`, `backend-java` Java 21, `frontend` React + Nginx), además de soporte para Neon PostgreSQL, Cloudinary, Resend, Render y Vercel.
 
 ## Arquitectura
 
@@ -68,21 +68,21 @@ Plataforma marketplace multi-vendedor para la comercialización, comparación de
 
 | Capa | En cifras verificadas |
 | :--- | :--- |
-| Frontend | **58 rutas** en `App.jsx` entre tienda pública, directorio/perfiles de tiendas, checkout estricto para cliente y paneles Cliente, Vendedor y Administrador, **sin datos hardcodeados** |
-| Backend | **Java 21**: **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) sobre `ManejadorBase` (CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), **8 servicios** de aplicación, **12 DAO** JDBC (+ `JdbcRepositorioUsuarioImpl` y 2 migradores de esquema) y **22 modelos** en `dominio` |
-| Base de datos | **32 tablas** y **31 llaves foráneas**: 29 en `BASE DE DATOS/01_esquema_espanol.sql` y 3 del marketplace (`perfiles_vendedor`, `resenas_vendedor`, `alertas_vendedor`) que crea `MigradorEsquemaMarketplace` al arrancar el backend |
+| Frontend | Rutas en `App.jsx` entre tienda pública, catálogo/retazos, checkout y paneles Cliente, Vendedor y Administrador, **sin datos hardcodeados** |
+| Backend | **Java 21**: **18 manejadores HTTP** + **ServidorWebSocket** (`RFC 6455`, puerto **8082**) sobre `ManejadorBase` (CORS, tokens `HmacSHA256`, tasa 1200 req/min por IP, `ProtectorFuerzaBruta`, logs JSON), servicios de aplicación, DAOs JDBC y migrador idempotente `MigradorEsquemaPagos` |
+| Base de datos | **PostgreSQL 17** definido en [`BASE DE DATOS/01_esquema_espanol.sql`](BASE%20DE%20DATOS/01_esquema_espanol.sql), datos iniciales en [`02_datos_iniciales.sql`](BASE%20DE%20DATOS/02_datos_iniciales.sql) y triggers/vistas en [`04_triggers_procedimientos_vistas.sql`](BASE%20DE%20DATOS/04_triggers_procedimientos_vistas.sql) |
 
 ## Características
 
 | Área | Detalle |
 | :--- | :--- |
-| **Marketplace y Tiendas** | Catálogo paginado por BD sin lag de scroll, comparador competitivo entre vendedores, directorio `/tiendas`, perfil público tipo Facebook `/tienda/:id` con portada, avatar, biografía, políticas de envío y reseñas al vendedor. |
-| **Pagos y Comisiones** | Checkout exclusivo para `cliente` registrado con seis medios de pago simulados (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, Tarjeta y PSE / contraentrega). Las columnas de comisión (`grupo_checkout`, `porcentaje_comision`, `monto_comision_admin`, `ganancia_neta_vendedor`) existen y `PedidoDAO` las llena, pero el checkout actual crea un solo pedido sin dividir; los paneles calculan la comisión del 10 % sobre el total. |
-| **Acceso y Seguridad** | Registro con Habeas Data (Ley 1581/2012), inicio de sesión por correo o SSO (**Google** / **Microsoft**), sesiones `HmacSHA256` verificadas contra PostgreSQL en cada petición y controles antifraude (`HTTP 403`). |
-| **Cliente** | Historial y rastreo de pedidos, factura PDF con CUFE, tickets de soporte, lista de deseos, reseñas 1–5 estrellas y calculadora de metraje por proyecto. |
-| **Vendedor** | Editor en vivo de su perfil de tienda (`/vendedor/mi-tienda`), gestión de sus telas/precios/descuentos/exclusividad VIP, control propio de stock/lotes y centro de alertas reales (`/vendedor/alertas`: `auditoria_admin`, `stock_bajo`, `reporte_mermas`, `demanda_vip`, `competencia_precio`). |
-| **Administrador (Auditoría Antifraude)** | Moderación de productos con observación obligatoria y alerta automática al vendedor, auditoría de lotes en solo lectura (`/admin/inventario/lotes`), notificación real de stock bajo (`/admin/inventario/alertas`), envío de métricas reales de mermas por vendedor (`/admin/inventario/merma`), comisiones por proveedor, cupones, tickets y analítica. |
-| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx. **Atención:** con un volumen nuevo la base no se inicializa (ver «Inicio rápido»). |
+| **Catálogo y Retazos** | Catálogo de telas por metro con precisión decimal (`BigDecimal`), módulo de retazos `/retazos` con liquidación automática (`-40%`) y calculadora textil por proyecto. |
+| **Pagos y Checkout** | Checkout con seis medios de pago (Wompi, Mercado Pago, Nequi / Bre-B, ePayco, Tarjeta y PSE / contraentrega), recálculo estricto de totales en servidor y verificación de transacciones Wompi. |
+| **Acceso y Seguridad** | Registro con Habeas Data (Ley 1581/2012), inicio de sesión por correo o SSO (**Google** / **Microsoft**), sesiones `HmacSHA256` verificadas contra PostgreSQL y control RBAC. |
+| **Cliente** | Historial y rastreo en vivo de pedidos (`/cliente/pedidos/:id`), factura PDF con CUFE, tickets de soporte, lista de deseos, reseñas 1–5 estrellas y calculadora de metraje. |
+| **Vendedor** | Gestión de telas, bodega física (`/vendedor/bodega`: lotes, rollos, corte continuo y etiquetas QR), alertas de stock, pedidos y atención de reclamos. |
+| **Administrador** | Moderación de productos, gestión de usuarios, control de lotes/mermas/stock, configuración del sistema, carrusel, inicio, cupones, tickets, facturas y analítica ERP. |
+| **Despliegue** | `docker compose up -d --build` levanta base de datos, backend Java 21 y frontend Nginx. |
 
 ## Inicio rápido
 
@@ -104,8 +104,6 @@ cp .env.example .env
 # Levantar los tres servicios en segundo plano
 docker compose up -d --build
 ```
-
-> **Atención (instalación desde cero):** `01_esquema_espanol.sql` crea índices sobre `resenas_vendedor` y `alertas_vendedor`, y `02_datos_iniciales.sql` inserta en `perfiles_vendedor`, pero esas tres tablas solo las crea el backend al arrancar (`MigradorEsquemaMarketplace`). PostgreSQL ejecuta los scripts con `ON_ERROR_STOP=1`, así que con un volumen nuevo la inicialización falla. Mientras no se agreguen esos `CREATE TABLE` al script SQL, ver el procedimiento alterno en el [manual técnico](documentacion/06-manual-tecnico-instalacion-y-despliegue.md).
 
 ### Puertos
 
@@ -140,24 +138,24 @@ docker compose down
 docker compose down -v
 ```
 
-## Credenciales y Proveedores Reales Sembrados
+## Credenciales de Prueba Sembradas
 
-Usuarios reales poblados automáticamente en PostgreSQL para validar los tres roles y la competencia multi-vendedor:
+Usuarios poblados automáticamente en PostgreSQL para validar los tres roles:
 
-| Rol | Tienda / Perfil | Correo electrónico | Contraseña | Acceso / Panel |
+| Rol | Perfil | Correo electrónico | Contraseña | Acceso / Panel |
 | :--- | :--- | :--- | :--- | :--- |
-| **Administrador** | Administración D&D Textil | `admin@ddtextil.com` | `admin123` | Auditoría, moderación, comisiones, alertas stock/mermas y métricas (`/admin`) |
-| **Vendedor** | **Textiles Pérez & Cía** (Medellín) | `vendedor@ddtextil.com` | `vendedor123` | Gestión de telas, tienda tipo Facebook, alertas y pedidos (`/vendedor`) |
-| **Vendedor** | **Casa Textil González** (Bogotá) | `maria.gonzalez@ddtextil.com` | `vendedor123` | Gestión de linos, lanas, tienda propia y alertas (`/vendedor`) |
-| **Vendedor** | **Hilos del Valle Textil** (Cali) | `andres.restrepo@hilosdelvalle.com` | `vendedor123` | Gestión de denim, driles técnicos y pedidos (`/vendedor`) |
-| **Vendedor** | **Telas & Seda del Caribe** (Barranquilla) | `valentina.castro@telasdelcaribe.com` | `vendedor123` | Gestión de sedas, terciopelos y linos tropicales (`/vendedor`) |
+| **Administrador** | Administración D&D Textil | `admin@ddtextil.com` | `admin123` | Moderación, inventario, cupones, usuarios y analítica (`/admin`) |
+| **Vendedor** | Carlos Pérez | `vendedor@ddtextil.com` | `vendedor123` | Gestión de telas, bodega/corte QR y pedidos (`/vendedor`) |
+| **Vendedor** | María González | `maria.gonzalez@ddtextil.com` | `vendedor123` | Gestión de linos, lanas y pedidos (`/vendedor`) |
+| **Vendedor** | Andrés Restrepo | `andres.restrepo@hilosdelvalle.com` | `vendedor123` | Gestión de denim, driles y pedidos (`/vendedor`) |
+| **Vendedor** | Valentina Castro | `valentina.castro@telasdelcaribe.com` | `vendedor123` | Gestión de sedas, terciopelos y pedidos (`/vendedor`) |
 | **Cliente** | Cliente Demo (botón «Acceso rápido») | `cliente@ddtextil.com` | `cliente123` | Checkout, calculadora textil, rastreo y reseñas (`/cliente`) |
-| **Cliente** | Cliente Secundario | `cliente@gmail.com` | `cliente123` | Cuenta de compras y calificación a proveedores (`/cliente`) |
+| **Cliente** | Cliente Secundario | `cliente@gmail.com` | `cliente123` | Cuenta de compras y calificación (`/cliente`) |
 | **Cliente** | Camila Ruiz | `camila.ruiz@correo.com` | `cliente123` | Cuenta de cliente adicional (`/cliente`) |
 
 ## Calidad de Software y Suite de Pruebas Automatizadas
 
-El proyecto implementa los estándares **ISO/IEC 25010** y **OWASP ASVS** con **113 pruebas automatizadas (100 % aprobadas)**: **67 pruebas Backend Java 21 (6 suites)** + **46 pruebas Frontend (Node/ESM)**.
+El proyecto implementa los estándares **ISO/IEC 25010** y **OWASP ASVS** con pruebas automatizadas en Backend Java 21 (5 suites) y Frontend (Node/ESM):
 
 ### Guía de Comandos de Terminal para Pruebas y Validaciones (CLI)
 
@@ -170,7 +168,7 @@ npm test        # 46/46 pruebas aprobadas
 npm run build   # Build de producción limpio
 ```
 
-#### 2. Compilación y Ejecución de las 6 Suites del Backend (Java 21)
+#### 2. Compilación y Ejecución de las 5 Suites del Backend (Java 21)
 ```bash
 cd "tienda digital de telas/backend-java/servidor-api"
 
@@ -178,12 +176,11 @@ cd "tienda digital de telas/backend-java/servidor-api"
 mkdir -p bin && find src -name "*.java" > sources.txt
 javac --release 21 -encoding UTF-8 -cp "lib/*" -d bin @sources.txt
 
-# Ejecutar las 6 suites (67 pruebas en total):
+# Ejecutar las 5 suites (59 pruebas en total):
 java -cp "bin:lib/*" PruebasReglasNegocioTextil    # 14/14
 java -cp "bin:lib/*" PruebasSeguridadIntegridad   # 21/21
 java -cp "bin:lib/*" PruebasConcurrenciaYPagos    # 11/11
 java -cp "bin:lib/*" PruebasContratoApi           #  9/9
-java -cp "bin:lib/*" PruebasMarketplace           #  8/8
 java -cp "bin:lib/*" PruebasWebSocket             #  4/4
 ```
 > En PowerShell nativo de Windows utiliza `;` en lugar de `:` para `-cp "bin;lib/*"`.
@@ -228,21 +225,21 @@ Disponibles en [`pruebas-carga/`](pruebas-carga/README.md):
 El cuerpo documental oficial está estructurado en `documentacion/` y sincronizado con la arquitectura actual:
 
 * **[Índice General de Documentación](DOCUMENTACION.md)**
-* **[Modelo de Negocio y Estrategia Marketplace (Comisión + Venta)](MODELO_DE_NEGOCIO.md)**
+* **[Modelo de Negocio (B2B/B2C + Venta Directa)](MODELO_DE_NEGOCIO.md)**
 * 01. **[Especificación de Requerimientos de Software (IEEE 830 y BDD)](documentacion/01-especificacion-requerimientos-ieee830.md)**
 * 02. **[Arquitectura de Software, Modelo C4 y Backend Java 21](documentacion/02-arquitectura-software-c4-y-backend.md)**
 * 03. **[Arquitectura del Frontend y Gestión de Roles de Usuario](documentacion/03-arquitectura-frontend-y-roles.md)**
-* 04. **[Diseño, Estructura y Esquema de Base de Datos Relacional](documentacion/04-base-de-datos-diseno-y-esquema.md)** | **[Esquema Relacional (32 tablas)](BASE%20DE%20DATOS/README.md)**
+* 04. **[Diseño, Estructura y Esquema de Base de Datos Relacional](documentacion/04-base-de-datos-diseno-y-esquema.md)** | **[Esquema Relacional](BASE%20DE%20DATOS/README.md)**
 * 05. **[Políticas de Seguridad, Resiliencia y Calidad de Software](documentacion/05-politicas-seguridad-resiliencia-y-calidad.md)**
 * 06. **[Manual Técnico de Instalación, Configuración y Despliegue](documentacion/06-manual-tecnico-instalacion-y-despliegue.md)**
 * 07. **[Motor Textil, Reglas de Negocio y Suite de Pruebas Automatizadas](documentacion/07-motor-textil-reglas-negocio-y-pruebas.md)**
-* 08. **[Modelo Entidad-Relación (DER completo de 32 tablas)](documentacion/08-modelo-entidad-relacion.md)**
-* 09. **[Mapa de Navegación por Rol (58 rutas)](documentacion/09-mapa-de-navegacion.md)**
+* 08. **[Modelo Entidad-Relación (DER completo)](documentacion/08-modelo-entidad-relacion.md)**
+* 09. **[Mapa de Navegación por Rol](documentacion/09-mapa-de-navegacion.md)**
 * 10. **[Casos de Uso](documentacion/10-casos-de-uso.md)**
 * 11. **[Diagrama de Clases del Backend](documentacion/11-diagrama-de-clases.md)**
 * 12. **[Diagramas de Secuencia](documentacion/12-diagramas-de-secuencia.md)**
 * 13. **[Manual de Usuario Oficial (Markdown)](documentacion/13-manual-de-usuario.md)** | **[Manual de Usuario (PDF Oficial)](documentacion/Manual_de_usuario_DD_Textil.pdf)**
-* 14. **[Plan Maestro y Reporte de Pruebas (ISO/IEC 25010 — 113 pruebas)](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md)**
+* 14. **[Plan Maestro y Reporte de Pruebas (ISO/IEC 25010)](documentacion/14-plan-y-reporte-de-pruebas-iso25010.md)**
 * 15. **[Glosario Técnico y Catálogo Maestro Textil](documentacion/15-glosario-tecnico-y-catalogo-maestro-textil.md)**
 * 16. **[Guion de Demostración para Sustentación SENA ADSO](documentacion/16-guion-demostracion-sustentacion-sena.md)**
 * 17. **[Contrato de Interfaz OpenAPI v3.0](documentacion/openapi_tienda_textil.yaml)**
@@ -253,6 +250,6 @@ El cuerpo documental oficial está estructurado en `documentacion/` y sincroniza
 
 <div align="center">
 
-<sub>Proyecto formativo SENA · D&D Textil Marketplace · Calidad ISO/IEC 25010 & DevSecOps · 113 pruebas automatizadas (67 backend + 46 frontend)</sub>
+<sub>Proyecto formativo SENA · D&D Textil · Calidad ISO/IEC 25010 & DevSecOps · 105 pruebas automatizadas (59 backend + 46 frontend)</sub>
 
 </div>

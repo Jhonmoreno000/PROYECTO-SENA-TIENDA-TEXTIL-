@@ -8,7 +8,7 @@
 
 ## 1. Vision General del Backend
 
-El backend de **D&D Textil** es un servicio corporativo desarrollado en **Java 21 (Vanilla Java)** de alto rendimiento, disenado especificamente para eliminar la sobrecarga de memoria y dependencias de marcos de trabajo pesados como Spring Boot o Jakarta EE. Su arquitectura soporta un Marketplace Multi-Vendedor (Comision + Venta), algoritmo de exclusividad VIP y aislamiento antifraude RBAC sobre `22` modelos de dominio, `8` servicios de aplicacion, `12` DAO JDBC (mas `JdbcRepositorioUsuarioImpl` y 2 migradores de esquema) y `ManejadorBase` con `17` manejadores HTTP. 
+El backend de **D&D Textil** es un servicio corporativo desarrollado en **Java 21 (Vanilla Java)** de alto rendimiento, disenado especificamente para eliminar la sobrecarga de memoria y dependencias de marcos de trabajo pesados como Spring Boot o Jakarta EE. Su arquitectura soporta la tienda digital B2B/B2C, bodega/corte continuo, liquidación de retazos, WebSockets en tiempo real y seguridad RBAC. 
 
 ### Caracteristicas Fundamentales del Diseno:
 1. **Servidor HTTP Embebido de Alto Rendimiento:** Utiliza `com.sun.net.httpserver.HttpServer` configurado con un **Pool de Hilos Concurrente** (`Executors.newFixedThreadPool`) con un minimo de 32 hilos y escalable segun los nucleos de procesamiento (`Runtime.getRuntime().availableProcessors() * 8`). Esto garantiza la atencion simultanea de cientos de peticiones sin congelamiento de sockets.
@@ -58,7 +58,6 @@ src/
  |    +-- servicios/                  # 8 Servicios de aplicacion y logica de negocio
  |         +-- ServicioCorteTextil.java        # Motor de validacion continua, mermas y tarifas
  |         +-- ServicioAutenticacion.java      # Hash PBKDF2 con sal (respaldo SHA-256), filtro PCI y validacion de roles
- |         +-- ServicioExclusividadVIP.java    # Algoritmo de elegibilidad VIP y alertas de oportunidad
  |         +-- ServicioCriptoWompi.java        # Firmas de integridad y checksum SHA-256 de webhooks
  |         +-- ServicioFactura.java            # Generador de facturas electronicas simuladas
  |         +-- ServicioEtiquetasBodega.java    # Generacion de etiquetas termicas 100x50mm con QR
@@ -76,13 +75,12 @@ src/
  |    |    +-- VerificadorIdentidadSSOHttp.java # Verificacion Google / Microsoft Identity
  |    +-- persistencia/jdbc/          # 12 DAO, JdbcRepositorioUsuarioImpl y 2 migradores de esquema
  |    |    +-- JdbcRepositorioUsuarioImpl.java # Implementacion del contrato RepositorioUsuario
- |    |    +-- ProductoDAO.java                # Catalogo, fichas textiles y comparador de competencia
- |    |    +-- TiendaVendedorDAO.java          # Perfiles de tienda, resenas de vendedor y alertas reales
- |    |    +-- PedidoDAO.java                  # Pedidos con SELECT FOR UPDATE y division por vendedor (POST /api/pedidos)
+ |    |    +-- ProductoDAO.java                # Catalogo y fichas textiles
+ |    |    +-- RetazoDAO.java                  # Liquidacion automatica de retazos
+ |    |    +-- PedidoDAO.java                  # Pedidos con SELECT FOR UPDATE
  |    |    +-- InventarioDAO.java              # Rollos, lotes, mermas y reportes reales
  |    |    +-- PagoWompiDAO.java               # Idempotencia y auditoria de eventos Wompi
- |    |    +-- MigradorEsquemaMarketplace.java # Idempotent DDL de tablas/columnas marketplace
- |    |    +-- MigradorEsquemaPagos.java       # Idempotent DDL de tablas de pagos y direcciones
+ |    |    +-- MigradorEsquemaPagos.java       # Idempotent DDL de tablas de pagos, retazos y direcciones
  |    |    +-- CarritoDAO.java                 # Persistencia de items de carrito por usuario
  |    |    +-- CuponDAO.java                   # Validacion de codigos promocionales
  |    |    +-- SoporteDAO.java                 # Administracion de tickets y reportes de fallo
@@ -95,9 +93,9 @@ src/
  |         +-- manejadores/           # ManejadorBase + 17 controladores REST (rutas en espanol con alias en ingles)
  |              +-- ManejadorBase.java              # Limite de peticiones, CORS, Correlation-ID, tamano de cuerpo e identidad del token
  |              +-- ManejadorAutenticacion.java     # /api/iniciar-sesion, /api/registro, /api/autenticacion/sso
- |              +-- ManejadorProductos.java         # /api/productos, /competencia, /moderar (precios protegidos)
- |              +-- ManejadorTiendas.java           # /api/tiendas*, /api/vendedor/alertas*, /api/clientes/elegibilidad-vip
- |              +-- ManejadorPedidos.java           # /api/pedidos (crear solo cliente; division por vendedor en PedidoDAO)
+ |              +-- ManejadorProductos.java         # /api/productos, /moderar
+ |              +-- ManejadorRetazos.java           # /api/retazos*
+ |              +-- ManejadorPedidos.java           # /api/pedidos
  |              +-- ManejadorPagosWompi.java        # /api/pagos/intencion, /confirmar, /estado, /webhook
  |              +-- ManejadorFactura.java           # /api/facturas, /api/facturas/{id} (PDF)
  |              +-- ManejadorCarrito.java           # /api/carrito
@@ -118,8 +116,7 @@ src/
  +-- PruebasSeguridadIntegridad.java  # Suite 2: Seguridad HMAC, RBAC e integridad (21 pruebas)
  +-- PruebasConcurrenciaYPagos.java   # Suite 3: Concurrencia multihilo y Wompi (11 pruebas)
  +-- PruebasContratoApi.java          # Suite 4: Validacion de contrato OpenAPI (9 pruebas)
- +-- PruebasMarketplace.java          # Suite 5: Marketplace, VIP, comisiones y antifraude (8 pruebas)
- +-- PruebasWebSocket.java            # Suite 6: Canal WebSocket del puerto 8082 (4 pruebas)
+ +-- PruebasWebSocket.java            # Suite 5: Canal WebSocket del puerto 8082 (4 pruebas)
 ```
 
 ---
@@ -590,7 +587,7 @@ sequenceDiagram
 
 ## 6. Catalogo General de Endpoints de la API REST
 
-El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS para integracion con el cliente web y movil. Cada ruta en español tiene un alias en inglés que llega al mismo manejador (`/api/productos` y `/api/products`, `/api/pedidos` y `/api/orders`, `/api/tiendas` y `/api/stores`, etc.). La tabla usa los nombres en español, que son los que llama el frontend. Revisada contra `ServidorApi` y los manejadores el 29/11/2026.
+El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS para integracion con el cliente web y movil. Cada ruta en español tiene un alias en inglés que llega al mismo manejador (`/api/productos` y `/api/products`, `/api/pedidos` y `/api/orders`, etc.). La tabla usa los nombres en español, que son los que llama el frontend.
 
 | Metodo | Ruta | Descripcion | Control de acceso | Codigos de Respuesta |
 | :---: | :--- | :--- | :--- | :---: |
@@ -601,18 +598,12 @@ El servidor escucha por defecto en el puerto **`8081`** y expone cabeceras CORS 
 | `PUT` | `/api/usuarios/{id}` | Edicion de perfil; cambio de rol, comision, suspension o activacion | Token del propio usuario o administrador; rol, comision y estado solo administrador | 200, 400, 401, 403 |
 | `DELETE` | `/api/usuarios/{id}` | Eliminacion de un usuario | Solo administrador | 200, 401, 403 |
 | `GET/POST/PUT/DELETE` | `/api/usuarios/{id}/direcciones` | Direcciones de envio del usuario | Token del propio usuario o administrador | 200, 201, 400, 401, 403 |
-| `GET` | `/api/productos`, `/api/productos/{id}`, `/api/productos/pendientes` | Catalogo, detalle y telas pendientes de aprobacion; las telas exclusivas solo se muestran a clientes VIP | Publica (pendientes: vendedor o administrador) | 200, 403, 404 |
-| `GET` | `/api/productos/{id}/competencia` | Telas de otros vendedores en la misma categoria (comparador) | Publica | 200, 404 |
+| `GET` | `/api/productos`, `/api/productos/{id}`, `/api/productos/pendientes` | Catalogo, detalle y telas pendientes de aprobacion | Publica (pendientes: vendedor o administrador) | 200, 403, 404 |
 | `POST` | `/api/productos` | Publicacion de una tela | Token de vendedor | 201, 400, 401, 403 |
-| `PUT` | `/api/productos/{id}`, `/api/productos/{id}/imagen` | Edicion de la tela (precio, descuento, stock, exclusividad VIP) e imagen en Base64 | Token del vendedor dueño; el administrador recibe 403 (precios protegidos) | 200, 400, 401, 403, 404 |
-| `PUT` | `/api/productos/{id}/moderar` | Aprobar, solicitar cambios o suspender; crea una alerta `auditoria_admin` para el vendedor | Solo administrador | 200, 400, 403 |
+| `PUT` | `/api/productos/{id}`, `/api/productos/{id}/imagen` | Edicion de la tela e imagen en Base64/Cloudinary | Token del vendedor dueño o administrador | 200, 400, 401, 403, 404 |
+| `PUT` | `/api/productos/{id}/moderar` | Aprobar, solicitar cambios o suspender | Solo administrador | 200, 400, 403 |
 | `DELETE` | `/api/productos/{id}` | Retiro de una tela | Token del vendedor dueño o administrador | 200, 401, 403, 404 |
-| `GET` | `/api/tiendas`, `/api/tiendas/{id}` | Directorio de tiendas y perfil publico con sus telas y reseñas | Publica | 200, 404 |
-| `GET/PUT` | `/api/tiendas/mi-perfil` | Perfil de la tienda del vendedor autenticado | Token de vendedor (o administrador) | 200, 401, 403 |
-| `GET/POST` | `/api/tiendas/{id}/resenas` | Reseñas de una tienda; publicar solo con rol cliente | GET publica; POST token de cliente | 200, 201, 401, 403 |
-| `GET/PUT` | `/api/vendedor/alertas`, `/api/vendedor/alertas/{id}` | Bandeja de alertas del vendedor (VIP, competencia, auditoria, stock bajo, mermas) | Token de vendedor (el administrador puede consultar con `?vendedorId=`) | 200, 401, 403 |
-| `GET` | `/api/clientes/elegibilidad-vip` | Nivel VIP del cliente (3 pedidos pagados o 50 m comprados) | Token | 200, 401 |
-| `GET` | `/api/pedidos`, `/api/pedidos/{id}` | Pedidos filtrados por rol (ver anexo) | Token; el detalle solo para el cliente, el vendedor del pedido o el administrador | 200, 401, 403, 404 |
+| `GET` | `/api/pedidos`, `/api/pedidos/{id}` | Pedidos filtrados por rol | Token; el detalle solo para el cliente, el vendedor del pedido o el administrador | 200, 401, 403, 404 |
 | `POST` | `/api/pedidos` | Creacion del pedido con bloqueo pesimista del stock y division por vendedor (`grupo_checkout`); rechaza datos de tarjeta. **El checkout de la tienda no lo usa** | Token de cliente | 201, 400, 401, 403, 500 |
 | `PUT` | `/api/pedidos/{id}`, `/api/pedidos/{id}/estado` | Cambio de estado, numero de guia y notas | Token de vendedor o administrador | 200, 400, 401, 403 |
 | `GET/POST/PUT/DELETE` | `/api/carrito` | Carrito por usuario (`?userId=`); `DELETE /api/carrito/vaciar/{id}` lo vacia | Sin validacion de rol | 200, 400 |
@@ -650,7 +641,7 @@ El controlador `ManejadorPedidos` y el componente de persistencia `PedidoDAO` ap
 ### Evolución de Plataforma a OpenJDK 21 LTS y Persistencia Directa PostgreSQL
 
 - **Runtime Backend:** El servidor HTTP nativo (`com.sun.net.httpserver.HttpServer`) y el contenedor Docker multi-etapa operan sobre **Eclipse Temurin OpenJDK 21 LTS**.
-- **Esquema al arrancar:** `MigradorEsquemaPagos` y `MigradorEsquemaMarketplace` agregan columnas de pagos y crean `perfiles_vendedor`, `resenas_vendedor` y `alertas_vendedor` de forma idempotente. Esas tres tablas no están en `01_esquema_espanol.sql` (defecto abierto, ver documento 06).
+- **Esquema al arrancar:** `MigradorEsquemaPagos` agrega columnas/tablas de pagos y retazos de forma idempotente al iniciar el backend.
 
 ### Canal en Tiempo Real con WebSocket (puerto 8082)
 

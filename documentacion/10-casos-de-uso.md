@@ -2,16 +2,16 @@
 
 > Construido a partir de las rutas de `src/App.jsx`, los menús de cada panel, las llamadas a la API del frontend (`src/contextos/ContextoMetricas.jsx`, `ContextoAutenticacion.jsx`, `ContextoProducto.jsx` y las páginas) y los manejadores del backend. La columna **Estado** indica qué tanto del caso funciona de verdad hoy, para que el documento describa el sistema real y sirva también como lista de pendientes.
 
-> **Actualización del 29/11/2026 (commit `5240f32`):** se agregaron los casos del marketplace multi-vendedor (CU-31 a CU-36), CU-06 ahora exige sesión con rol `cliente` y los casos de inventario del administrador (CU-23 a CU-25) pasaron a ser de auditoría. Los estados se comprobaron ejecutando la aplicación. Los requisitos vigentes están en `Matriz_de_requerimientos_v3.xlsx` (71 requisitos funcionales).
+> **Actualización:** se consolidaron los casos de uso vigentes de tienda, bodega/corte QR, retazos y administración (CU-01 a CU-30), tras retirar el módulo de marketplace multi-vendedor.
 
 ## 1. Actores
 
 | Actor | Descripción | Cómo entra |
 | :--- | :--- | :--- |
-| Visitante | Persona sin sesión que navega la tienda. | Sitio público (`/`, `/catalogo`, `/producto/:id`, `/carrito`…). |
+| Visitante | Persona sin sesión que navega la tienda. | Sitio público (`/`, `/catalogo`, `/retazos`, `/producto/:id`, `/carrito`…). |
 | Cliente | Usuario registrado con rol `cliente`. Hereda todo lo del visitante. | Inicia sesión y llega a `/cliente`. |
-| Vendedor | Usuario con rol `vendedor`: una tienda proveedora del marketplace que administra su perfil público, sus telas, su inventario y sus pedidos. | Inicia sesión y llega a `/vendedor`. |
-| Administrador | Usuario con rol `admin`. Las pantallas `/vendedor/*` aceptan `vendedor` y `admin`, pero la API le niega (403) los cambios de precio, lotes, rollos y mermas de los vendedores: el administrador audita y modera. | Inicia sesión y llega a `/admin`. |
+| Vendedor | Usuario con rol `vendedor` que administra sus telas, bodega/rollos/corte QR y sus pedidos. | Inicia sesión y llega a `/vendedor`. |
+| Administrador | Usuario con rol `admin` que administra usuarios, moderación, inventario, configuración y analítica. | Inicia sesión y llega a `/admin`. |
 
 No hay actores externos: el pago con tarjeta y PSE no se conecta a ninguna pasarela (ver CU-06).
 
@@ -59,12 +59,6 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 | CU-28 | Atender tickets y reportes de fallo | Administrador | `/admin/soporte/tickets` | `PUT /api/soporte/tickets/{id}`, `PUT /api/soporte/errores/{id}` | Parcial: la asignación no se guarda |
 | CU-29 | Consultar analítica y reportes | Administrador | `/admin`, `/admin/analytics/*`, `/admin/reportes`, `/admin/actividad` | `GET /api/metricas/*`, `/api/actividad` | Completo |
 | CU-30 | Configurar el sistema | Administrador | `/admin/configuracion` | `POST /api/configuracion` | Completo |
-| CU-31 | Explorar tiendas proveedoras | Visitante | `/tiendas`, `/tienda/:id` | `GET /api/tiendas`, `GET /api/tiendas/{id}` | Completo: directorio y perfil público con portada, biografía, telas activas, calificación y reseñas |
-| CU-32 | Calificar una tienda | Cliente | `/tienda/:id` | `POST /api/tiendas/{id}/resenas` | Completo: sin sesión responde 401 y con otro rol 403 |
-| CU-33 | Editar el perfil de mi tienda | Vendedor | `/vendedor/mi-tienda` | `PUT /api/tiendas/mi-perfil` | Completo |
-| CU-34 | Atender alertas de oportunidad y auditoría | Vendedor | `/vendedor/alertas` | `GET /api/vendedor/alertas`, `PUT /api/vendedor/alertas/{id}` | Completo: recibe sugerencias VIP/promociones y los avisos de stock bajo y mermas que envía el administrador |
-| CU-35 | Comparar telas competidoras | Visitante | `/producto/:id` | `GET /api/productos/{id}/competencia` | Completo: muestra telas similares de otras tiendas con «Más Vendido» y descuento propio |
-| CU-36 | Acceder a telas VIP exclusivas | Cliente | `/catalogo`, `/producto/:id` | `GET /api/clientes/elegibilidad-vip` | Parcial: solo cuentan pedidos pagados (3 o más pedidos, o 50 m o más); como la confirmación del pago falla, hoy ninguna cuenta llega a VIP |
 
 ## 4. Especificación de los casos principales
 
@@ -224,7 +218,7 @@ Estado: **Completo** = la pantalla guarda y lee de la base de datos por la API �
 
 ## 5. Relación con los requisitos
 
-La hoja «Trazabilidad» de `Matriz_de_requerimientos_v3.xlsx` usa los códigos CU-01 a CU-30 de este documento; los casos del marketplace (CU-31 a CU-36) se relacionan con RF-70 a RF-74 para cruzar casos de uso y requisitos.
+La hoja «Trazabilidad» de `Matriz_de_requerimientos_v3.xlsx` usa los códigos CU-01 a CU-30 de este documento para cruzar casos de uso y requisitos.
 
 
 ---

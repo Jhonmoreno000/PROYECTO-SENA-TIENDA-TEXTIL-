@@ -58,7 +58,7 @@ Desarrollar una plataforma distribuida para la comercializacion, control logisti
 
 A continuacion se presenta la matriz formal de requerimientos funcionales, codificados segun el estandar IEEE 830 con su respectivo identificador, descripcion tecnica, rol asignado, prioridad y criterio de aceptacion:
 
-> **Nota de vigencia (29/11/2026):** esta tabla conserva los siete requerimientos del planteamiento inicial (RF-01 a RF-07) y los cinco del marketplace multi-vendedor, numerados **RF-70 a RF-74** como en `Matriz_de_requerimientos_v3.xlsx`. La lista completa (71 requisitos funcionales, con su estado de implementacion) esta en esa matriz. Los requerimientos de corte por rollo, retazos y tarifa escalonada (RF-04 y RF-05 de esta tabla) siguen en «Alcance futuro»: su logica existe en `ServicioCorteTextil` y la expone `POST /api/inventario/corte` (requiere token de vendedor), pero la compra del cliente no la usa y ninguna pantalla llama a ese endpoint. Los roles vigentes son `cliente`, `vendedor` y `administrador`.
+> **Nota de vigencia:** esta tabla conserva los requerimientos funcionales vigentes (**RF-01 a RF-07**), enfocados en catálogo, bodega por rollo/lote, corte continuo, retazos y pagos Wompi. Los roles vigentes son `cliente`, `vendedor` y `administrador`.
 
 | Codigo | Nombre del Requerimiento | Descripcion Tecnica Detallada | Rol Autorizado | Prioridad |
 | :---: | :--- | :--- | :---: | :---: |
@@ -69,11 +69,6 @@ A continuacion se presenta la matriz formal de requerimientos funcionales, codif
 | **RF-05** | Reclasificacion automatica de mermas y retazos | Cuando despues de ejecutar un corte el remanente de un rollo resulte menor a un metro lineal (< 1.0 m) y mayor a cero, el sistema debe cambiar automaticamente el estado del rollo a `retazo_liquidado`, generar un registro en la tabla `eventos_merma` con motivo `remanente_sub_metro` y aplicar un descuento comercial de liquidacion del cuarenta por ciento (40%). | Sistema, Vendedor | Media |
 | **RF-06** | Transaccionalidad de pedidos y compensacion Saga | La creacion de un pedido debe realizarse dentro de una transaccion atomica con bloqueo pesimista en base de datos (`SELECT ... FOR UPDATE`). Si la pasarela de pagos rechaza la transaccion o expira el tiempo de espera (timeout), el sistema debe ejecutar una accion compensatoria reintegrando los metros reservados al rollo original en menos de 60 segundos. | Sistema, Cliente | Critica |
 | **RF-07** | Generacion de orden de corte con codigo QR | Tras la confirmacion exitosa del pago, el sistema debe generar una orden de corte que contenga el identificador del pedido, el codigo del rollo asignado, el lote de tintoreria, los metros exactos a cortar y un identificador escaneable en formato codigo QR para despacho por parte del vendedor. | Vendedor | Alta |
-| **RF-70** | Marketplace multi-vendedor y perfil social de tienda | El sistema debe conectar multiples proveedores textiles externos reales con directorio publico (`/tiendas`) y perfil publico tipo red social (`/tienda/:id`) con portada, avatar, biografia, ciudad, politicas, telas activas, calificacion promedio y resenas reales verificadas. Cada vendedor edita en vivo su perfil en `/vendedor/mi-tienda`. | Visitante, Cliente, Vendedor | Alta |
-| **RF-71** | Modelo de comision y division de carrito multi-vendedor | Cuando un cliente compra telas de multiples vendedores en una misma transaccion, el sistema debe dividir el checkout en sub-pedidos independientes vinculados por `grupo_checkout`, aplicando la tasa de comision configurada (10 % por defecto) y registrando `monto_comision_admin` y `ganancia_neta_vendedor`. **Estado (29/11/2026): parcial.** La division existe en `PedidoDAO` (`POST /api/pedidos`), pero el checkout de la aplicacion usa `POST /api/pagos/intencion`, que crea un solo pedido con un unico `vendedor_id` y comision 0; los paneles calculan el 10 % en el navegador. | Cliente, Vendedor, Administrador | Alta |
-| **RF-72** | Algoritmo de exclusividad VIP y alertas de oportunidad | El sistema debe evaluar, al consultar `GET /api/clientes/elegibilidad-vip`, la recurrencia de compra y gasto acumulado de cada cliente para desbloquear acceso exclusivo a telas VIP (`ServicioExclusividadVIP`) y generar alertas de oportunidad en la bandeja del vendedor (`/vendedor/alertas`) para activar promociones y lanzamientos exclusivos. Solo cuentan los pedidos pagados (3 o mas pedidos, o 50 m o mas). | Cliente (acceso), Vendedor (activacion) | Alta |
-| **RF-73** | Restriccion estricta de compras y resenas a clientes | Solo los usuarios autenticados con rol `cliente` pueden ejecutar el checkout (`/checkout`, `/pago`), confirmar pedidos y publicar resenas verificadas sobre productos o tiendas. Visitantes, vendedores y administradores deben ser bloqueados en frontend y backend (`HTTP 401`/`403`). | Cliente | Alta |
-| **RF-74** | Control antifraude de precios e inventario y notificaciones reales | El administrador tiene prohibido editar precios, stock, rollos fisicos, lotes o mermas de los vendedores (`HTTP 403` en endpoints de mutacion). En su lugar, puede auditar/moderar estado (`changes_requested`), revisar metricas reales y enviar notificaciones reales de stock bajo y reportes de mermas a la tabla `alertas_vendedor` del proveedor. | Administrador (auditoria y alertas), Vendedor (recepcion y ajuste) | Alta |
 
 ---
 
@@ -134,7 +129,7 @@ Caracteristica: Reserva de metraje continuo para compra de tela
 ---
 
 ### 4.2. Historia de Usuario 2: Reclasificacion Automatica de Retazos y Mermas
-**Como** vendedor propietario en el marketplace  
+**Como** vendedor propietario de inventario  
 **Quiero** que el sistema reclasifique automaticamente cualquier rollo propio cuyo remanente final sea menor a 1.0 metro  
 **Para** no mantener saldos no comerciales en el inventario regular y publicarlos con descuento como retazos liquidados.
 
@@ -213,8 +208,3 @@ Caracteristica: Calculo de precios escalonados por volumen textil
 | **RF-05** | `ServicioCorteTextil.procesarCorteYRemanente()` | `ManejadorInventario.java` | `InventarioDAO.java` | `eventos_merma`, `umbrales_stock` |
 | **RF-06** | `ManejadorPedidos.java` (flujo transaccional) | `ManejadorPedidos.java` | `PedidoDAO.java` | `pedidos`, `items_pedido` |
 | **RF-07** | `ServicioFactura.java` | `ManejadorFactura.java` | `PedidoDAO.java` | `pedidos` (campo `numero_guia`) |
-| **RF-70** | `ManejadorTiendas.java` | `ManejadorTiendas.java` (`/api/tiendas*`) | `TiendaVendedorDAO.java` | `perfiles_vendedor`, `resenas_vendedor` |
-| **RF-71** | `PedidoDAO.crearPedido()` (division por vendedor; el checkout actual no la usa) | `ManejadorPedidos.java` (`POST /api/pedidos`); `ManejadorPagosWompi.java` (`POST /api/pagos/intencion`, sin division) | `PedidoDAO.java`, `PagoWompiDAO.java` | `pedidos` (`grupo_checkout`, `monto_comision_admin`, `ganancia_neta_vendedor`) |
-| **RF-72** | `ServicioExclusividadVIP.java` | `ManejadorTiendas.java` (`/api/clientes/elegibilidad-vip`, `/api/vendedor/alertas*`) | `TiendaVendedorDAO.java` | `alertas_vendedor`, `pedidos` |
-| **RF-73** | `ServicioAutenticacion.java` | `ManejadorPedidos.java`, `ManejadorPagosWompi.java`, `ManejadorTiendas.java` | `JdbcRepositorioUsuarioImpl.java`, `PedidoDAO.java` | `usuarios`, `pedidos`, `resenas_vendedor` |
-| **RF-74** | `ManejadorProductos.java` / `ManejadorInventario.java` | `ManejadorInventario.java` (`/api/inventario/notificar-stock`, `/api/inventario/enviar-reporte-mermas`), `ManejadorProductos.java` (`/moderar`) | `InventarioDAO.java`, `TiendaVendedorDAO.java` | `alertas_vendedor`, `lotes_inventario`, `eventos_merma` |

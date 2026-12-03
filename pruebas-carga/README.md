@@ -32,8 +32,7 @@ El sistema cuenta con 6 suites de pruebas unitarias y de integracion implementad
    - Validacion de los modelos JSON que usan el frontend y el backend (la suite no lee el archivo `documentacion/openapi_tienda_textil.yaml`).
    - Presencia de cabeceras de observabilidad (`X-Correlation-ID`) y `Content-Type: application/json; charset=UTF-8`.
    - Estandar de formato de error uniforme (RFC 7807).
-5. **Marketplace (`PruebasMarketplace.java`):** perfil de tienda, aritmetica de la comision, regla VIP, competencia entre tiendas, alertas y reseñas al vendedor, compra solo para clientes, moderacion traducida y trazabilidad del vendedor en lotes y mermas (8 pruebas en memoria).
-6. **Tiempo real (`PruebasWebSocket.java`):** handshake RFC 6455, mensajes y ciclo de vida del servidor WebSocket (4 pruebas).
+5. **Tiempo real (`PruebasWebSocket.java`):** handshake RFC 6455, mensajes y ciclo de vida del servidor WebSocket (4 pruebas).
 
 ---
 
@@ -62,10 +61,7 @@ java -cp "bin;lib/*" PruebasConcurrenciaYPagos
 # Suite 4: Contratos de API OpenAPI v3
 java -cp "bin;lib/*" PruebasContratoApi
 
-# Suite 5: Marketplace
-java -cp "bin;lib/*" PruebasMarketplace
-
-# Suite 6: Tiempo real (WebSocket)
+# Suite 5: Tiempo real (WebSocket)
 java -cp "bin;lib/*" PruebasWebSocket
 
 # En Linux / macOS usar ":" en lugar de ";" en el classpath

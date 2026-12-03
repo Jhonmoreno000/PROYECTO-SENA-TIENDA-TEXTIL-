@@ -126,24 +126,7 @@ Contrasta los modelos del backend con `documentacion/openapi_tienda_textil.yaml`
 
 ---
 
-## 6. Suites Backend 5 y 6: Marketplace y tiempo real
-
-### 6.1. Marketplace (`PruebasMarketplace.java`)
-
-Pruebas en memoria sobre los modelos y servicios del marketplace. No usan base de datos ni recorren el checkout HTTP.
-
-| ID | Prueba (nombre en el código) | Qué comprueba en realidad | Resultado |
-| :--- | :--- | :--- | :---: |
-| **MKT-01** | Perfil de Tienda Tipo Facebook: campos de portada, avatar, bio y reputación | Los campos de `PerfilVendedor` | **APROBADO** |
-| **MKT-02** | Modelo de Comisión Marketplace: ganancia admin y neto vendedor | La aritmética de la comisión en un `Pedido` armado a mano (12 % de $500.000 = $60.000; neto $440.000). No ejecuta la división del checkout | **APROBADO** |
-| **MKT-03** | Algoritmo VIP Telas Exclusivas: rechazo limpio a visitantes sin sesión | `ServicioExclusividadVIP` con usuario 0 | **APROBADO** |
-| **MKT-04** | Competitividad de Telas: Más Vendido, Descuento propio e identidad de tienda | Campos de competencia en `Producto` | **APROBADO** |
-| **MKT-05** | Alertas Inteligentes (VIP/Promos) y Reseñas directas al Vendedor | Modelos `AlertaVendedor` y `ResenaVendedor` | **APROBADO** |
-| **MKT-06** | Seguridad de Compras: únicamente rol cliente habilitado para comprar | `TokenSesion.Identidad.esCliente()` para los tres roles | **APROBADO** |
-| **MKT-07** | Moderación sin códigos crudos: etiquetas localizadas en español | Traducción de los estados de moderación | **APROBADO** |
-| **MKT-08** | Antifraude Inventario: trazabilidad real de vendedor en LoteInventario y EventoMerma | Campos de vendedor y tienda en ambos modelos | **APROBADO** |
-
-### 6.2. Tiempo real (`PruebasWebSocket.java`)
+## 6. Suite Backend 5: Tiempo real (`PruebasWebSocket.java`)
 
 | ID | Prueba (nombre en el código) | Resultado |
 | :--- | :--- | :---: |
