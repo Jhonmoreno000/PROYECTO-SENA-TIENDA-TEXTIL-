@@ -182,16 +182,14 @@ public abstract class ManejadorBase implements HttpHandler {
         return Optional.of(new TokenSesion.Identidad(actual.getId(), actual.getRol()));
     }
 
-    // Consulta nombre real del usuario por ID para auditoria.
-    protected String obtenerNombreUsuario(int idUsuario) {
-        if (idUsuario <= 0) return "Administrador";
-        return USUARIOS.buscarPorId(idUsuario)
-                .map(Usuario::getNombre)
-                .filter(n -> n != null && !n.isBlank())
-                .orElse("Administrador #" + idUsuario);
-    }
-
-    // Envia respuesta HTTP con payload JSON UTF-8.
+    /**
+     * Envía una respuesta HTTP con cuerpo en formato JSON codificado en UTF-8.
+     *
+     * @param intercambio   Contexto de la petición HTTP (`HttpExchange`).
+     * @param codigoEstado  Código de estado HTTP (`int`).
+     * @param respuestaJson Cadena JSON a escribir en el cuerpo de respuesta (`String`).
+     * @throws IOException Si falla la escritura en el flujo de salida.
+     */
     protected void enviarRespuestaJson(HttpExchange intercambio, int codigoEstado, String respuestaJson) throws IOException {
         byte[] bytes = respuestaJson != null ? respuestaJson.getBytes(StandardCharsets.UTF_8) : new byte[0];
         intercambio.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
