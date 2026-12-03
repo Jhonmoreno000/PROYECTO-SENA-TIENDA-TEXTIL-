@@ -1,0 +1,6 @@
+import{n as e,U as a,S as c,H as l}from"./index-CM60yNLc.js";import{S as i}from"./LayoutPanel-BSE_SmFH.js";/**
+ * @license lucide-react v1.33.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const o=[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["path",{d:"m4.93 4.93 4.24 4.24",key:"1ymg45"}],["path",{d:"m14.83 9.17 4.24-4.24",key:"1cb5xl"}],["path",{d:"m14.83 14.83 4.24 4.24",key:"q42g0n"}],["path",{d:"m9.17 14.83-4.24 4.24",key:"bqpfvv"}],["circle",{cx:"12",cy:"12",r:"4",key:"4exip2"}]],t=e("life-buoy",o),s=[{label:"Mi Resumen",path:"/cliente",icon:a},{label:"Compras",icon:c,children:[{label:"Historial de Pedidos",path:"/cliente/pedidos"},{label:"Rastrear Envío",path:"/cliente/pedidos/rastreo"}]},{label:"Mi Colección",icon:l,children:[{label:"Lista de Deseos",path:"/cliente/coleccion"},{label:"Calculadora de Metraje",path:"/cliente/coleccion/calculadora"}]},{label:"Ayuda",icon:t,badge:1,children:[{label:"Mis Tickets",path:"/cliente/soporte/tickets",badge:1},{label:"Reportar Problema",path:"/cliente/soporte/nuevo"}]},{label:"Ajustes",icon:i,children:[{label:"Mi Perfil",path:"/cliente/configuracion"},{label:"Libreta de Direcciones",path:"/cliente/configuracion/direcciones"}]}];export{s as e};
