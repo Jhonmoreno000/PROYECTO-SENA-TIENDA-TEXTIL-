@@ -16,8 +16,9 @@ export const cardPaymentSchema = z.object({
         .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, 'Formato inválido (MM/AA)')
         .refine((date) => {
             const [month, year] = date.split('/');
-            const expiry = new Date(2000 + parseInt(year), parseInt(month) - 1);
-            return expiry > new Date();
+            // Día 0 del mes siguiente = último día del mes de vencimiento
+            const expiry = new Date(2000 + parseInt(year, 10), parseInt(month, 10), 0, 23, 59, 59);
+            return expiry >= new Date();
         }, 'La tarjeta está vencida'),
 
     cvv: z
@@ -42,7 +43,7 @@ export const psePaymentSchema = z.object({
 
     personType: z
         .enum(['natural', 'juridica'], {
-            errorMap: () => ({ message: 'Selecciona un tipo de persona' })
+            error: 'Selecciona un tipo de persona'
         }),
 
     email: z

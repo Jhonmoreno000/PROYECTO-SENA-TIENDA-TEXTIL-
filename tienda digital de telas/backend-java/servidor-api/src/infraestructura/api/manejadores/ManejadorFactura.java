@@ -26,12 +26,22 @@ public class ManejadorFactura extends ManejadorBase {
     // GET /api/facturas[/{idPedido}]: lista facturas o descarga PDF.
     @Override
     protected void procesarPeticion(HttpExchange intercambio) throws Exception {
+        var identidad = obtenerIdentidad(intercambio);
+        if (identidad.isEmpty()) {
+            enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión para acceder a las facturas.\"}");
+            return;
+        }
+
         String metodo = intercambio.getRequestMethod();
         String ruta = intercambio.getRequestURI().getPath();
 
         if ("GET".equalsIgnoreCase(metodo)) {
             // GET /api/facturas: lista resumen global (admin)
             if (ruta.equals("/api/invoices") || ruta.equals("/api/facturas")) {
+                if (!identidad.get().esAdministrador()) {
+                    enviarRespuestaJson(intercambio, 403, "{\"error\":\"Solo los administradores pueden listar todas las facturas.\"}");
+                    return;
+                }
                 manejarListarFacturas(intercambio);
             } else {
                 int idPedido = extraerIdRuta(ruta);
@@ -39,7 +49,7 @@ public class ManejadorFactura extends ManejadorBase {
                     enviarRespuestaJson(intercambio, 400, "{\"error\":\"ID de pedido inválido en la ruta\"}");
                     return;
                 }
-                manejarDescargarFactura(intercambio, idPedido);
+                manejarDescargarFactura(intercambio, idPedido, identidad.get());
             }
         } else {
             enviarRespuestaJson(intercambio, 405, "{\"error\":\"Método no permitido\"}");
@@ -53,10 +63,14 @@ public class ManejadorFactura extends ManejadorBase {
     }
 
     // GET /api/facturas/{idPedido}: genera y descarga PDF autorizado.
-    private void manejarDescargarFactura(HttpExchange intercambio, int idPedido) throws Exception {
+    private void manejarDescargarFactura(HttpExchange intercambio, int idPedido, infraestructura.seguridad.TokenSesion.Identidad identidad) throws Exception {
         Pedido pedido = pedidoDAO.obtenerPedidoPorId(idPedido);
         if (pedido == null) {
             enviarRespuestaJson(intercambio, 404, "{\"error\":\"Pedido no encontrado\"}");
+            return;
+        }
+        if (!identidad.esAdministrador() && !identidad.esVendedor() && pedido.getIdCliente() != identidad.idUsuario()) {
+            enviarRespuestaJson(intercambio, 403, "{\"error\":\"No tienes permiso para descargar la factura de este pedido.\"}");
             return;
         }
 
@@ -99,7 +113,15 @@ public class ManejadorFactura extends ManejadorBase {
         double subtotal = subtotalGuardado > 0 ? subtotalGuardado : subtotalCalculado;
         double descuento = descuentoGuardado;
         double envio = envioGuardado;
-        double impuestos = impuestoGuardado > 0 ? impuestoGuardado : Math.max(0.0, subtotal - descuento) * 0.19;
+        double tasaIva = 0.19;
+        try {
+            String cfgIva = new infraestructura.persistencia.jdbc.ConfiguracionDAO().obtenerConfiguracion("taxRate");
+            if (cfgIva != null && !cfgIva.isBlank()) {
+                double parsed = Double.parseDouble(cfgIva.trim());
+                tasaIva = parsed > 1.0 ? parsed / 100.0 : parsed;
+            }
+        } catch (Exception ignored) {}
+        double impuestos = impuestoGuardado > 0 ? impuestoGuardado : Math.max(0.0, subtotal - descuento) * tasaIva;
         double total = pedido.getTotal();
 
         byte[] pdfBytes = servicioFactura.generarFactura(

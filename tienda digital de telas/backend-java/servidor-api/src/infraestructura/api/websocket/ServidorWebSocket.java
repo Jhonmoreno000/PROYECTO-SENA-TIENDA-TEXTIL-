@@ -79,10 +79,15 @@ public class ServidorWebSocket {
         if (!enEjecucion || clientes.isEmpty()) {
             return;
         }
+        boolean requiereAutenticacion = "NUEVO_PEDIDO".equals(tipo)
+                || "PEDIDO_ACTUALIZADO".equals(tipo)
+                || "NOTIFICACION".equals(tipo);
         String json = gson.toJson(new MensajeWebSocket(tipo, datos));
         for (ClienteWebSocket cliente : clientes) {
             if (cliente.estaActivo()) {
-                cliente.enviarTexto(json);
+                if (!requiereAutenticacion || cliente.estaAutenticado()) {
+                    cliente.enviarTexto(json);
+                }
             } else {
                 clientes.remove(cliente);
             }

@@ -18,6 +18,9 @@ public class ServicioCriptoWompi {
     public static String generarFirmaIntegridad(String referencia, long montoCentavos, String moneda) {
         String secreto = ConfiguracionWompi.secretoIntegridad();
         if (secreto == null || secreto.isBlank()) {
+            if (ConfiguracionWompi.esProduccion()) {
+                throw new IllegalStateException("WOMPI_INTEGRITY_SECRET es obligatorio en producción.");
+            }
             System.err.println("[WOMPI ALERTA] WOMPI_INTEGRITY_SECRET no está configurado. Usando modo de desarrollo.");
             secreto = "test_integrity_dummy";
         }
@@ -57,7 +60,11 @@ public class ServicioCriptoWompi {
 
         String secretoEventos = ConfiguracionWompi.secretoEventos();
         if (secretoEventos == null || secretoEventos.isBlank()) {
-            System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado.");
+            if (ConfiguracionWompi.esProduccion()) {
+                System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado. Webhook rechazado.");
+                return false;
+            }
+            System.err.println("[WOMPI ALERTA] WOMPI_EVENTS_SECRET no está configurado. Usando modo de desarrollo.");
             secretoEventos = "test_events_dummy";
         }
         cadenaParaHash.append(secretoEventos);

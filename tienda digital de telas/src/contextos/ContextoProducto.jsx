@@ -15,7 +15,7 @@
  * Endpoint de la API: GET /api/productos
  */
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { getApiUrl, RUTAS_API } from '../config';
 import { useNotificacion } from './ContextoNotificacion';
 import servicioWebSocket from '../servicios/servicioWebSocket';
@@ -132,7 +132,7 @@ export function ProductProvider({ children }) {
         const urlPrincipal = getApiUrl(rutaProductos);
         const urlsCandidatas = urlPrincipal.startsWith('http')
             ? [urlPrincipal, rutaProductos]
-            : [urlPrincipal, `http://localhost:8081${rutaProductos}`];
+            : (import.meta.env.DEV ? [urlPrincipal, `http://localhost:8081${rutaProductos}`] : [urlPrincipal]);
 
         for (let intento = 0; intento < 3; intento++) {
             for (const url of urlsCandidatas) {

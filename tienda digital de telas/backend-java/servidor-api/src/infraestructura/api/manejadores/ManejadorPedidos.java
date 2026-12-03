@@ -9,6 +9,7 @@ import com.google.gson.reflect.TypeToken;
 import com.sun.net.httpserver.HttpExchange;
 import dominio.modelos.Pedido;
 import infraestructura.seguridad.TokenSesion;
+import infraestructura.persistencia.jdbc.PagoWompiDAO;
 import infraestructura.persistencia.jdbc.PedidoDAO;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
@@ -170,6 +171,21 @@ public class ManejadorPedidos extends ManejadorBase {
             } else if (json.has("descuento") && !json.get("descuento").isJsonNull()) {
                 metadatos.put("descuento", json.get("descuento").getAsDouble());
             }
+
+            // Recálculo estricto en servidor desde precios de PostgreSQL
+            String codigoCupon = extraerCampoTexto(json, "couponCode", "codigoCupon");
+            if (articulos != null && !articulos.isEmpty()) {
+                Map<String, Double> totalesServidor = new PagoWompiDAO().calcularTotalesServidor(articulos, codigoCupon);
+                if (totalesServidor.containsKey("total")) {
+                    total = totalesServidor.get("total");
+                    metadatos.put("subtotal", totalesServidor.get("subtotal"));
+                    metadatos.put("descuento", totalesServidor.get("descuento"));
+                    metadatos.put("costoEnvio", totalesServidor.get("costoEnvio"));
+                    metadatos.put("impuestos", totalesServidor.get("impuestos"));
+                }
+            }
+            // Un pedido creado directamente por POST /api/pedidos nunca inicia como 'paid' ni 'approved'
+            metadatos.put("estadoPago", "pending");
 
             int idPedido = pedidoDAO.crearPedidoConMetadatos(idCliente, total, articulos, metadatos);
 

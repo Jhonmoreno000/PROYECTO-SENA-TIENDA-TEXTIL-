@@ -15,6 +15,23 @@ public class CarritoDAO {
     // Constructor por defecto del DAO de carrito.
     public CarritoDAO() {}
 
+    // Obtiene el usuario propietario de un ítem del carrito para prevenir ataques IDOR.
+    public int obtenerPropietarioItem(int idItem) {
+        String consulta = "SELECT usuario_id FROM items_carrito WHERE id = ?";
+        try (Connection con = Conexion.obtenerConexion();
+             PreparedStatement pst = con.prepareStatement(consulta)) {
+            pst.setInt(1, idItem);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("usuario_id");
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[CARRITO] Error verificando propietario de ítem: " + e.getMessage());
+        }
+        return -1;
+    }
+
     // Lista items del carrito de un usuario con datos del producto.
     public List<ItemCarrito> obtenerCarritoPorUsuario(int idUsuario) {
         List<ItemCarrito> items = new ArrayList<>();

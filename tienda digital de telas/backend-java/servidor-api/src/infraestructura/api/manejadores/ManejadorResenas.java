@@ -46,6 +46,11 @@ public class ManejadorResenas extends ManejadorBase {
 
     // POST /api/resenas: valida calificacion (1-5) y unicidad por usuario.
     private void manejarPost(HttpExchange intercambio, ResenasDAO dao) throws Exception {
+        var identidad = obtenerIdentidad(intercambio);
+        if (identidad.isEmpty()) {
+            enviarRespuestaJson(intercambio, 401, "{\"error\":\"Debes iniciar sesión para publicar una reseña.\"}");
+            return;
+        }
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
         JsonObject json;
@@ -57,17 +62,16 @@ public class ManejadorResenas extends ManejadorBase {
         }
 
         boolean tieneProducto = json.has("productId") || json.has("idProducto");
-        boolean tieneUsuario = json.has("userId") || json.has("idUsuario");
         boolean tieneCalificacion = json.has("rating") || json.has("calificacion");
         boolean tieneComentario = json.has("comment") || json.has("comentario");
 
-        if (!tieneProducto || !tieneUsuario || !tieneCalificacion || !tieneComentario) {
-            enviarRespuestaJson(intercambio, 400, "{\"error\":\"Faltan campos: productId/idProducto, userId/idUsuario, rating/calificacion, comment/comentario\"}");
+        if (!tieneProducto || !tieneCalificacion || !tieneComentario) {
+            enviarRespuestaJson(intercambio, 400, "{\"error\":\"Faltan campos: productId/idProducto, rating/calificacion, comment/comentario\"}");
             return;
         }
 
         int idProducto = json.has("productId") ? json.get("productId").getAsInt() : json.get("idProducto").getAsInt();
-        int idUsuario = json.has("userId") ? json.get("userId").getAsInt() : json.get("idUsuario").getAsInt();
+        int idUsuario = identidad.get().idUsuario();
         int calificacion = json.has("rating") ? json.get("rating").getAsInt() : json.get("calificacion").getAsInt();
         String comentario = json.has("comment") ? json.get("comment").getAsString().trim() : json.get("comentario").getAsString().trim();
 
