@@ -229,6 +229,11 @@ public class ManejadorPagosWompi extends ManejadorBase {
 
     // POST /api/pagos/confirmar: valida transaccion Wompi y confirma pedido.
     private void manejarConfirmarPago(HttpExchange intercambio) throws Exception {
+        var identidad = obtenerIdentidad(intercambio);
+        if (identidad.isEmpty()) {
+            enviarRespuestaError(intercambio, 401, "Autenticación requerida para confirmar el pago.");
+            return;
+        }
         String cuerpo = new String(leerCuerpoSeguro(intercambio), StandardCharsets.UTF_8);
 
         if (ServicioAutenticacion.contieneDatosTarjetaSensibles(cuerpo)) {
