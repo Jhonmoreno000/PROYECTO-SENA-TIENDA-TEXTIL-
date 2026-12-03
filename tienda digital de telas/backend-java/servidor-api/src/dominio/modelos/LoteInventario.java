@@ -42,22 +42,9 @@ public class LoteInventario {
     @SerializedName(value = "lastUpdate", alternate = {"ultimaActualizacion"})
     private String ultimaActualizacion;
 
-    @SerializedName(value = "sellerId", alternate = {"idVendedor", "vendedorId"})
-    private Integer idVendedor;
-
-    @SerializedName(value = "sellerName", alternate = {"nombreVendedor"})
-    private String nombreVendedor;
-
-    @SerializedName(value = "storeName", alternate = {"nombreTienda"})
-    private String nombreTienda;
-
-    @SerializedName(value = "sellerEmail", alternate = {"correoVendedor"})
-    private String correoVendedor;
-
-    @SerializedName(value = "productName", alternate = {"nombreProducto"})
-    private String nombreProducto;
-
-    // Constructor por defecto.
+    /**
+     * Constructor vacío requerido para serialización JSON y mapeo JDBC.
+     */
     public LoteInventario() {}
 
     // Accesores
@@ -108,19 +95,4 @@ public class LoteInventario {
     public String getUltimaActualizacion() { return ultimaActualizacion; }
 
     public void setUltimaActualizacion(String ultimaActualizacion) { this.ultimaActualizacion = ultimaActualizacion; }
-
-    public Integer getIdVendedor() { return idVendedor; }
-    public void setIdVendedor(Integer idVendedor) { this.idVendedor = idVendedor; }
-
-    public String getNombreVendedor() { return nombreVendedor; }
-    public void setNombreVendedor(String nombreVendedor) { this.nombreVendedor = nombreVendedor; }
-
-    public String getNombreTienda() { return nombreTienda; }
-    public void setNombreTienda(String nombreTienda) { this.nombreTienda = nombreTienda; }
-
-    public String getCorreoVendedor() { return correoVendedor; }
-    public void setCorreoVendedor(String correoVendedor) { this.correoVendedor = correoVendedor; }
-
-    public String getNombreProducto() { return nombreProducto; }
-    public void setNombreProducto(String nombreProducto) { this.nombreProducto = nombreProducto; }
 }
