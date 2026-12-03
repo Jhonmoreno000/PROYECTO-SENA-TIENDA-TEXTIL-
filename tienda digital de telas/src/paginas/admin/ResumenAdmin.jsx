@@ -50,14 +50,9 @@ export default function ResumenAdmin() {
 
     // ── Métricas derivadas de los datos reales ────────────────────────────
 
-    /** Total de ventas sumando todos los pedidos */
+    /** Total de ventas sumando todos los pedidos entregados o completados */
     const totalRevenue = useMemo(() =>
         orders.reduce((sum, o) => sum + (o.total || 0), 0),
-    [orders]);
-
-    /** Ganancias de la plataforma por comisión sobre ventas de proveedores */
-    const totalAdminCommission = useMemo(() =>
-        orders.reduce((sum, o) => sum + (o.adminCommission > 0 ? o.adminCommission : ((o.total || 0) * ((o.commissionRate || 10) / 100))), 0),
     [orders]);
 
     /** Total de pedidos */
@@ -228,19 +223,19 @@ export default function ResumenAdmin() {
             <PaginaAnimada>
 
                 {/* ── BARRA DE FILTROS ──────────────────────────────────────── */}
-                <div className="flex flex-col sm:flex-row justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 mb-6 gap-4">
-                    <div className="flex items-center gap-2 text-gray-500 font-medium">
-                        <Filter size={18} />
-                        <span>Filtros Globales:</span>
+                <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 mb-6 gap-3 sm:gap-4 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-gray-500 font-medium min-w-0">
+                        <Filter size={18} className="shrink-0" />
+                        <span className="text-sm">Filtros Globales:</span>
                         {/* Indicador de conexión BD real */}
-                        <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-bold ml-2 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full">
+                        <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-bold px-2 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full">
                             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                             PostgreSQL en vivo
                         </span>
                     </div>
-                    <div className="flex gap-3 w-full sm:w-auto">
+                    <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:gap-3 w-full sm:w-auto">
                         <select
-                            className="bg-gray-50 dark:bg-slate-800 border-none rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-primary-500 outline-none"
+                            className="flex-1 sm:flex-none min-w-0 bg-gray-50 dark:bg-slate-800 border-none rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 outline-none"
                             value={filters.dateRange}
                             onChange={(e) => handleFilterChange('dateRange', e.target.value)}
                         >
@@ -248,7 +243,7 @@ export default function ResumenAdmin() {
                             <option value="30d">Últimos 30 días</option>
                         </select>
                         <select
-                            className="bg-gray-50 dark:bg-slate-800 border-none rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-primary-500 outline-none"
+                            className="flex-1 sm:flex-none min-w-0 bg-gray-50 dark:bg-slate-800 border-none rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 outline-none"
                             value={filters.category}
                             onChange={(e) => handleFilterChange('category', e.target.value)}
                         >
@@ -258,7 +253,7 @@ export default function ResumenAdmin() {
                         </select>
                         <button
                             onClick={handleRefresh}
-                            className="p-2 bg-gray-100 dark:bg-slate-800 rounded-lg hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                            className="p-2 shrink-0 bg-gray-100 dark:bg-slate-800 rounded-lg hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
                             title="Actualizar datos desde BD"
                         >
                             <RefreshCw size={18} className={isRefreshing ? 'animate-spin' : ''} />
@@ -269,14 +264,14 @@ export default function ResumenAdmin() {
                 {/* ── MÉTRICAS KPI (DATOS REALES) ───────────────────────────── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                     <ErpMetricCard
-                        title="Comisión Marketplace (Admin)"
-                        value={formatCurrency(totalAdminCommission)}
+                        title="Ingresos Totales"
+                        value={formatCurrency(totalRevenue)}
                         icon={DollarSign}
                         trendData={salesTrend}
-                        trendValue={`GMV: ${formatCurrency(totalRevenue)}`}
+                        trendValue={`${totalOrders} pedidos`}
                         trendDirection="up"
                         colorKey="orange"
-                        subtitle="Ganancias plataforma por comisiones"
+                        subtitle="Suma real de todos los pedidos"
                     />
                     <ErpMetricCard
                         title="Clientes Registrados"
@@ -309,8 +304,8 @@ export default function ResumenAdmin() {
                 </div>
 
                 {/* ── GRÁFICA DE VENTAS + NOTIFICACIONES ────────────────────── */}
-                <div className="grid lg:grid-cols-3 gap-6 mb-8">
-                    <div className="lg:col-span-2 card p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800">
+                <div className="grid lg:grid-cols-3 gap-6 mb-8 min-w-0">
+                    <div className="lg:col-span-2 card p-4 sm:p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800 min-w-0 overflow-hidden">
                         {salesChart.length > 0 ? (
                             <ErpAreaChart
                                 data={salesChart}
@@ -325,21 +320,21 @@ export default function ResumenAdmin() {
                             </div>
                         )}
                     </div>
-                    <div className="lg:col-span-1 h-[400px]">
+                    <div className="lg:col-span-1 h-[400px] min-w-0 overflow-hidden">
                         <NotificationFeed notifications={notifications} />
                     </div>
                 </div>
 
                 {/* ── ACTIVIDAD RECIENTE + TOP VENDEDORES ───────────────────── */}
-                <div className="grid lg:grid-cols-2 gap-6 mb-8">
+                <div className="grid lg:grid-cols-2 gap-6 mb-8 min-w-0">
 
                     {/* Actividad Reciente desde recent_activity */}
-                    <div className="card p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800">
-                        <div className="flex justify-between items-center mb-4">
+                    <div className="card p-4 sm:p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800 min-w-0 overflow-hidden">
+                        <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                             <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                                <Activity size={18} className="text-gray-400 dark:text-gray-500" /> Actividad Reciente
+                                <Activity size={18} className="text-gray-400 dark:text-gray-500 shrink-0" /> Actividad Reciente
                             </h3>
-                            <span className="text-xs text-gray-400">Base de Datos Real</span>
+                            <span className="text-xs text-gray-400 shrink-0">Base de Datos Real</span>
                         </div>
                         {recentActivity.length > 0 ? (
                             <div className="space-y-3">
@@ -352,8 +347,8 @@ export default function ResumenAdmin() {
                                     const esSistema = ['system', 'sistema', 'alerta'].includes(tipo);
 
                                     return (
-                                        <div key={item.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
-                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                                        <div key={item.id} className="flex items-start sm:items-center gap-3 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors min-w-0">
+                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 sm:mt-0 ${
                                                 esVenta ? 'bg-green-100 dark:bg-green-900/30' :
                                                 esUsuario ? 'bg-blue-100 dark:bg-blue-900/30' :
                                                 esMerma ? 'bg-red-100 dark:bg-red-900/30' :
@@ -371,15 +366,15 @@ export default function ResumenAdmin() {
                                                 )}
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                                                <p className="text-sm font-medium text-gray-900 dark:text-white break-words line-clamp-2 sm:truncate">
                                                     {item.action || item.accion}
                                                 </p>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs text-gray-500 truncate">
                                                     {item.userName || item.nombreUsuario || 'Usuario'}
                                                 </p>
                                             </div>
                                             {(item.amount || item.monto) && (
-                                                <span className="text-sm font-bold text-green-600 dark:text-green-400 flex-shrink-0">
+                                                <span className="text-xs sm:text-sm font-bold text-green-600 dark:text-green-400 flex-shrink-0 whitespace-nowrap">
                                                     {formatCurrency(item.amount || item.monto)}
                                                 </span>
                                             )}
@@ -393,7 +388,7 @@ export default function ResumenAdmin() {
                     </div>
 
                     {/* Top Vendedores por Ingresos */}
-                    <div className="card p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800">
+                    <div className="card p-4 sm:p-6 bg-white dark:bg-slate-900 shadow-sm border border-gray-100 dark:border-slate-800 min-w-0 overflow-hidden">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                                 <Users size={18} className="text-gray-400 dark:text-gray-500" /> Top Vendedores

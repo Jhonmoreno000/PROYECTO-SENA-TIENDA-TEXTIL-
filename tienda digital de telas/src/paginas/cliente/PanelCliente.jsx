@@ -178,34 +178,34 @@ function PanelCliente() {
         {/* ================================================================
             BANNER DE BIENVENIDA - REDISEÑADO
         ================================================================ */}
-        <div className="relative mb-8 rounded-3xl overflow-hidden shadow-lg shadow-orange-500/10">
+        <div className="relative mb-6 sm:mb-8 rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg shadow-orange-500/10">
           {/* Fondo con gradiente premium cálido */}
-          <div className="absolute inset-0 bg-gradient-to-r from-orange-400 via-rose-400 to-violet-500" />
+          <div className="absolute inset-0 bg-gradient-to-r from-orange-500 via-rose-500 to-violet-600" />
           
-          {/* Orbs decorativos */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-yellow-300/30 rounded-full blur-3xl pointer-events-none mix-blend-overlay" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-400/30 rounded-full blur-3xl pointer-events-none mix-blend-overlay" />
+          {/* Orbs decorativos (sin mix-blend-overlay para evitar artefactos de composición en iOS Safari) */}
+          <div className="absolute -top-24 -right-24 w-72 h-72 bg-amber-300/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-fuchsia-400/20 rounded-full blur-3xl pointer-events-none" />
 
           {/* Contenido del banner */}
-          <div className="relative p-8 md:p-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 mb-4 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 shadow-sm">
-                <Sparkles className="w-4 h-4 text-yellow-100" />
+          <div className="relative z-10 p-6 sm:p-8 md:p-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-5 sm:gap-6">
+            <div className="max-w-xl min-w-0">
+              <div className="inline-flex items-center gap-2 mb-3 sm:mb-4 px-3 py-1.5 rounded-full bg-white/20 border border-white/30">
+                <Sparkles className="w-4 h-4 text-yellow-100 shrink-0" />
                 <span className="text-white text-[11px] font-bold uppercase tracking-widest">
                   Panel de Cliente
                 </span>
               </div>
-              <h2 className="text-3xl md:text-4xl font-extrabold mb-3 text-white tracking-tight drop-shadow-sm">
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-2.5 sm:mb-3 text-white tracking-tight">
                 Bienvenido a tu espacio
               </h2>
-              <p className="text-white/95 text-sm md:text-base font-medium max-w-lg leading-relaxed drop-shadow-sm">
+              <p className="text-white/95 text-sm md:text-base font-medium max-w-lg leading-relaxed">
                 Descubre nuevas texturas, haz seguimiento de tus pedidos y administra tus proyectos textiles en un solo lugar.
               </p>
             </div>
 
             <Link
               to="/catalogo"
-              className="px-6 py-3.5 bg-white text-rose-600 rounded-xl font-bold hover:bg-rose-50 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 flex items-center gap-2 group border border-white/50"
+              className="w-full sm:w-auto justify-center px-6 py-3.5 bg-white text-rose-600 rounded-xl font-bold hover:bg-rose-50 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-0.5 flex items-center gap-2 group border border-white/50 shrink-0"
             >
               Explorar Catálogo
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" />

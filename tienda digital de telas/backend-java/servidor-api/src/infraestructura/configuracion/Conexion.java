@@ -4,6 +4,9 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -31,7 +34,7 @@ public final class Conexion {
     );
 
     private static final int MINIMO_INACTIVAS = Math.min(
-        5,
+        2,
         TAMANO_MAXIMO_POOL
     );
 
@@ -68,7 +71,7 @@ public final class Conexion {
     static {
         try {
             Class.forName("org.postgresql.Driver");
-            DriverManager.setLoginTimeout(2);
+            DriverManager.setLoginTimeout(15);
         } catch (ClassNotFoundException e) {
             System.err.println("[ERROR CRÍTICO] No se encontró el driver JDBC de PostgreSQL.");
             e.printStackTrace();
@@ -347,15 +350,55 @@ public final class Conexion {
         return TAMANO_MAXIMO_POOL;
     }
 
-    // Resolucion de credenciales JDBC desde entorno
+    // Resolucion de credenciales JDBC desde entorno (soporta DATABASE_URL de Neon y variables DB_*)
 
-    // Resuelve URL JDBC desde DB_URL o variables PGHOST/PGDATABASE.
+    // Convierte DATABASE_URL (postgresql://user:pass@host:port/db?params) a formato JDBC.
+    private static URI parsearDatabaseUrl() {
+        String databaseUrl = ConfiguracionEntorno.obtener("DATABASE_URL");
+        if (databaseUrl == null || databaseUrl.isBlank()) {
+            return null;
+        }
+        String trimmed = databaseUrl.trim();
+        if (!trimmed.startsWith("postgres://") && !trimmed.startsWith("postgresql://")) {
+            return null;
+        }
+        try {
+            return URI.create(trimmed);
+        } catch (IllegalArgumentException e) {
+            System.err.println("[CONFIG] DATABASE_URL invalida, usando configuracion DB_* de respaldo: " + e.getMessage());
+            return null;
+        }
+    }
+
+    // Resuelve URL JDBC desde DATABASE_URL (Neon), DB_URL o variables DB_HOST/DB_NAME.
     private static String resolverUrlBd() {
+        URI neonUri = parsearDatabaseUrl();
+        if (neonUri != null && neonUri.getHost() != null) {
+            int port = neonUri.getPort() > 0 ? neonUri.getPort() : 5432;
+            String path = neonUri.getPath() != null ? neonUri.getPath() : "/neondb";
+            String query = neonUri.getRawQuery();
+            StringBuilder jdbc = new StringBuilder("jdbc:postgresql://")
+                    .append(neonUri.getHost())
+                    .append(":")
+                    .append(port)
+                    .append(path);
+            if (query != null && !query.isBlank()) {
+                // pgjdbc usa channelBinding en camelCase en lugar de channel_binding de libpq
+                String normalizedQuery = query.replace("channel_binding=", "channelBinding=");
+                jdbc.append("?").append(normalizedQuery);
+            }
+            String u = jdbc.toString();
+            if (!u.contains("connectTimeout")) {
+                u += (u.contains("?") ? "&" : "?") + "connectTimeout=15&socketTimeout=30&loginTimeout=15";
+            }
+            return u;
+        }
+
         String urlDirecta = ConfiguracionEntorno.obtener("DB_URL");
         if (urlDirecta != null && !urlDirecta.isBlank()) {
             String u = urlDirecta.trim();
             if (!u.contains("connectTimeout")) {
-                u += (u.contains("?") ? "&" : "?") + "connectTimeout=1&socketTimeout=2&loginTimeout=1";
+                u += (u.contains("?") ? "&" : "?") + "connectTimeout=15&socketTimeout=30&loginTimeout=15";
             }
             return u;
         }
@@ -375,17 +418,34 @@ public final class Conexion {
             baseDatos = "tienda_digital_textiles_db";
         }
 
-        return "jdbc:postgresql://" + host.trim() + ":" + puerto.trim() + "/" + baseDatos.trim() + "?connectTimeout=1&socketTimeout=2&loginTimeout=1";
+        return "jdbc:postgresql://" + host.trim() + ":" + puerto.trim() + "/" + baseDatos.trim() + "?connectTimeout=15&socketTimeout=30&loginTimeout=15";
     }
 
-    // Resuelve usuario PostgreSQL desde variables de entorno.
+    // Resuelve usuario PostgreSQL desde DATABASE_URL o variables de entorno.
     private static String resolverUsuarioBd() {
+        URI neonUri = parsearDatabaseUrl();
+        if (neonUri != null && neonUri.getRawUserInfo() != null) {
+            String userInfo = neonUri.getRawUserInfo();
+            int colonIdx = userInfo.indexOf(':');
+            String rawUser = colonIdx >= 0 ? userInfo.substring(0, colonIdx) : userInfo;
+            if (!rawUser.isBlank()) {
+                return URLDecoder.decode(rawUser, StandardCharsets.UTF_8);
+            }
+        }
         String usuario = ConfiguracionEntorno.obtenerPrimera("DB_USER", "POSTGRES_USER");
         return (usuario != null && !usuario.isBlank()) ? usuario.trim() : "postgres";
     }
 
-    // Resuelve contrasena PostgreSQL desde variables de entorno.
+    // Resuelve contrasena PostgreSQL desde DATABASE_URL o variables de entorno.
     private static String resolverContrasenaBd() {
+        URI neonUri = parsearDatabaseUrl();
+        if (neonUri != null && neonUri.getRawUserInfo() != null) {
+            String userInfo = neonUri.getRawUserInfo();
+            int colonIdx = userInfo.indexOf(':');
+            if (colonIdx >= 0) {
+                return URLDecoder.decode(userInfo.substring(colonIdx + 1), StandardCharsets.UTF_8);
+            }
+        }
         String contrasena = ConfiguracionEntorno.obtenerPrimera("DB_PASSWORD", "POSTGRES_PASSWORD");
         return (contrasena != null) ? contrasena : "mysecretpassword";
     }

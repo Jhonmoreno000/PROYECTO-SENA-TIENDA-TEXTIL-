@@ -34,7 +34,7 @@ const bottomNavLinks = [
     { name: 'Inicio', path: '/', icon: Inicio },
     { name: 'Catálogo', path: '/catalogo', icon: Store },
     { name: 'Retazos', path: '/retazos', icon: Scissors },
-    { name: 'Tiendas', path: '/tiendas', icon: LayoutDashboard },
+    { name: 'Nosotros', path: '/nosotros', icon: Info },
 ];
 
 function Encabezado() {
@@ -75,7 +75,6 @@ function Encabezado() {
     const navLinks = [
         { name: 'Inicio', path: '/' },
         { name: 'Catálogo', path: '/catalogo', hasDropdown: true },
-        { name: 'Tiendas', path: '/tiendas' },
         { name: 'Nosotros', path: '/nosotros' },
         { name: 'Contacto', path: '/contacto' },
     ];

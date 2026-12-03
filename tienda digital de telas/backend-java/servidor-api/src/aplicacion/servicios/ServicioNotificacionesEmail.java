@@ -1,34 +1,55 @@
 package aplicacion.servicios;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import infraestructura.configuracion.ConfiguracionEntorno;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import infraestructura.configuracion.ConfiguracionEntorno;
-
-// Servicio SMTP de correos transaccionales y alertas operativas.
+// Servicio de correos transaccionales (Resend API / fallback auditoria) y alertas operativas.
 public class ServicioNotificacionesEmail {
 
     private static final Logger LOGGER = Logger.getLogger(ServicioNotificacionesEmail.class.getName());
 
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
+    private static final URI RESEND_ENDPOINT = URI.create("https://api.resend.com/emails");
+
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
     private final String remitente;
+
+    private final String resendApiKey;
 
     private final String hostSmtp;
 
     private final int puertoSmtp;
 
-    private final boolean habilitado;
+    private final boolean resendHabilitado;
 
-    // Inicializa configuracion SMTP desde ConfiguracionEntorno.
+    private final boolean smtpHabilitado;
+
+    // Inicializa configuracion de Resend / SMTP desde ConfiguracionEntorno.
     public ServicioNotificacionesEmail() {
-        this.remitente = ConfiguracionEntorno.obtener("SMTP_FROM", "notificaciones@ddtextil.com");
+        String fromConfig = ConfiguracionEntorno.obtenerPrimera("MAIL_FROM", "SMTP_FROM");
+        this.remitente = (fromConfig != null && !fromConfig.isBlank())
+                ? fromConfig
+                : "D&D Textil <onboarding@resend.dev>";
+        this.resendApiKey = ConfiguracionEntorno.obtener("RESEND_API_KEY", "");
         this.hostSmtp = ConfiguracionEntorno.obtener("SMTP_HOST", "");
         this.puertoSmtp = ConfiguracionEntorno.obtenerEntero("SMTP_PORT", 587);
-        this.habilitado = !this.hostSmtp.trim().isEmpty();
+        this.resendHabilitado = !this.resendApiKey.trim().isEmpty();
+        this.smtpHabilitado = !this.hostSmtp.trim().isEmpty();
     }
 
     // Envia correo de confirmacion de pago Wompi al cliente.
@@ -130,7 +151,7 @@ public class ServicioNotificacionesEmail {
         return despacharCorreo(correoVendedor, asunto, cuerpo);
     }
 
-    // Despacha correo SMTP (o registra simulacion si no hay credenciales).
+    // Despacha correo via Resend API (o registra simulacion si no hay credenciales).
     private boolean despacharCorreo(String destinatario, String asunto, String cuerpoHtml) {
         if (destinatario == null || destinatario.trim().isEmpty() || !destinatario.contains("@")) {
             LOGGER.warning("[EMAIL] Destinatario invalido o vacio: " + destinatario);
@@ -138,7 +159,44 @@ public class ServicioNotificacionesEmail {
         }
 
         String fecha = LocalDateTime.now().format(FORMATO_FECHA);
-        if (!habilitado) {
+
+        if (resendHabilitado) {
+            try {
+                JsonObject payload = new JsonObject();
+                payload.addProperty("from", remitente);
+                JsonArray toArray = new JsonArray();
+                toArray.add(destinatario.trim());
+                payload.add("to", toArray);
+                payload.addProperty("subject", asunto);
+                payload.addProperty("html", cuerpoHtml);
+
+                HttpRequest request = HttpRequest.newBuilder(RESEND_ENDPOINT)
+                        .timeout(Duration.ofSeconds(15))
+                        .header("Authorization", "Bearer " + resendApiKey.trim())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                        .build();
+
+                HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                    LOGGER.info(String.format(
+                            "[EMAIL RESEND] [%s] Enviado a %s | Asunto: %s | HTTP %d",
+                            fecha, destinatario, asunto, response.statusCode()
+                    ));
+                    return true;
+                }
+                LOGGER.warning(String.format(
+                        "[EMAIL RESEND ERROR] [%s] HTTP %d al enviar a %s: %s",
+                        fecha, response.statusCode(), destinatario, response.body()
+                ));
+                return false;
+            } catch (Exception e) {
+                LOGGER.log(Level.SEVERE, "[EMAIL RESEND EXCEPCION] Error al despachar correo a: " + destinatario, e);
+                return false;
+            }
+        }
+
+        if (!smtpHabilitado) {
             LOGGER.info(String.format(
                     "[EMAIL AUDITORIA] [%s] A: %s | Asunto: %s | Tamano: %d bytes | Remitente: %s",
                     fecha, destinatario, asunto, cuerpoHtml.length(), remitente

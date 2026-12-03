@@ -71,22 +71,7 @@ public class Pedido {
     @SerializedName(value = "carrier", alternate = {"transportadora", "courier"})
     private String transportadora;
 
-    @SerializedName(value = "checkoutGroup", alternate = {"grupoCheckout"})
-    private String grupoCheckout;
-
-    @SerializedName(value = "commissionRate", alternate = {"porcentajeComision", "tasaComision"})
-    private double porcentajeComision = 10.0;
-
-    @SerializedName(value = "adminCommission", alternate = {"montoComisionAdmin"})
-    private double montoComisionAdmin;
-
-    @SerializedName(value = "sellerNetEarnings", alternate = {"gananciaNetaVendedor"})
-    private double gananciaNetaVendedor;
-
-    @SerializedName(value = "storeName", alternate = {"nombreTienda"})
-    private String nombreTienda;
-
-    // Notas, fecha y resumen de articulos
+    /** Notas u observaciones adicionales del pedido (`String`). */
     @SerializedName(value = "notes", alternate = {"notas"})
     private String notas;
 
@@ -245,22 +230,6 @@ public class Pedido {
             this.lineItems.add(linea);
         }
     }
-
-    public String getGrupoCheckout() { return grupoCheckout; }
-    public void setGrupoCheckout(String grupoCheckout) { this.grupoCheckout = grupoCheckout; }
-
-    public double getPorcentajeComision() { return porcentajeComision; }
-    public void setPorcentajeComision(double porcentajeComision) { this.porcentajeComision = porcentajeComision; }
-
-    public double getMontoComisionAdmin() { return montoComisionAdmin; }
-    public void setMontoComisionAdmin(double montoComisionAdmin) { this.montoComisionAdmin = montoComisionAdmin; }
-
-    public double getGananciaNetaVendedor() { return gananciaNetaVendedor; }
-    public void setGananciaNetaVendedor(double gananciaNetaVendedor) { this.gananciaNetaVendedor = gananciaNetaVendedor; }
-
-    public String getNombreTienda() { return nombreTienda; }
-    public void setNombreTienda(String nombreTienda) { this.nombreTienda = nombreTienda; }
-
     public String getTransportadora() { return transportadora; }
     public void setTransportadora(String transportadora) { this.transportadora = transportadora; }
 

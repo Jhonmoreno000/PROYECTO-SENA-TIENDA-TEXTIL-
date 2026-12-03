@@ -32,11 +32,6 @@ public final class TokenSesion {
         public boolean esVendedor() {
             return "vendedor".equalsIgnoreCase(rol) || "seller".equalsIgnoreCase(rol);
         }
-
-        // Retorna true si el rol es cliente.
-        public boolean esCliente() {
-            return "cliente".equalsIgnoreCase(rol) || "client".equalsIgnoreCase(rol);
-        }
     }
 
     // Emite token de sesion usando secreto por defecto.

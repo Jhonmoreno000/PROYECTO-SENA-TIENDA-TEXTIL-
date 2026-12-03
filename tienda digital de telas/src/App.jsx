@@ -39,12 +39,8 @@ const AddressBook = lazy(() => import('./paginas/cliente/Settings/AddressBook'))
 const PanelVendedor = lazy(() => import('./paginas/vendedor/PanelVendedor'));
 const PedidosVendedor = lazy(() => import('./paginas/vendedor/PedidosVendedor'));
 const StockAlerts = lazy(() => import('./paginas/vendedor/StockAlerts'));
-const MiTiendaVendedor = lazy(() => import('./paginas/vendedor/MiTiendaVendedor'));
-const AlertasOportunidad = lazy(() => import('./paginas/vendedor/AlertasOportunidad'));
 const BodegaCorteVendedor = lazy(() => import('./paginas/vendedor/BodegaCorteVendedor'));
 const ReclamosVendedor = lazy(() => import('./paginas/vendedor/ReclamosVendedor'));
-const DirectorioTiendas = lazy(() => import('./paginas/DirectorioTiendas'));
-const PerfilTiendaPublico = lazy(() => import('./paginas/PerfilTiendaPublico'));
 
 const ResumenAdmin = lazy(() => import('./paginas/admin/ResumenAdmin'));
 const SeguimientoPedidosAdmin = lazy(() => import('./paginas/admin/SeguimientoPedidosAdmin'));
@@ -83,14 +79,13 @@ function AppRoutes() {
     const location = useLocation();
 
     return (
+        <ErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={<DashboardFallback />}>
             <Routes location={location} key={location.pathname}>
                 {/* Rutas Públicas y Flujo de Compra */}
                 <Route path="/" element={<Inicio />} />
                 <Route path="/catalogo" element={<Catalogo />} />
                 <Route path="/retazos" element={<Retazos />} />
-                <Route path="/tiendas" element={<DirectorioTiendas />} />
-                <Route path="/tienda/:id" element={<PerfilTiendaPublico />} />
                 <Route path="/producto/:id" element={<DetalleProducto />} />
                 <Route path="/carrito" element={<Carrito />} />
                 <Route path="/favoritos" element={<Wishlist />} />
@@ -101,30 +96,9 @@ function AppRoutes() {
                 <Route path="/login" element={<IniciarSesion />} />
                 <Route path="/registro" element={<Registro />} />
                 <Route path="/reportar-fallo" element={<BugReport />} />
-                <Route
-                    path="/checkout"
-                    element={
-                        <ProtectedRoute roles="cliente" strict={true}>
-                            <Pago />
-                        </ProtectedRoute>
-                    }
-                />
-                <Route
-                    path="/pago"
-                    element={
-                        <ProtectedRoute roles="cliente" strict={true}>
-                            <Payment />
-                        </ProtectedRoute>
-                    }
-                />
-                <Route
-                    path="/confirmacion"
-                    element={
-                        <ProtectedRoute roles="cliente" strict={true}>
-                            <ConfirmacionPedido />
-                        </ProtectedRoute>
-                    }
-                />
+                <Route path="/checkout" element={<Pago />} />
+                <Route path="/pago" element={<Payment />} />
+                <Route path="/confirmacion" element={<ConfirmacionPedido />} />
 
                 {/* Panel de Cliente */}
                 <Route
@@ -266,22 +240,6 @@ function AppRoutes() {
                     element={
                         <ProtectedRoute roles={['vendedor', 'admin']}>
                             <StockAlerts />
-                        </ProtectedRoute>
-                    }
-                />
-                <Route
-                    path="/vendedor/mi-tienda"
-                    element={
-                        <ProtectedRoute roles={['vendedor', 'admin']}>
-                            <MiTiendaVendedor />
-                        </ProtectedRoute>
-                    }
-                />
-                <Route
-                    path="/vendedor/alertas"
-                    element={
-                        <ProtectedRoute roles={['vendedor', 'admin']}>
-                            <AlertasOportunidad />
                         </ProtectedRoute>
                     }
                 />
@@ -492,6 +450,7 @@ function AppRoutes() {
                 <Route path="*" element={<NoEncontrado />} />
             </Routes>
         </Suspense>
+        </ErrorBoundary>
     );
 }
 
@@ -502,9 +461,7 @@ function App() {
                 <DesplazarArriba />
                 <CursorFoco />
                 <SmoothScrollProvider>
-                    <ErrorBoundary>
-                        <AppRoutes />
-                    </ErrorBoundary>
+                    <AppRoutes />
                     <BotonWhatsAppFlotante />
                 </SmoothScrollProvider>
             </Router>

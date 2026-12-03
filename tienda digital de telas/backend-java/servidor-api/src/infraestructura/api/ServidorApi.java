@@ -25,7 +25,6 @@ import infraestructura.api.manejadores.ManejadorRetazos;
 import infraestructura.api.manejadores.ManejadorSalud;
 import infraestructura.api.manejadores.ManejadorSeccionesInicio;
 import infraestructura.api.manejadores.ManejadorSoporte;
-import infraestructura.api.manejadores.ManejadorTiendas;
 import infraestructura.api.manejadores.ManejadorUsuarios;
 import infraestructura.persistencia.jdbc.JdbcRepositorioUsuarioImpl;
 import infraestructura.seguridad.VerificadorIdentidadSSOHttp;
@@ -67,11 +66,9 @@ public class ServidorApi {
         ManejadorSalud manejadorSalud = new ManejadorSalud();
         ManejadorPagosWompi manejadorPagosWompi = new ManejadorPagosWompi();
         ManejadorRetazos manejadorRetazos = new ManejadorRetazos();
-        ManejadorTiendas manejadorTiendas = new ManejadorTiendas();
 
-        // Ejecuta migraciones idempotentes de pagos, retazos y marketplace
+        // Ejecutar migración de columnas y tablas de Wompi y retazos de manera segura
         infraestructura.persistencia.jdbc.MigradorEsquemaPagos.ejecutar();
-        infraestructura.persistencia.jdbc.MigradorEsquemaMarketplace.ejecutar();
 
         // Registro de rutas REST (alias ES/EN)
         servidor.createContext("/health/live", manejadorSalud);
@@ -152,15 +149,7 @@ public class ServidorApi {
         // Archivos estáticos
         servidor.createContext("/uploads", manejadorArchivosEstaticos);
 
-        // Marketplace multivendedor (tiendas, alertas y VIP)
-        servidor.createContext("/api/tiendas", manejadorTiendas);
-        servidor.createContext("/api/stores", manejadorTiendas);
-        servidor.createContext("/api/vendedor/alertas", manejadorTiendas);
-        servidor.createContext("/api/seller/alerts", manejadorTiendas);
-        servidor.createContext("/api/clientes/elegibilidad-vip", manejadorTiendas);
-        servidor.createContext("/api/clients/vip-eligibility", manejadorTiendas);
-
-        // Pool de hilos virtual/cacheado HTTP
+        // Pool de Hilos para alta concurrencia
         int numeroHilos = Math.max(32, Runtime.getRuntime().availableProcessors() * 8);
         servidor.setExecutor(Executors.newFixedThreadPool(numeroHilos));
 

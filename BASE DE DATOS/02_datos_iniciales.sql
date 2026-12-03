@@ -38,106 +38,32 @@ ON CONFLICT (correo) DO UPDATE SET
 
 SELECT pg_catalog.setval('public.usuarios_id_seq', GREATEST(9, (SELECT COALESCE(MAX(id), 1) FROM usuarios)), true);
 
--- 3. PERFILES PÚBLICOS DE VENDEDORES (Tabla 29)
-INSERT INTO perfiles_vendedor (
-    vendedor_id, nombre_tienda, slug_tienda, descripcion_bio, url_avatar, url_portada,
-    ciudad, pais, especialidad, verificado, politica_envio, calificacion_promedio, total_resenas, total_ventas_metros
-) VALUES
-(
-    (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'),
-    'Textiles Pérez & Cía',
-    'textiles-perez-cia',
-    'Proveedores mayoristas y al detal de algodones peinados, driles industriales y sedas importadas con más de 15 años vistiendo confecciones en toda Latinoamérica.',
-    '/images/hero-detail-1.webp',
-    '/images/carousel-nueva-coleccion.webp',
-    'Medellín',
-    'Colombia',
-    'Algodón Peinado, Dril y Seda Importada',
-    true,
-    'Despachos express en 24 horas hábiles desde Medellín. Cortes exactos certificados sin merma.',
-    4.67, 3, 728.50
-),
-(
-    (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'),
-    'Casa Textil González',
-    'casa-textil-gonzalez',
-    'Boutique textil especializada en linos orgánicos certificados, lanas merino y gasas de alta costura para diseñadores y talleres exigentes.',
-    '/images/hero-detail-2.webp',
-    '/images/carousel-telas-exclusivas.webp',
-    'Bogotá',
-    'Colombia',
-    'Lino Orgánico, Lana Merino y Alta Costura',
-    true,
-    'Envío asegurado nacional e internacional desde Bogotá. Muestras físicas disponibles bajo pedido.',
-    5.00, 2, 622.00
-),
-(
-    (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'),
-    'Hilos del Valle Textil',
-    'hilos-del-valle-textil',
-    'Fábrica y distribuidora vallecaucana líder en mezclilla denim heavy, driles antifluido y textiles técnicos de alto rendimiento para dotación y moda urbana.',
-    '/images/hero-detail-3.webp',
-    '/images/hero-telas-premium.webp',
-    'Cali',
-    'Colombia',
-    'Denim Heavy, Dril Técnico y Poliéster Deportivo',
-    true,
-    'Entrega en 24-48h a todo el país con control de calidad rollo a rollo y descuento por volumen.',
-    4.50, 2, 425.00
-),
-(
-    (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'),
-    'Telas & Seda del Caribe',
-    'telas-y-seda-del-caribe',
-    'Curaduría de linos tropicales frescos, terciopelos de autor y sedas satinadas inspiradas en la luz del Caribe colombiano para diseñadores de ocasión.',
-    '/uploads/product_10_1775766963190.webp',
-    '/images/carousel-ofertas-especiales.webp',
-    'Barranquilla',
-    'Colombia',
-    'Lino Tropical, Terciopelo y Seda Satinada',
-    true,
-    'Despacho refrigerado contra humedad en empaque sellado. Envíos prioritarios a costa e interior.',
-    5.00, 2, 340.00
-)
-ON CONFLICT (vendedor_id) DO UPDATE SET
-    nombre_tienda = EXCLUDED.nombre_tienda,
-    descripcion_bio = EXCLUDED.descripcion_bio,
-    url_avatar = EXCLUDED.url_avatar,
-    url_portada = EXCLUDED.url_portada,
-    ciudad = EXCLUDED.ciudad,
-    especialidad = EXCLUDED.especialidad,
-    politica_envio = EXCLUDED.politica_envio;
-
--- 4. CATÁLOGO DE PRODUCTOS (Tabla 3)
-INSERT INTO productos (id, nombre, categoria_id, precio, vendedor_id, descripcion, material, ancho, peso, cuidados, stock, destacado, activo, estado_moderacion, es_nueva_coleccion, es_exclusivo, es_oferta, porcentaje_descuento, metros_vendidos, calificacion_promedio, total_resenas) VALUES
-(1, 'Algodón Premium', 1, 25000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Tela de algodón 100% natural, ideal para camisas y blusas.', 'Algodón 100%', '1.50m', '150g/m2', 'Lavar en frío, no blanquear', 100.00, true, true, 'approved', true, false, false, 0.00, 245.50, 4.90, 14),
-(2, 'Seda Italiana', 2, 85000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Seda pura con acabado brillante, perfecta para vestidos de gala.', 'Seda pura', '1.40m', '80g/m2', 'Limpieza en seco únicamente', 50.00, true, true, 'approved', false, true, false, 0.00, 132.00, 4.85, 9),
-(3, 'Lino Orgánico', 3, 45000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lino fresco y transpirable para ropa de verano.', 'Lino orgánico', '1.50m', '200g/m2', 'No usar secadora', 80.00, false, true, 'approved', true, false, false, 0.00, 198.00, 4.95, 16),
-(4, 'Lana Merino', 4, 65000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lana suave y cálida, ideal para abrigos de invierno.', 'Lana merino', '1.60m', '300g/m2', 'Lavar a mano con agua tibia', 30.00, true, true, 'approved', false, true, false, 0.00, 84.00, 4.80, 7),
-(5, 'Dril Elástico', 7, 35000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Dril resistente con toque de elasticidad para pantalones.', 'Algodón/Lycra 95/5', '1.50m', '250g/m2', 'Lavar a máquina en ciclo suave', 120.00, false, true, 'approved', false, false, true, 15.00, 175.00, 4.75, 11),
-(6, 'Gasa de Seda', 2, 72000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Gasa ligera y transparente para pañuelos y cortinas.', 'Seda/Poliéster', '1.40m', '45g/m2', 'Lavar a mano', 60.00, true, true, 'approved', false, true, false, 0.00, 96.00, 4.90, 8),
-(7, 'Tela Polar', 5, 22000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Tela polar suave para cobijas y chaquetas.', 'Poliéster 100%', '1.50m', '280g/m2', 'Lavar a máquina, no planchar', 150.00, false, true, 'approved', false, false, true, 12.00, 160.00, 4.65, 10),
-(8, 'Oxford Camisa', 1, 38000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Tela oxford clásica para camisas formales.', 'Algodón peinado', '1.50m', '130g/m2', 'Planchar a temperatura media', 90.00, false, true, 'approved', true, false, false, 0.00, 210.00, 4.88, 12),
-(9, 'Retazo Algodón', 1, 15000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Retazo de algodón premium en liquidación (-40%), ideal para muestras y confección pequeña.', 'Algodón', '1.40m', '150g/m2', 'Lavar a máquina', 3.00, false, true, 'approved', false, false, true, 40.00, 64.00, 4.70, 5),
-(10, 'Seda Cruda', 2, 95000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Seda cruda sin teñir, última pieza disponible.', 'Seda pura', '1.10m', '60g/m2', 'Limpieza en seco', 8.00, false, true, 'approved', false, true, false, 0.00, 52.00, 4.95, 4),
-(11, 'Lino Arrugado', 3, 38000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Lino con textura arrugada natural.', 'Lino', '1.50m', '180g/m2', 'Planchar en caliente', 25.00, false, true, 'approved', false, false, true, 10.00, 115.00, 4.60, 6),
-(12, 'Lana Bebé', 4, 72000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lana ultra suave para ropa de bebé. Quedan pocos metros.', 'Lana merino', '1.30m', '200g/m2', 'Lavar a mano', 5.00, false, true, 'approved', true, false, false, 0.00, 34.00, 4.85, 5),
-(13, 'Algodón Estampado', 1, 28000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Algodón con estampado floral, edición limitada.', 'Algodón', '1.45m', '130g/m2', 'Lavar a máquina', 12.00, false, true, 'approved', true, false, false, 0.00, 48.00, 4.75, 4),
-(14, 'Mezclilla Denim Heavy 14oz', 8, 41000.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Mezclilla rígida tejida en telar tradicional de 14 onzas para jeans, chaquetas y overoles.', 'Algodón 100%', '1.50m', '420g/m2', 'Lavar al revés con colores oscuros', 140.00, true, true, 'approved', true, false, false, 0.00, 165.00, 4.90, 9),
-(15, 'Dril Técnico Antifluido', 7, 32500.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Dril industrial con repelencia a líquidos ideal para dotación empresarial y ropa utilitaria.', 'Algodón 65% / Poliéster 35%', '1.55m', '260g/m2', 'No usar suavizante para preservar acabado', 180.00, false, true, 'approved', false, false, true, 12.00, 140.00, 4.75, 7),
-(16, 'Poliéster Deportivo Dry-Fit', 5, 19500.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Microfibra transpirable de secado ultrarrápido con protección UV para líneas deportivas.', 'Microfibra Poliéster', '1.60m', '145g/m2', 'Lavado en agua fría', 210.00, false, true, 'approved', true, false, false, 0.00, 120.00, 4.80, 6),
-(17, 'Lino Tropical Caribeño', 3, 43000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Lino liviano de fibra larga pensado para guayaberas, vestidos frescos y sastrería de clima cálido.', 'Lino 85% / Viscosa 15%', '1.48m', '170g/m2', 'Planchado a vapor suave', 95.00, true, true, 'approved', true, false, true, 10.00, 178.00, 4.95, 11),
-(18, 'Terciopelo Esmeralda Real', 6, 92000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Terciopelo denso de pelo corto y brillo sedoso para alta costura y decoración de lujo.', 'Seda / Rayón Viscosa', '1.40m', '340g/m2', 'Limpieza profesional en seco', 36.00, true, true, 'approved', false, true, false, 0.00, 74.00, 4.90, 5),
-(19, 'Seda Satinada Champagne', 2, 79000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Seda satinada fluida con caída elegante en tono champaña natural para novias y gala.', 'Seda Mulberry', '1.40m', '90g/m2', 'Lavar en seco únicamente', 54.00, false, true, 'approved', false, false, false, 0.00, 88.00, 4.85, 6)
+-- 3. CATÁLOGO DE PRODUCTOS (Tabla 3)
+INSERT INTO productos (id, nombre, categoria_id, precio, vendedor_id, descripcion, material, ancho, peso, cuidados, stock, destacado, activo, estado_moderacion, es_nueva_coleccion, es_exclusivo, es_oferta) VALUES
+(1, 'Algodón Premium', 1, 25000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Tela de algodón 100% natural, ideal para camisas y blusas.', 'Algodón 100%', '1.50m', '150g/m2', 'Lavar en frío, no blanquear', 100.00, true, true, 'approved', true, false, false),
+(2, 'Seda Italiana', 2, 85000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Seda pura con acabado brillante, perfecta para vestidos de gala.', 'Seda pura', '1.40m', '80g/m2', 'Limpieza en seco únicamente', 50.00, true, true, 'approved', false, true, false),
+(3, 'Lino Orgánico', 3, 45000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lino fresco y transpirable para ropa de verano.', 'Lino orgánico', '1.50m', '200g/m2', 'No usar secadora', 80.00, false, true, 'approved', true, false, false),
+(4, 'Lana Merino', 4, 65000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lana suave y cálida, ideal para abrigos de invierno.', 'Lana merino', '1.60m', '300g/m2', 'Lavar a mano con agua tibia', 30.00, true, true, 'approved', false, true, false),
+(5, 'Dril Elástico', 7, 35000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Dril resistente con toque de elasticidad para pantalones.', 'Algodón/Lycra 95/5', '1.50m', '250g/m2', 'Lavar a máquina en ciclo suave', 120.00, false, true, 'approved', false, false, true),
+(6, 'Gasa de Seda', 2, 72000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Gasa ligera y transparente para pañuelos y cortinas.', 'Seda/Poliéster', '1.40m', '45g/m2', 'Lavar a mano', 60.00, true, true, 'approved', false, true, false),
+(7, 'Tela Polar', 5, 22000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Tela polar suave para cobijas y chaquetas.', 'Poliéster 100%', '1.50m', '280g/m2', 'Lavar a máquina, no planchar', 150.00, false, true, 'approved', false, false, true),
+(8, 'Oxford Camisa', 1, 38000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Tela oxford clásica para camisas formales.', 'Algodón peinado', '1.50m', '130g/m2', 'Planchar a temperatura media', 90.00, false, true, 'approved', true, false, false),
+(9, 'Retazo Algodón', 1, 15000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Retazo de algodón premium en liquidación (-40%), ideal para muestras y confección pequeña.', 'Algodón', '1.40m', '150g/m2', 'Lavar a máquina', 3.00, false, true, 'approved', false, false, true),
+(10, 'Seda Cruda', 2, 95000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Seda cruda sin teñir, última pieza disponible.', 'Seda pura', '1.10m', '60g/m2', 'Limpieza en seco', 8.00, false, true, 'approved', false, true, false),
+(11, 'Lino Arrugado', 3, 38000.00, (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 'Lino con textura arrugada natural.', 'Lino', '1.50m', '180g/m2', 'Planchar en caliente', 25.00, false, true, 'approved', false, false, true),
+(12, 'Lana Bebé', 4, 72000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Lana ultra suave para ropa de bebé. Quedan pocos metros.', 'Lana merino', '1.30m', '200g/m2', 'Lavar a mano', 5.00, false, true, 'approved', true, false, false),
+(13, 'Algodón Estampado', 1, 28000.00, (SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 'Algodón con estampado floral, edición limitada.', 'Algodón', '1.45m', '130g/m2', 'Lavar a máquina', 12.00, false, true, 'approved', true, false, false),
+(14, 'Mezclilla Denim Heavy 14oz', 8, 41000.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Mezclilla rígida tejida en telar tradicional de 14 onzas para jeans, chaquetas y overoles.', 'Algodón 100%', '1.50m', '420g/m2', 'Lavar al revés con colores oscuros', 140.00, true, true, 'approved', true, false, false),
+(15, 'Dril Técnico Antifluido', 7, 32500.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Dril industrial con repelencia a líquidos ideal para dotación empresarial y ropa utilitaria.', 'Algodón 65% / Poliéster 35%', '1.55m', '260g/m2', 'No usar suavizante para preservar acabado', 180.00, false, true, 'approved', false, false, true),
+(16, 'Poliéster Deportivo Dry-Fit', 5, 19500.00, (SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 'Microfibra transpirable de secado ultrarrápido con protección UV para líneas deportivas.', 'Microfibra Poliéster', '1.60m', '145g/m2', 'Lavado en agua fría', 210.00, false, true, 'approved', true, false, false),
+(17, 'Lino Tropical Caribeño', 3, 43000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Lino liviano de fibra larga pensado para guayaberas, vestidos frescos y sastrería de clima cálido.', 'Lino 85% / Viscosa 15%', '1.48m', '170g/m2', 'Planchado a vapor suave', 95.00, true, true, 'approved', true, false, true),
+(18, 'Terciopelo Esmeralda Real', 6, 92000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Terciopelo denso de pelo corto y brillo sedoso para alta costura y decoración de lujo.', 'Seda / Rayón Viscosa', '1.40m', '340g/m2', 'Limpieza profesional en seco', 36.00, true, true, 'approved', false, true, false),
+(19, 'Seda Satinada Champagne', 2, 79000.00, (SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 'Seda satinada fluida con caída elegante en tono champaña natural para novias y gala.', 'Seda Mulberry', '1.40m', '90g/m2', 'Lavar en seco únicamente', 54.00, false, true, 'approved', false, false, false)
 ON CONFLICT (id) DO UPDATE SET
     vendedor_id = EXCLUDED.vendedor_id,
     precio = EXCLUDED.precio,
     stock = EXCLUDED.stock,
-    activo = EXCLUDED.activo,
-    porcentaje_descuento = EXCLUDED.porcentaje_descuento,
-    metros_vendidos = EXCLUDED.metros_vendidos,
-    calificacion_promedio = EXCLUDED.calificacion_promedio,
-    total_resenas = EXCLUDED.total_resenas;
+    activo = EXCLUDED.activo;
 
 SELECT pg_catalog.setval('public.productos_id_seq', GREATEST(19, (SELECT COALESCE(MAX(id), 1) FROM productos)), true);
 
@@ -249,13 +175,13 @@ INSERT INTO direcciones_usuario (usuario_id, etiqueta, nombre_destinatario, tele
 ((SELECT id FROM usuarios WHERE correo = 'camila.ruiz@correo.com'), 'Atelier Camila Ruiz', 'Camila Ruiz', '+57 315 809 2214', 'Av. 6N # 28N-102 Barrio Santa Mónica', 'Cali', 'Valle del Cauca', '760046', true),
 ((SELECT id FROM usuarios WHERE correo = 'santiago.mendoza@confeccionessur.co'), 'Planta Industrial Sur', 'Santiago Mendoza', '+57 311 450 9981', 'Cra 54 # 72-125 El Prado', 'Barranquilla', 'Atlántico', '080020', true);
 
--- 12. PEDIDOS REALES MULTI-VENDEDOR CON TRAZABILIDAD Y COMISIONES (Tabla 10)
+-- 12. PEDIDOS REALES CON TRAZABILIDAD (Tabla 10)
 INSERT INTO pedidos (
     usuario_id, vendedor_id, nombre_cliente, correo_cliente, telefono_cliente, documento_cliente,
     direccion_envio, ciudad_envio, departamento_envio, monto_total, subtotal, monto_impuesto, costo_envio,
     monto_descuento, codigo_cupon, estado, metodo_pago, estado_pago, referencia_pago, monto_centavos,
-    moneda, wompi_transaccion_id, pagado_en, transportadora, numero_guia, grupo_checkout,
-    porcentaje_comision, monto_comision_admin, ganancia_neta_vendedor, notas, creado_en, actualizado_en
+    moneda, wompi_transaccion_id, pagado_en, transportadora, numero_guia,
+    notas, creado_en, actualizado_en
 ) VALUES
 (
     (SELECT id FROM usuarios WHERE correo = 'cliente@gmail.com'),
@@ -265,8 +191,7 @@ INSERT INTO pedidos (
     505750.00, 425000.00, 80750.00, 0.00, 0.00, NULL,
     'delivered', 'wompi', 'APPROVED', 'PED-101-1794340001', 50575000,
     'COP', 'WMP-TRX-900101', CURRENT_TIMESTAMP - INTERVAL '3 days',
-    'Coordinadora Mercantil', 'CRD-7845120091', 'CHK-2026-0001',
-    10.00, 42500.00, 382500.00,
+    'Coordinadora Mercantil', 'CRD-7845120091',
     'Corte continuo certificado de rollo ROL-003 sin empalmes.',
     CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '1 day'
 ),
@@ -278,8 +203,7 @@ INSERT INTO pedidos (
     416500.00, 350000.00, 66500.00, 0.00, 0.00, NULL,
     'shipped', 'card', 'APPROVED', 'PED-102-1794340002', 41650000,
     'COP', 'WMP-TRX-900102', CURRENT_TIMESTAMP - INTERVAL '2 days',
-    'Servientrega Premier', 'SRV-9920148823', 'CHK-2026-0002',
-    10.00, 35000.00, 315000.00,
+    'Servientrega Premier', 'SRV-9920148823',
     'Despachado en tubo rígido protector desde bodega Medellín.',
     CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '12 hours'
 ),
@@ -291,8 +215,7 @@ INSERT INTO pedidos (
     535500.00, 450000.00, 85500.00, 0.00, 0.00, NULL,
     'cutting', 'nequi', 'APPROVED', 'PED-103-1794340003', 53550000,
     'COP', 'WMP-TRX-900103', CURRENT_TIMESTAMP - INTERVAL '18 hours',
-    'TCC Carga Textil', 'TCC-5540192834', 'CHK-2026-0003',
-    10.00, 45000.00, 405000.00,
+    'TCC Carga Textil', 'TCC-5540192834',
     'En mesa de corte láser sobre rollo maestro ROL-001.',
     CURRENT_TIMESTAMP - INTERVAL '18 hours', CURRENT_TIMESTAMP - INTERVAL '6 hours'
 ),
@@ -304,8 +227,7 @@ INSERT INTO pedidos (
     309400.00, 260000.00, 49400.00, 0.00, 0.00, NULL,
     'delivered', 'pse', 'APPROVED', 'PED-104-1794340004', 30940000,
     'COP', 'WMP-TRX-900104', CURRENT_TIMESTAMP - INTERVAL '4 days',
-    'Inter Rapidísimo', 'INT-2400918273', 'CHK-2026-0004',
-    10.00, 26000.00, 234000.00,
+    'Inter Rapidísimo', 'INT-2400918273',
     'Entregado en portería principal con acta de conformidad de metraje.',
     CURRENT_TIMESTAMP - INTERVAL '4 days', CURRENT_TIMESTAMP - INTERVAL '2 days'
 ),
@@ -317,8 +239,7 @@ INSERT INTO pedidos (
     487900.00, 410000.00, 77900.00, 0.00, 0.00, NULL,
     'packed', 'wompi', 'APPROVED', 'PED-105-1794340005', 48790000,
     'COP', 'WMP-TRX-900105', CURRENT_TIMESTAMP - INTERVAL '10 hours',
-    'Coordinadora Mercantil', 'CRD-7845199402', 'CHK-2026-0005',
-    10.00, 41000.00, 369000.00,
+    'Coordinadora Mercantil', 'CRD-7845199402',
     'Rollo ROL-006 cortado y sellado al vacío con etiqueta térmica QR.',
     CURRENT_TIMESTAMP - INTERVAL '10 hours', CURRENT_TIMESTAMP - INTERVAL '2 hours'
 )
@@ -326,10 +247,7 @@ ON CONFLICT (referencia_pago) DO UPDATE SET
     transportadora = EXCLUDED.transportadora,
     numero_guia = EXCLUDED.numero_guia,
     estado = EXCLUDED.estado,
-    notas = EXCLUDED.notas,
-    porcentaje_comision = EXCLUDED.porcentaje_comision,
-    monto_comision_admin = EXCLUDED.monto_comision_admin,
-    ganancia_neta_vendedor = EXCLUDED.ganancia_neta_vendedor;
+    notas = EXCLUDED.notas;
 
 SELECT pg_catalog.setval('public.pedidos_id_seq', GREATEST(5, (SELECT COALESCE(MAX(id), 1) FROM pedidos)), true);
 
@@ -399,37 +317,7 @@ ON CONFLICT (producto_id, usuario_id) DO UPDATE SET
     calificacion = EXCLUDED.calificacion,
     comentario = EXCLUDED.comentario;
 
--- 18. RESEÑAS DIRECTAS A VENDEDORES (Tabla 30)
-INSERT INTO resenas_vendedor (vendedor_id, usuario_id, pedido_id, calificacion, comentario) VALUES
-((SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@gmail.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-101-1794340001'), 5, 'Excelente proveedor, el algodón llegó con el metraje exacto y empacado al vacío sin arrugas.'),
-((SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@ddtextil.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-102-1794340002'), 5, 'Muy buena atención y despacho rápido desde Medellín. Recomendado para producción en serie.'),
-((SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), (SELECT id FROM usuarios WHERE correo = 'camila.ruiz@correo.com'), NULL, 4, 'Excelente rendimiento del dril elástico en corte industrial; el envío tardó un día adicional pero llegó intacto.'),
-((SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@gmail.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-103-1794340003'), 5, 'El lino orgánico de Casa Textil González tiene una caída incomparable. Muy cumplidos.'),
-((SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@ddtextil.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-104-1794340004'), 5, 'Calidad superior en lanas merino, siempre responden rápido todas las dudas técnicas.'),
-((SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@gmail.com'), NULL, 5, 'La mezclilla heavy 14oz conserva el teñido perfecto después de lavandería industrial.'),
-((SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), (SELECT id FROM usuarios WHERE correo = 'camila.ruiz@correo.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-105-1794340005'), 4, 'Muy buen dril antifluido para dotaciones clínicas, corte limpio de punta a punta.'),
-((SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), (SELECT id FROM usuarios WHERE correo = 'cliente@ddtextil.com'), NULL, 5, 'El lino tropical caribeño es fresquísimo para camisería de verano y viene sin fallas de urdimbre.'),
-((SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), (SELECT id FROM usuarios WHERE correo = 'camila.ruiz@correo.com'), NULL, 5, 'La seda satinada champagne tiene un brillo delicado espectacular, ideal para colección de fiesta.')
-ON CONFLICT (vendedor_id, usuario_id) DO UPDATE SET
-    calificacion = EXCLUDED.calificacion,
-    comentario = EXCLUDED.comentario;
-
-UPDATE perfiles_vendedor pv SET
-    calificacion_promedio = COALESCE((SELECT ROUND(AVG(rv.calificacion)::numeric, 2) FROM resenas_vendedor rv WHERE rv.vendedor_id = pv.vendedor_id), 0.00),
-    total_resenas = COALESCE((SELECT COUNT(*) FROM resenas_vendedor rv WHERE rv.vendedor_id = pv.vendedor_id), 0),
-    total_ventas_metros = COALESCE((SELECT SUM(COALESCE(p.metros_vendidos, 0)) FROM productos p WHERE p.vendedor_id = pv.vendedor_id AND p.activo = true), 0.00);
-
--- 19. ALERTAS INTELIGENTES Y DE AUDITORÍA PARA VENDEDORES (Tabla 31)
-DELETE FROM alertas_vendedor;
-INSERT INTO alertas_vendedor (vendedor_id, producto_id, tipo_alerta, titulo, mensaje, sugerencia_accion, descuento_sugerido, leida, aplicada) VALUES
-((SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 1, 'demanda_vip', 'Alta demanda de clientes frecuentes en Algodón', 'Clientes recurrentes buscan telas premium de Algodón. Activa exclusividad o una oferta especial en tu tela líder para capturar compras VIP.', 'activar_exclusivo', 10.00, false, false),
-((SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com'), 9, 'stock_bajo', 'Alerta Administrativa: Stock crítico en Retazo Algodón', 'Tu producto Retazo Algodón tiene solo 3.00 m disponibles (bajo el umbral mínimo de 20.00 m). Programa reposición de lote en bodega.', 'reponer_stock', 0.00, false, false),
-((SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 8, 'competencia_precio', 'Competencia activa en categoría Algodón', 'Otro proveedor lidera el volumen de ventas en Algodón. Activa un descuento del 12% en Oxford Camisa para mejorar tu posicionamiento competitivo.', 'activar_descuento', 12.00, false, false),
-((SELECT id FROM usuarios WHERE correo = 'maria.gonzalez@ddtextil.com'), 12, 'stock_bajo', 'Alerta Administrativa: Stock crítico en Lana Bebé', 'Lana Bebé registra 5.00 m remanentes en lote LOT-2026-LNB12. Registra nuevo rollo para evitar quiebre de stock.', 'reponer_stock', 0.00, false, false),
-((SELECT id FROM usuarios WHERE correo = 'andres.restrepo@hilosdelvalle.com'), 14, 'demanda_vip', 'Tendencia en Denim Heavy para clientes recurrentes', 'Tus compradores de dotación y moda urbana consultan telas exclusivas. Considera promover tu línea Denim o activar un descuento competitivo.', 'activar_descuento', 10.00, false, false),
-((SELECT id FROM usuarios WHERE correo = 'valentina.castro@telasdelcaribe.com'), 19, 'demanda_vip', 'Alta demanda VIP en Sedas de Gala', 'Clientes frecuentes VIP están buscando sedas satinadas importadas. Activa exclusividad VIP en Seda Satinada Champagne para maximizar margen.', 'activar_exclusivo', 0.00, false, false);
-
--- 20. TICKETS DE SOPORTE Y RECLAMOS DE PEDIDOS (Tabla 14)
+-- 18. TICKETS DE SOPORTE Y RECLAMOS DE PEDIDOS (Tabla 14)
 DELETE FROM tickets_soporte;
 INSERT INTO tickets_soporte (usuario_id, pedido_id, nombre_usuario, correo_usuario, categoria, asunto, descripcion, estado, prioridad, asignado_a) VALUES
 ((SELECT id FROM usuarios WHERE correo = 'cliente@ddtextil.com'), (SELECT id FROM pedidos WHERE referencia_pago = 'PED-102-1794340002'), 'Cliente Demo', 'cliente@ddtextil.com', 'Envío y Logística', 'Confirmación de hora de entrega guía SRV-9920148823', 'Solicito confirmar si Servientrega entregará el rollo de Dril Elástico en la jornada de la mañana en la bodega de Bogotá.', 'in_progress', 'medium', (SELECT id FROM usuarios WHERE correo = 'vendedor@ddtextil.com')),

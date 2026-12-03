@@ -41,14 +41,8 @@ export function determinarRutaPorRol(rol, fromPath) {
         return defaultDashboard;
     }
 
-    // Rutas exclusivas de compra solo accesibles si se autentica como cliente
-    const purchaseOnlyPaths = ['/checkout', '/pago', '/confirmacion'];
-    if (purchaseOnlyPaths.some(p => fromPath.startsWith(p))) {
-        return rawRole === 'cliente' ? fromPath : defaultDashboard;
-    }
-
-    // Rutas de navegación/catálogo permitidas tras iniciar sesión
-    const shoppingPaths = ['/carrito', '/favoritos', '/wishlist', '/catalogo', '/producto', '/tienda'];
+    // Rutas públicas de catálogo, carrito y proceso de compra
+    const shoppingPaths = ['/checkout', '/pago', '/carrito', '/favoritos', '/wishlist', '/catalogo', '/producto'];
     if (shoppingPaths.some(p => fromPath.startsWith(p))) {
         return fromPath;
     }
@@ -79,7 +73,7 @@ function IniciarSesion() {
     const location = useLocation();
     const from = (() => {
         const path = location.state?.from?.pathname || '/';
-        const allowedPrefixes = ['/', '/cliente', '/vendedor', '/admin', '/catalogo', '/carrito', '/checkout', '/pago', '/confirmacion', '/perfil', '/tienda'];
+        const allowedPrefixes = ['/', '/cliente', '/vendedor', '/admin', '/catalogo', '/carrito', '/checkout', '/perfil'];
         if (allowedPrefixes.some(p => path.startsWith(p)) && !path.includes('://') && !path.startsWith('//')) {
             return path;
         }
@@ -272,7 +266,7 @@ function IniciarSesion() {
                     </div>
 
                     {/* ===== PANEL DERECHO (Formulario de IniciarSesion) ===== */}
-                    <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 relative">
+                    <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-12 relative overflow-hidden">
                         
                         <div className="absolute top-1/4 -right-20 w-72 h-72 bg-primary-500/20 rounded-full blur-[100px] pointer-events-none"></div>
                         <div className="absolute bottom-1/4 -left-20 w-72 h-72 bg-blue-500/20 rounded-full blur-[100px] pointer-events-none"></div>
@@ -281,7 +275,7 @@ function IniciarSesion() {
                             ref={formCardRef}
                             className="w-full max-w-md relative z-10"
                         >
-                            <div className="bg-white/70 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/50 dark:border-slate-600/50 p-8 sm:p-10 rounded-3xl shadow-2xl dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),_0_20px_40px_rgba(0,0,0,0.5)]">
+                            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/50 dark:border-slate-600/50 p-6 sm:p-10 rounded-3xl shadow-2xl dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),_0_20px_40px_rgba(0,0,0,0.5)]">
                                 
                                 <div className="text-center mb-10">
                                     <h1 className="text-3xl font-display font-black text-slate-900 dark:text-white mb-2 tracking-tight">
