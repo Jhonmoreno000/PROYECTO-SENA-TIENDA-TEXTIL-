@@ -66,33 +66,7 @@ public class Producto {
     @SerializedName(value = "isOffer", alternate = {"esOferta", "isSale"})
     private boolean esOferta;
 
-    @SerializedName(value = "discountPercent", alternate = {"porcentajeDescuento"})
-    private double porcentajeDescuento;
-
-    @SerializedName(value = "soldMeters", alternate = {"metrosVendidos"})
-    private double metrosVendidos;
-
-    @SerializedName(value = "rating", alternate = {"calificacionPromedio", "averageRating"})
-    private double calificacionPromedio;
-
-    @SerializedName(value = "reviewsCount", alternate = {"totalResenas"})
-    private int totalResenas;
-
-    @SerializedName(value = "storeName", alternate = {"nombreTienda"})
-    private String nombreTienda;
-
-    @SerializedName(value = "sellerAvatar", alternate = {"avatarTienda"})
-    private String avatarTienda;
-
-    @SerializedName(value = "sellerRating", alternate = {"calificacionVendedor"})
-    private double calificacionVendedor;
-
-    @SerializedName(value = "sellerReviewsCount", alternate = {"totalResenasVendedor"})
-    private int totalResenasVendedor;
-
-    @SerializedName(value = "isBestSeller", alternate = {"esMasVendido"})
-    private boolean esMasVendido;
-
+    /** Fecha de creación del producto en el catálogo (`String`). */
     @SerializedName(value = "createdAt", alternate = {"fechaCreacion"})
     private String fechaCreacion;
 
@@ -194,31 +168,4 @@ public class Producto {
     public List<String> getImagenes() { return imagenes; }
 
     public void setImagenes(List<String> imagenes) { this.imagenes = imagenes; }
-
-    public double getPorcentajeDescuento() { return porcentajeDescuento; }
-    public void setPorcentajeDescuento(double porcentajeDescuento) { this.porcentajeDescuento = porcentajeDescuento; }
-
-    public double getMetrosVendidos() { return metrosVendidos; }
-    public void setMetrosVendidos(double metrosVendidos) { this.metrosVendidos = metrosVendidos; }
-
-    public double getCalificacionPromedio() { return calificacionPromedio; }
-    public void setCalificacionPromedio(double calificacionPromedio) { this.calificacionPromedio = calificacionPromedio; }
-
-    public int getTotalResenas() { return totalResenas; }
-    public void setTotalResenas(int totalResenas) { this.totalResenas = totalResenas; }
-
-    public String getNombreTienda() { return nombreTienda; }
-    public void setNombreTienda(String nombreTienda) { this.nombreTienda = nombreTienda; }
-
-    public String getAvatarTienda() { return avatarTienda; }
-    public void setAvatarTienda(String avatarTienda) { this.avatarTienda = avatarTienda; }
-
-    public double getCalificacionVendedor() { return calificacionVendedor; }
-    public void setCalificacionVendedor(double calificacionVendedor) { this.calificacionVendedor = calificacionVendedor; }
-
-    public int getTotalResenasVendedor() { return totalResenasVendedor; }
-    public void setTotalResenasVendedor(int totalResenasVendedor) { this.totalResenasVendedor = totalResenasVendedor; }
-
-    public boolean isEsMasVendido() { return esMasVendido; }
-    public void setEsMasVendido(boolean esMasVendido) { this.esMasVendido = esMasVendido; }
 }
