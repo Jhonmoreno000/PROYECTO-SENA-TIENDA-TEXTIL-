@@ -15,24 +15,25 @@ gsap.registerPlugin(ScrollTrigger);
 function About() {
     const contentRef = useRef(null);
     const { products } = useProductos();
-    const [tiendas, setTiendas] = useState([]);
+    const [resenas, setResenas] = useState([]);
     const [rollos, setRollos] = useState([]);
 
     useEffect(() => {
         let active = true;
         Promise.all([
-            fetch(getApiUrl('/api/tiendas')).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(getApiUrl('/api/resenas')).then(r => r.ok ? r.json() : []).catch(() => []),
             fetch(getApiUrl('/api/inventario/rollos')).then(r => r.ok ? r.json() : []).catch(() => [])
-        ]).then(([tiendasData, rollosData]) => {
+        ]).then(([resenasData, rollosData]) => {
             if (!active) return;
-            setTiendas(Array.isArray(tiendasData) ? tiendasData : []);
+            setResenas(Array.isArray(resenasData) ? resenasData : []);
             setRollos(Array.isArray(rollosData) ? rollosData : []);
         });
         return () => { active = false; };
     }, []);
 
-    const ratings = tiendas
-        .map(t => Number(t.averageRating ?? t.calificacionPromedio ?? t.rating ?? 0))
+    const categoriasUnicas = new Set(products.map(p => p.category || p.categoria).filter(Boolean)).size;
+    const ratings = resenas
+        .map(r => Number(r.rating ?? r.calificacion ?? 0))
         .filter(r => r > 0);
     const avgRating = ratings.length > 0
         ? `${(ratings.reduce((acc, r) => acc + r, 0) / ratings.length).toFixed(1)} / 5`
@@ -40,7 +41,7 @@ function About() {
 
     const stats = [
         { icon: TrendingUp, value: String(products.length), label: 'Telas en Catálogo' },
-        { icon: Users, value: String(tiendas.length), label: 'Tiendas Verificadas' },
+        { icon: Users, value: String(categoriasUnicas), label: 'Categorías Textiles' },
         { icon: Heart, value: String(rollos.length), label: 'Rollos en Bodega' },
         { icon: Star, value: avgRating, label: 'Calificación Promedio' },
     ];

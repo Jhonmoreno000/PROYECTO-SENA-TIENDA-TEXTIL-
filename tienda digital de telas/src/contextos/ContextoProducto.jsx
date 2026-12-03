@@ -18,7 +18,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { getApiUrl, RUTAS_API } from '../config';
 import { useNotificacion } from './ContextoNotificacion';
-import { useAutenticacion } from './ContextoAutenticacion';
 import servicioWebSocket from '../servicios/servicioWebSocket';
 
 const CLAVE_CACHE_CATALOGO = 'ddtextil_catalogo_respaldo_v1';

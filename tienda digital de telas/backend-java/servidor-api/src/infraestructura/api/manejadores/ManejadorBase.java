@@ -182,6 +182,15 @@ public abstract class ManejadorBase implements HttpHandler {
         return Optional.of(new TokenSesion.Identidad(actual.getId(), actual.getRol()));
     }
 
+    /** Consulta el nombre del usuario por ID para trazabilidad de pedidos. */
+    protected String obtenerNombreUsuario(int idUsuario) {
+        if (idUsuario <= 0) return "Sistema";
+        return USUARIOS.buscarPorId(idUsuario)
+                .map(Usuario::getNombre)
+                .filter(n -> n != null && !n.isBlank())
+                .orElse("Usuario #" + idUsuario);
+    }
+
     /**
      * Envía una respuesta HTTP con cuerpo en formato JSON codificado en UTF-8.
      *

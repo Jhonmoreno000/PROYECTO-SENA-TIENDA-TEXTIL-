@@ -71,9 +71,6 @@ public class ProductoDAO {
         } catch (SQLException e) {
             System.err.println("[ERROR] Error obteniendo todos los productos: " + e.getMessage());
         }
-        if (productos.isEmpty()) {
-            return obtenerProductosSemilla();
-        }
         return productos;
     }
 

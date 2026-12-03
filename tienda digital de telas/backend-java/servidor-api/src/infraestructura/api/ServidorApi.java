@@ -25,7 +25,6 @@ import infraestructura.api.manejadores.ManejadorRetazos;
 import infraestructura.api.manejadores.ManejadorSalud;
 import infraestructura.api.manejadores.ManejadorSeccionesInicio;
 import infraestructura.api.manejadores.ManejadorSoporte;
-import infraestructura.api.manejadores.ManejadorTiendas;
 import infraestructura.api.manejadores.ManejadorUsuarios;
 import infraestructura.persistencia.jdbc.JdbcRepositorioUsuarioImpl;
 import infraestructura.seguridad.VerificadorIdentidadSSOHttp;

@@ -1,10 +1,9 @@
 import React, { useState, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Eye, Heart, Tag, Check, Ruler, Weight, Package, Star, Store, Award, Crown, Lock } from 'lucide-react';
+import { ShoppingCart, Eye, Heart, Tag, Check, Ruler, Weight, Package, Star, Award, Crown } from 'lucide-react';
 import { useCarrito } from '../contextos/ContextoCarrito';
 import { useMetricas } from '../contextos/ContextoMetricas';
 import { useNotificacion } from '../contextos/ContextoNotificacion';
-import { useAutenticacion } from '../contextos/ContextoAutenticacion';
 import { formatCurrency } from '../utilidades/formateadores';
 
 function TarjetaProducto({ product }) {
@@ -12,11 +11,7 @@ function TarjetaProducto({ product }) {
     const { addToCart, isInCart, getProductQuantity } = useCarrito();
     const { isInWishlist, addToWishlist, removeFromWishlist, productDiscounts } = useMetricas();
     const { showNotification } = useNotificacion();
-    const { user, isAuthenticated } = useAutenticacion();
     const [showAddedMessage, setShowAddedMessage] = useState(false);
-
-    const rawRole = String(user?.role || user?.rol || '').toLowerCase();
-    const isNonClientLoggedIn = isAuthenticated && rawRole !== 'cliente';
 
     const discountInfo = productDiscounts?.[product.id];
     const directDiscount = Number(product.discountPercent ?? product.porcentajeDescuento ?? 0);
@@ -35,11 +30,7 @@ function TarjetaProducto({ product }) {
     const qtyInCart = getProductQuantity(product.id);
     const favorite = isInWishlist(product.id);
 
-    const sellerId = product.sellerId || product.idVendedor || 2;
-    const storeName = product.storeName || product.nombreTienda || product.sellerName || product.nombreVendedor || 'Proveedor Textil';
-    const sellerRating = Number(product.sellerRating ?? product.rating ?? 0);
-    const soldMeters = Number(product.soldMeters ?? product.metrosVendidos ?? 0);
-    const isBestSeller = Boolean(product.isBestSeller || soldMeters >= 150);
+    const isBestSeller = Boolean(product.isBestSeller || product.featured);
     const isExclusive = Boolean(product.isExclusive || product.esExclusivo);
 
     const topBadges = [];
@@ -71,12 +62,6 @@ function TarjetaProducto({ product }) {
     const handleAddToCart = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (isNonClientLoggedIn) {
-            if (showNotification) {
-                showNotification('error', 'Solo las cuentas con rol Cliente pueden comprar telas.');
-            }
-            return;
-        }
         const productToAdd = hasDiscount
             ? { ...product, price: discountedPrice, originalPrice: basePrice }
             : product;
@@ -107,12 +92,6 @@ function TarjetaProducto({ product }) {
         e.preventDefault();
         e.stopPropagation();
         navigate(`/producto/${product.id}`);
-    };
-
-    const handleGoToStore = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        navigate(`/tienda/${sellerId}`);
     };
 
     return (
@@ -193,26 +172,17 @@ function TarjetaProducto({ product }) {
             </div>
 
             <div className="p-4 sm:p-5">
-                {/* Fila del Proveedor Externo + Categoría + Calificación */}
+                {/* Fila de Categoría */}
                 <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-200/70 dark:border-slate-800">
-                    <button
-                        type="button"
-                        onClick={handleGoToStore}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-primary-600 dark:hover:text-primary-400 truncate transition-colors"
-                        title={`Visitar tienda de ${storeName}`}
-                    >
-                        <Store className="w-3.5 h-3.5 text-primary-500 shrink-0" />
-                        <span className="truncate">{storeName}</span>
-                    </button>
-                    <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">
-                            {categoryName}
-                        </span>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">
+                        {categoryName}
+                    </span>
+                    {Number(product.rating ?? product.calificacionPromedio ?? 0) > 0 && (
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400">
                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                            {sellerRating > 0 ? sellerRating.toFixed(1) : 'Nuevo'}
+                            {Number(product.rating ?? product.calificacionPromedio).toFixed(1)}
                         </span>
-                    </div>
+                    )}
                 </div>
 
                 <Link to={`/producto/${product.id}`} className="block">
@@ -255,29 +225,23 @@ function TarjetaProducto({ product }) {
                                     {formatCurrency(basePrice)}
                                 </span>
                             )}
-                            {soldMeters > 0 && (
-                                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                    · {Math.round(soldMeters)}m vend.
-                                </span>
-                            )}
                         </div>
                     </div>
 
                     <button
                         type="button"
                         onClick={handleAddToCart}
-                        disabled={isOutOfStock || isNonClientLoggedIn}
-                        title={isNonClientLoggedIn ? 'Solo las cuentas con rol Cliente pueden comprar' : undefined}
-                        className={`relative p-3 rounded-xl transition-all duration-150 ${(isOutOfStock || isNonClientLoggedIn)
+                        disabled={isOutOfStock}
+                        className={`relative p-3 rounded-xl transition-all duration-150 ${isOutOfStock
                             ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                             : inCart
                                 ? 'bg-emerald-600 text-white hover:scale-105 active:scale-95 shadow-sm shadow-emerald-600/20'
                                 : 'bg-primary-600 hover:bg-primary-700 text-white hover:scale-105 active:scale-95 shadow-sm shadow-primary-500/20'
                             }`}
-                        aria-label={isOutOfStock ? 'Agotado' : isNonClientLoggedIn ? 'Solo clientes pueden comprar' : inCart ? `${qtyInCart} metro(s) en el carrito` : 'Agregar al carrito'}
+                        aria-label={isOutOfStock ? 'Agotado' : inCart ? `${qtyInCart} metro(s) en el carrito` : 'Agregar al carrito'}
                     >
-                        {isNonClientLoggedIn ? <Lock className="w-5 h-5" /> : inCart ? <Check className="w-5 h-5" /> : <ShoppingCart className="w-5 h-5" />}
-                        {inCart && qtyInCart > 0 && !isNonClientLoggedIn && (
+                        {inCart ? <Check className="w-5 h-5" /> : <ShoppingCart className="w-5 h-5" />}
+                        {inCart && qtyInCart > 0 && (
                             <span className="absolute -top-2 -right-2 bg-emerald-700 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center border-2 border-white dark:border-slate-900">
                                 {qtyInCart}
                             </span>
